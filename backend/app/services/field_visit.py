@@ -159,6 +159,12 @@ async def history(database, head):
 async def synthetic_mode(database, settings):
     if not settings.field_visits_synthetic:
         return False
+    if not await owned_test_database(database, settings):
+        raise HTTPException(503, "Synthetic visit scheduling is unavailable.")
+    return True
+
+
+async def owned_test_database(database, settings):
     from app.models import Base
 
     actual = await database.scalar(text("SELECT current_database()"))
@@ -176,15 +182,13 @@ async def synthetic_mode(database, settings):
         asyncio.to_thread((BACKEND_DIRECTORY.parent / ".local/postgres/data").resolve),
         asyncio.to_thread(migration_heads),
     )
-    if (
-        settings.environment != "test"
-        or actual != "dwellground_auth_test"
-        or actual_path != expected_path
-        or heads != current_heads
-        or not tables <= {"alembic_version", *Base.metadata.tables}
-    ):
-        raise HTTPException(503, "Synthetic visit scheduling is unavailable.")
-    return True
+    return (
+        settings.environment == "test"
+        and actual == "dwellground_auth_test"
+        and actual_path == expected_path
+        and heads == current_heads
+        and tables <= {"alembic_version", *Base.metadata.tables}
+    )
 
 
 async def load(database, actor, property_id, settings, owner_view):

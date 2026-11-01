@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     privatePages.push("/account/verification-assignments");
     privatePages.push("/landlord/properties/:propertyId/location");
     privatePages.push("/account/pilot");
+    privatePages.push("/account/area-observations");
+    privatePages.push("/account/area-reviews");
     privatePages.push("/account/evidence-policy");
     privatePages.push("/account/evidence-review/:propertyId");
     privatePages.push("/account/visit-photo-review/:propertyId");

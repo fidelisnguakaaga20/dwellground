@@ -338,7 +338,7 @@ async def test_nonempty_grant_and_audit_history_restores_with_retained_private_m
             )
             recovery.seal_snapshot(destination)
             recovery.verify_snapshot(destination)
-            assert result["restored_tables"] == 63 and result["restored_media_files"] == 8
+            assert result["restored_tables"] == 65 and result["restored_media_files"] == 8
             assert result["row_fingerprints_match"] and result["restored_media_references_match"]
             assert await script.fingerprint(auth_env.engine) == before
             drill = BACKEND_DIRECTORY.parent / ".local/recovery-drills" / result["media_drill_id"]

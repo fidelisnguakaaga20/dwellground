@@ -25,6 +25,7 @@ from app.core.config import Settings
 from app.models import Base
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
+from app.services.area_observation import history_findings as area_findings
 from app.services.evidence import history_findings as evidence_history_findings
 from app.services.evidence_policy import (
     history_findings as evidence_policy_history_findings,
@@ -82,6 +83,7 @@ INVARIANT_NAMES = (
     "visit_photo_scan_history_mismatch",
     "visit_photo_render_history_mismatch",
     "visit_photo_access_history_mismatch",
+    "area_observation_history_mismatch",
     "assignment_source_mismatch",
     "assignment_event_mismatch",
     "unwithdrawn_assignments",
@@ -287,6 +289,7 @@ async def audit(settings, engine):
         result["visit_photo_access_history_mismatch"] = await visit_access_findings(
             database
         )
+        result["area_observation_history_mismatch"] = await area_findings(database)
         result["evidence_render_history_mismatch"] = await evidence_render_findings(
             database
         )
@@ -537,6 +540,10 @@ async def capture_restore(
             if await evidence_render_findings(database):
                 raise RuntimeError(
                     "Restored evidence derivative history failed integrity checks."
+                )
+            if await area_findings(database):
+                raise RuntimeError(
+                    "Restored area observation history failed integrity checks."
                 )
         drill = fresh_drill_path()
         restored_manifest = await asyncio.to_thread(restore_media, directory, drill)

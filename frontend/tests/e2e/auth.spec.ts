@@ -1865,3 +1865,83 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(page.getByTestId("visit-photo-record")).toHaveCount(0);
   } finally { await admin.close(); await verifier.close(); await policy.close(); }
 });
+
+test("area guides stay honest when empty, show only reviewed notes and reject fares, times and contact details", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+  if (!directory) throw new Error("Use the isolated browser helper.");
+  const contexts = await Promise.all([1, 2, 3].map(() => browser.newContext({ baseURL: "http://127.0.0.1:3000" })));
+  try {
+    const [admin, geography, reader] = await Promise.all(contexts.map(item => item.newPage()));
+    await reader.setViewportSize({ width: 360, height: 800 });
+    async function activate(target: Page, filename: string) {
+      const invite = JSON.parse(await readFile(path.join(directory!, filename), "utf8")) as { email: string; bootstrap_token: string };
+      await target.goto("/staff-setup");
+      await target.getByLabel("Staff email").fill(invite.email);
+      await target.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+      await target.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+      await target.getByRole("button", { name: "Start authenticator setup" }).click();
+      const key = await target.getByLabel("Authenticator setup key").textContent();
+      await target.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+      await target.getByRole("button", { name: "Confirm authenticator" }).click();
+      await target.getByRole("link", { name: "I have saved my codes — continue" }).click();
+      await target.getByRole("link", { name: "Account security", exact: true }).click();
+    }
+    await activate(geography, "area-geography-invite.json");
+    async function mutate(url: string, data: unknown) {
+      const client = contexts[1].request;
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      const response = await client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+      expect(response.ok()).toBeTruthy();
+      return response.json() as Promise<{ id: string }>;
+    }
+    const place = (kind: string, parent: string | null, label: string) => mutate("/api/v1/auth/geography", { request_id: crypto.randomUUID(), kind, parent_id: parent, label });
+    async function pilotVersion() { return (await (await contexts[1].request.get("/api/v1/auth/pilot")).json()).version as number; }
+    await mutate("/api/v1/auth/pilot", { state: "draft", expected_version: await pilotVersion() });
+    await reader.goto("/areas");
+    await expect(reader.getByRole("status")).toContainText("No area guides are available yet");
+    const country = await place("country", null, "Area Browser Country");
+    const region = await place("region", country.id, "Area Browser FCT");
+    const first = await place("neighborhood", region.id, "Area Browser Dawaki");
+    const second = await place("neighborhood", region.id, "Area Browser Gwarinpa");
+    await mutate("/api/v1/auth/pilot", { state: "approved", region_id: region.id, neighborhood_ids: [first.id, second.id], property_types: ["flat"], information_categories: ["road_access", "commuting", "water"], coverage_reference: "SYNTH-COVERAGE-01", verification_reference: "SYNTH-VERIFY-01", responsibility_reference: "SYNTH-ROLES-01", privacy_reference: "SYNTH-PRIVACY-01", fct_confirmed: true, operating_decision_confirmed: true, valid_from: new Date(Date.now() - 60_000).toISOString(), valid_until: new Date(Date.now() + 86_400_000).toISOString(), expected_version: await pilotVersion() });
+    await activate(page, "area-reporter-invite.json");
+    await page.getByRole("link", { name: "Area observations", exact: true }).click();
+    const shell = await page.goto("/account/area-observations");
+    expect(shell?.headers()["cache-control"]).toContain("no-store");
+    await page.getByLabel("Place").selectOption({ label: "Area Browser Dawaki" });
+    await page.getByLabel("Category").selectOption("commuting");
+    await page.getByLabel("Observation date").fill(new Date(Date.now() + 3_600_000).toISOString().slice(0, 10));
+    await page.getByLabel("Written note").fill("The trip into town takes 45 minutes and costs 500 naira.");
+    await page.getByRole("button", { name: "Submit note", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("fares");
+    const note = "Morning traffic builds towards the expressway from the main junction.";
+    await page.getByLabel("Written note").fill(note);
+    await page.getByRole("button", { name: "Submit note", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("independent review");
+    await expect(page.locator("article")).toContainText("Awaiting review");
+    await reader.goto(`/areas/${first.id}`);
+    await expect(reader.getByText("No reviewed notes are available for this area yet.")).toBeVisible();
+    await expect(reader.locator("li", { hasText: "Commuting notes" })).toContainText("Not assessed");
+    await activate(admin, "area-admin-invite.json");
+    await admin.getByRole("link", { name: "Area observation review", exact: true }).click();
+    await admin.getByRole("button", { name: "Reject note", exact: true }).click();
+    await expect(admin.locator("main").getByRole("alert")).toContainText("Choose a reason");
+    await admin.getByRole("button", { name: "Approve note", exact: true }).click();
+    await expect(admin.getByRole("status")).toContainText("Note approved");
+    await reader.reload();
+    await expect(reader.locator("article")).toContainText(note);
+    await expect(reader.locator("article")).toContainText("Field reporter");
+    await expect(reader.getByText("No report of flooding does not mean flood-free", { exact: false })).toBeVisible();
+    await expect(reader.locator("li", { hasText: "Water arrangements" })).toContainText("Not assessed");
+    await expect(reader.locator("body")).not.toContainText("@example.com");
+    expect(await reader.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await reader.goto("/");
+    await reader.getByRole("link", { name: "Explore areas", exact: true }).click();
+    await expect(reader.getByRole("link", { name: "Area Browser Dawaki", exact: true })).toBeVisible();
+    await page.reload();
+    await page.getByRole("button", { name: "Correct this note", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Submit correction", exact: true })).toBeVisible();
+  } finally { await Promise.all(contexts.map(item => item.close())); }
+});

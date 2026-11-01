@@ -10,13 +10,14 @@ from asgi_lifespan import LifespanManager
 from cryptography.fernet import Fernet
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
-from sqlalchemy import delete, text
+from sqlalchemy import delete, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import BACKEND_DIRECTORY, Settings
 from app.main import create_app
 from app.models import Base
+from app.models.area_observation import AreaObservation, AreaObservationEvent
 from app.models.assignment import VerificationAssignment, VerificationAssignmentEvent
 from app.models.auth import (
     AccountClosureRequest,
@@ -120,6 +121,8 @@ async def migrate(database_url: SecretStr, *arguments: str) -> None:
 async def clear_auth_records(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         for model in (
+            AreaObservationEvent,
+            AreaObservation,
             VisitPhotoAccessEvent,
             VisitPhotoAccessGrant,
             VisitPhotoDerivative,
@@ -197,6 +200,10 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
                         "country",
                     ):
                         await connection.execute(delete(model).where(model.kind == kind))
+                elif model is AreaObservation:
+                    # Retained corrections point at earlier rows; test cleanup only.
+                    await connection.execute(update(model).values(replaces_id=None))
+                    await connection.execute(delete(model))
                 elif model in (PilotRevision, EvidencePolicyRevision):
                     # Retained self-references must be removed latest-first in tests only.
                     versions = (

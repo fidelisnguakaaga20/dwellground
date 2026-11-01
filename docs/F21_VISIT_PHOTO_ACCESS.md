@@ -11,4 +11,4 @@ The founder continued after verified visit-photo derivatives. This bounded local
 - Add a private memory-only viewer which clears/revokes object URLs on hiding/navigation/expiry, refreshes on focus and handles uncertain acknowledgements. No private browser storage, service-worker caching, original viewing or mutation queue.
 - Run meaningful permission/session/CSRF/IDOR/context/consent/expiry/concurrency/corruption/rollback/quota and nonempty recovery checks plus browser journeys. Restore normal preview with modes off, record actual results and stop. No positive finding, completed visit, administrator approval, F22, real access/collection/operation, publication or deployment.
 
-Status: authorized; implementation and verification in progress.
+Status: locally complete and verified on 1 November 2026. F21 as a whole remains in progress; see the progress tracker.

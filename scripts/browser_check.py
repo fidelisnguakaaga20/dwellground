@@ -132,6 +132,21 @@ async def seed_staff(secret, mailbox):
                 ),
                 ("browser-staff@example.com", "staff-invite.json", "administrator"),
                 (
+                    "browser-area-reporter@example.com",
+                    "area-reporter-invite.json",
+                    "field_reporter",
+                ),
+                (
+                    "browser-area-admin@example.com",
+                    "area-admin-invite.json",
+                    "administrator",
+                ),
+                (
+                    "browser-area-geography@example.com",
+                    "area-geography-invite.json",
+                    "privileged_administrator",
+                ),
+                (
                     "browser-lifecycle-staff@example.com",
                     "lifecycle-staff-invite.json",
                     "administrator",
@@ -198,6 +213,7 @@ def main() -> None:
         "DWELLGROUND_FIELD_FINDINGS_SYNTHETIC": "true",
         "DWELLGROUND_VISIT_PHOTOS_SYNTHETIC": "true",
         "DWELLGROUND_VISIT_PHOTO_SYNTHETIC_ACCESS": "true",
+        "DWELLGROUND_AREA_OBSERVATIONS_SYNTHETIC": "true",
         "DWELLGROUND_LOCAL_EVIDENCE_QUARANTINE": str(Path(mailbox.name) / "evidence"),
         "DWELLGROUND_LOCAL_EVIDENCE_DERIVATIVES": str(
             Path(mailbox.name) / "evidence-derivatives"

@@ -2,9 +2,37 @@
 
 Last updated: 1 November 2026 (Africa/Lagos).
 
+## F26 first delivery complete — reviewed written area guides
+
+Status: **This bounded delivery is locally complete and verified on 1 November 2026; F26 as a whole remains in progress.** See [the contract](F26_AREA_GUIDES.md). F21 and F22 remain unfinished and F32 stays the endpoint. Moved ahead under decision 119 with M1 content only; numeric commute times and fares stay M2 and no SRS amendment was made.
+
+- **Delivered:** field reporters submit one written observation for a catalog place; a separate administrator approves or rejects it; corrections replace an approved note only once approved; public `/areas` pages need no account. Public pages show only approved notes for areas and categories inside the current approved F19 pilot decision, label overdue notes outdated and show "Not assessed" where nothing is reviewed.
+- **Full backend suite: 1063 passed in 8598.85s (2:23:18), no failures, errors or skips,** `.cache/f26-full-backend.log`. This is a single run on the delivered code, including 50 new area-observation cases.
+- **All 32 browser journeys passed** in 5.6 minutes, `.cache/f26-browser-controller.log`. This is browser emulation with synthetic data, not a physical-phone test.
+- Ruff check and format (238 files), `pip check` and frontend lint, types and build passed on the same code. All 336 working-tree file hashes captured before the final runs still matched afterwards.
+- **Development migrated from 0030 to 0031** with the guarded helper; drift check passed and all registries stayed empty, with no approvals seeded.
+- **Recovery:** snapshot `20261101T220038Z-df3a55a7` restored 65 tables and 35 rows into a fresh disposable database, and ten offline artifact checks passed. It holds no observations because the development database has none. Nonempty observation and history restoration is covered separately by `test_nonempty_observation_history_restores_into_a_fresh_database`.
+- **Normal preview restored** at 86 paths and 98 operations. The area switch is off, normal observations and public guides are both zero, the public area list is an honest empty state, the scanner stays unconfigured and no real provider is active.
+- During the work one browser run failed because the new journey left a pilot decision behind for a later journey; the new journey was moved last and reads the current pilot version. Two oversized shell commands failed before doing anything and were replaced with helper files.
+- **Known gap:** there are no reporter assignments yet, although SRS section 10 says field reporters submit assigned observations. Any reporter can currently submit for any catalog place, and only in guarded synthetic mode. Assignments must exist before real collection.
+- **Remaining F26 work:** reporter assignments, public correction requests, and dispute and corroboration labels. All work since `b5b2143` is uncommitted.
+
+## F21 sixth delivery complete — temporary visit-photo viewing
+
+Status: **This bounded delivery is locally complete and verified on 1 November 2026; F21 as a whole remains in progress.** See [the contract](F21_VISIT_PHOTO_ACCESS.md). F01–F20 remain completed local software batches and F32 stays the endpoint. Resumed under decision 118; no new F21 feature was added and no backend or frontend code changed during this verification.
+
+- **Full backend suite: 1013 passed in 9671.62s (2:41:11), no failures, errors or skips,** `.cache/f21v-full-backend.log`. This is a single run on the delivered code.
+- **All 31 browser journeys passed** in 3.8 minutes, `.cache/f21v-browser-final.log`. This is browser emulation, not a physical-phone or real-visit test.
+- Ruff check and format (232 files), `pip check` and frontend lint, types and build passed earlier on 1 November on the same code.
+- **Development migrated from 0029 to 0030** with the guarded helper; drift check passed and all registries stayed empty, with no approvals seeded.
+- **Recovery:** snapshot `20261101T190301Z-9657d9d0` restored 63 tables and 35 rows into a fresh disposable database with matching row fingerprints, heap and index checks passed, and all history audits were zero. It contains no media because the development database holds none. Nonempty 0030 grant, audit and media restoration is covered inside the full backend suite, not by this snapshot. 321 archived files match the frozen code hashes. `.gitattributes` is not archived by the snapshot tool; git holds it. Nine offline artifact checks passed; they are not extra database restores. Same-laptop snapshots remain private and unencrypted.
+- The code-hash helper needed `rg`, which is not on this machine, so it used `git ls-files` instead. The recovery helper's expected file set was changed to match.
+- **Normal preview restored** at `http://127.0.0.1:3000` with API 78 paths and 90 operations: private headers and anonymous denial passed, normal modes are off, the scanner is unconfigured, and no synthetic users, recovery databases or normal records remain.
+- Viewing never proves attendance or creates a finding. Positive visit findings, independent administrator review and corrections, and compensation metadata remain unfinished F21 work. Under decision 119 F26 goes next, ahead of that work.
+
 ## Status check, repository baseline and SRS amendment register — 1 November 2026
 
-Status: **No feature code changed and no F21 work was started. The sixth F21 delivery remains unfinished and parked at the founder's instruction.** F01–F20 remain completed local software batches, F21 remains in progress and F32 stays the endpoint.
+Status at the time of this entry, superseded by the entry above: **No feature code changed and no F21 work was started. The sixth F21 delivery remained unfinished and parked at the founder's instruction.** F01–F20 remain completed local software batches, F21 remains in progress and F32 stays the endpoint.
 
 - **Sixth delivery ([contract](F21_VISIT_PHOTO_ACCESS.md)) true state:** migration `0030_visit_photo_access`, backend, private viewer, tests and recovery hooks exist and are wired in. `alembic heads` reports 0030. Work stopped on 30 October at 21:22 when the project cluster ended without a clean shutdown; `.cache/f21v-boundaries-first.log` stops at 13 of 25 cases with no summary. Those partial results were not counted.
 - **Migration state, read-only:** `dwellground_dev` is at `0029_visit_photo_rasters` with 61 tables, so 0030 is **not applied to development**. `dwellground_auth_test` is at 0030 with 63 tables and zero grant/event rows, applied by the guarded test harness only. `dwellground_test` is at `0019_pilot_decisions`, its migration round-trip state. Readiness requires the code's head, so a development API on this code will report not ready until development is migrated; this was reasoned from the readiness code and tests, not observed on a running preview. PostgreSQL recovered normally on start and was stopped again afterwards. The system `postgresql-x64-18` service on port 5432 was not touched.
@@ -12,9 +40,7 @@ Status: **No feature code changed and no F21 work was started. The sixth F21 del
 - **Still missing for the sixth delivery:** full regression, the expanded browser journey and all-journey run, nonempty 0030 restoration, guarded development migration/drift, a post-0030 snapshot, normal preview restoration, tracker/contract completion. Frontend lint/types/build passed on 30 October before the cluster stopped and was not re-run. Latest snapshot `20261030T194304Z-e9a5cd94` predates 0030.
 - **Repository:** extended `.gitignore` with `*.env`, key/certificate/dump and anchored misplaced-media rules. `git init -b main` and one local commit `dc6a87d` (361 files, no remote, nothing pushed). Before committing, path checks, an exact search for 8 real `backend/.env` values and pattern/entropy scans found no credentials or private files; every URL/email/phone hit was a synthetic fixture. The commit message states that the sixth delivery is included unfinished. `docs/MASTER_SRS.md` is unchanged.
 - **SRS control:** added [docs/SRS_AMENDMENTS.md](SRS_AMENDMENTS.md). Future SRS changes need founder approval and are numbered there; none is approved. This entry, `AGENTS.md` and the register were written after the baseline commit and went into one further local commit under decision 116; still no remote or push.
-- A founder decision on moving F26, commute times and fares ahead of remaining F21/F22 work is pending. No sequence, plan or SRS change has been made for it.
-
-Stop until another founder instruction.
+- The founder later decided the F26 question: see decisions 118 and 119.
 
 ## F21 fifth delivery complete — private visit-photo derivatives
 

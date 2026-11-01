@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.api.area_observation import router as area_observation_router
 from app.api.assignment import router as assignment_router
 from app.api.auth import router as auth_router
 from app.api.availability import router as availability_router
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(assignment_router, prefix="/api/v1")
     application.include_router(geography_router, prefix="/api/v1")
     application.include_router(pilot_router, prefix="/api/v1")
+    application.include_router(area_observation_router, prefix="/api/v1")
     application.include_router(evidence_policy_router, prefix="/api/v1")
     application.include_router(evidence_router, prefix="/api/v1")
     application.include_router(evidence_access_router, prefix="/api/v1")

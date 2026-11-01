@@ -392,3 +392,7 @@ Open **Separate visit-photo permission and records** from the owner/verifier app
 ### Retained visit-photo scan status (synthetic-only)
 
 The private visit-photo screen now shows durable scan status. Only the guarded generated-fixture harness can run these jobs. A successful exact-byte scan grants no preview, download, completed visit, finding or publication. Uploads remain appointment-window bound; asynchronous processing afterward still requires the exact unwithdrawn source/consent/duty/context and current policy/retention. Withdrawal cancels jobs while retaining receipts and originals. Keep all normal synthetic switches off and the actual scanner unconfigured. See [the bounded contract](docs/F21_VISIT_PHOTO_SCANNING.md) and [actual checks](docs/progress_tracker.md).
+
+## Reviewed area guides
+
+`/areas` is public and read-only. It shows approved written notes only for areas and categories inside the current approved pilot decision, and an honest empty state otherwise. Field reporters use `/account/area-observations`; administrators use `/account/area-reviews`. `DWELLGROUND_AREA_OBSERVATIONS_SYNTHETIC` defaults off and works only on the owned authentication test database, so the normal preview collects nothing. Do not enable it for development or real observations. Numeric fares and journey times stay out until M2. See [the contract](docs/F26_AREA_GUIDES.md) and [actual verification](docs/progress_tracker.md).

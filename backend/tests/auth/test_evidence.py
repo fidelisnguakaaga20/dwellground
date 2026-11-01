@@ -443,7 +443,7 @@ async def test_nonempty_database_and_evidence_restore_preserves_removed_and_orph
             )
             recovery.seal_snapshot(destination)
             recovery.verify_snapshot(destination)
-            assert result["restored_tables"] == 63 and result["restored_media_files"] == 6
+            assert result["restored_tables"] == 65 and result["restored_media_files"] == 6
             assert result["preserved_orphan_files"] == 2 and result["row_fingerprints_match"]
             assert result["restored_media_references_match"]
             assert await script.fingerprint(auth_env.engine) == before

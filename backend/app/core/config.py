@@ -72,6 +72,8 @@ class Settings(BaseSettings):
     field_findings_synthetic: bool = False
     visit_photos_synthetic: bool = False
     visit_photo_synthetic_access: bool = False
+    area_observations_synthetic: bool = False
+    area_public_read_ip_limit: int = Field(default=120, ge=1, le=1000)
     local_evidence_quarantine: str = ".local/evidence-quarantine"
     local_evidence_derivatives: str = ".local/evidence-derivatives"
     evidence_upload_account_limit: int = Field(default=10, ge=1, le=100)
@@ -95,7 +97,11 @@ class Settings(BaseSettings):
             raise ValueError("Synthetic findings require guarded visits and evidence access.")
         if self.evidence_synthetic_access and not self.evidence_synthetic_intake:
             raise ValueError("Synthetic evidence access requires guarded synthetic intake.")
-        if self.evidence_synthetic_intake or self.field_visits_synthetic:
+        if (
+            self.evidence_synthetic_intake
+            or self.field_visits_synthetic
+            or self.area_observations_synthetic
+        ):
             if self.environment != "test" or self.database_url is None:
                 raise ValueError("Synthetic evidence intake requires the guarded test environment.")
             url = make_url(self.database_url.get_secret_value())

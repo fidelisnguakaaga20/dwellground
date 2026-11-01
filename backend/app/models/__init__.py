@@ -1,5 +1,6 @@
 """Register only models authorized through the current batch."""
 
+from app.models.area_observation import AreaObservation, AreaObservationEvent
 from app.models.assignment import VerificationAssignment, VerificationAssignmentEvent
 from app.models.auth import (
     AccountClosureRequest,
@@ -53,6 +54,8 @@ from app.models.visit_photo_render import (
 from app.models.visit_photo_scan import VisitPhotoScanAttempt, VisitPhotoScanJob
 
 __all__ = [
+    "AreaObservation",
+    "AreaObservationEvent",
     "VisitPhotoAccessGrant",
     "VisitPhotoAccessEvent",
     "VisitPhotoDerivative",
