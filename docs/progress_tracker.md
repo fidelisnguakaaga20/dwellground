@@ -1,6 +1,20 @@
 # DWELLGROUND progress tracker
 
-Last updated: 30 October 2026 (Africa/Lagos).
+Last updated: 1 November 2026 (Africa/Lagos).
+
+## Status check, repository baseline and SRS amendment register — 1 November 2026
+
+Status: **No feature code changed and no F21 work was started. The sixth F21 delivery remains unfinished and parked at the founder's instruction.** F01–F20 remain completed local software batches, F21 remains in progress and F32 stays the endpoint.
+
+- **Sixth delivery ([contract](F21_VISIT_PHOTO_ACCESS.md)) true state:** migration `0030_visit_photo_access`, backend, private viewer, tests and recovery hooks exist and are wired in. `alembic heads` reports 0030. Work stopped on 30 October at 21:22 when the project cluster ended without a clean shutdown; `.cache/f21v-boundaries-first.log` stops at 13 of 25 cases with no summary. Those partial results were not counted.
+- **Migration state, read-only:** `dwellground_dev` is at `0029_visit_photo_rasters` with 61 tables, so 0030 is **not applied to development**. `dwellground_auth_test` is at 0030 with 63 tables and zero grant/event rows, applied by the guarded test harness only. `dwellground_test` is at `0019_pilot_decisions`, its migration round-trip state. Readiness requires the code's head, so a development API on this code will report not ready until development is migrated; this was reasoned from the readiness code and tests, not observed on a running preview. PostgreSQL recovered normally on start and was stopped again afterwards. The system `postgresql-x64-18` service on port 5432 was not touched.
+- **Fresh targeted re-run on unchanged code: 49 passed in 583.80s (0:09:43)**, `.cache/f21v-status-check-20261101.log`: 12 access, 25 boundary, 6 standalone and 6 health/API cases. This is not the full backend suite (1,013 collected).
+- **Still missing for the sixth delivery:** full regression, the expanded browser journey and all-journey run, nonempty 0030 restoration, guarded development migration/drift, a post-0030 snapshot, normal preview restoration, tracker/contract completion. Frontend lint/types/build passed on 30 October before the cluster stopped and was not re-run. Latest snapshot `20261030T194304Z-e9a5cd94` predates 0030.
+- **Repository:** extended `.gitignore` with `*.env`, key/certificate/dump and anchored misplaced-media rules. `git init -b main` and one local commit `dc6a87d` (361 files, no remote, nothing pushed). Before committing, path checks, an exact search for 8 real `backend/.env` values and pattern/entropy scans found no credentials or private files; every URL/email/phone hit was a synthetic fixture. The commit message states that the sixth delivery is included unfinished. `docs/MASTER_SRS.md` is unchanged.
+- **SRS control:** added [docs/SRS_AMENDMENTS.md](SRS_AMENDMENTS.md). Future SRS changes need founder approval and are numbered there; none is approved. This entry, `AGENTS.md` and the register were written after the baseline commit and went into one further local commit under decision 116; still no remote or push.
+- A founder decision on moving F26, commute times and fares ahead of remaining F21/F22 work is pending. No sequence, plan or SRS change has been made for it.
+
+Stop until another founder instruction.
 
 ## F21 fifth delivery complete — private visit-photo derivatives
 
