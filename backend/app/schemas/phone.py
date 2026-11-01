@@ -1,0 +1,42 @@
+"""Own-account phone verification contracts. Codes and passwords are write-only."""
+
+import re
+from datetime import datetime
+
+from pydantic import BaseModel, Field, SecretStr, field_validator
+
+from app.core.phone_security import normalize_test_phone
+from app.schemas.auth import Credentials, EmptyInput
+
+
+class PhoneRequestInput(EmptyInput):
+    phone: str = Field(min_length=8, max_length=40)
+    password: SecretStr
+
+    @field_validator("phone")
+    @classmethod
+    def synthetic_phone(cls, value: str) -> str:
+        return normalize_test_phone(value)
+
+    @field_validator("password")
+    @classmethod
+    def bounded_password(cls, value: SecretStr) -> SecretStr:
+        return Credentials.bounded_password(value)
+
+
+class PhoneConfirmInput(EmptyInput):
+    code: SecretStr
+
+    @field_validator("code")
+    @classmethod
+    def eight_digits(cls, value: SecretStr) -> SecretStr:
+        if not re.fullmatch(r"[0-9]{8}", value.get_secret_value()):
+            raise ValueError("Enter the eight-digit code from your local test message.")
+        return value
+
+
+class PhoneStatus(BaseModel):
+    verified_phone: str | None
+    pending_phone: str | None
+    expires_at: datetime | None
+    attempts_remaining: int

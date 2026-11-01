@@ -1,0 +1,197 @@
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
+
+from asgi_lifespan import LifespanManager
+from httpx import ASGITransport, AsyncClient
+
+from app.core.config import Settings
+from app.main import create_app
+from app.schemas.health import ReadinessChecks
+
+
+@asynccontextmanager
+async def api_client():
+    application = create_app(
+        Settings(_env_file=None, environment="test", database_url=None, test_database_url=None)
+    )
+    async with LifespanManager(application):
+        async with AsyncClient(
+            transport=ASGITransport(app=application), base_url="http://testserver"
+        ) as client:
+            yield client
+
+
+async def test_liveness_does_not_require_a_database() -> None:
+    async with api_client() as client:
+        response = await client.get("/api/v1/health/live")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "service": "dwellground-api"}
+    assert response.headers["cache-control"] == "no-store"
+
+
+async def test_unconfigured_database_is_not_reported_ready() -> None:
+    async with api_client() as client:
+        response = await client.get("/api/v1/health/ready")
+    assert response.status_code == 503
+    assert response.json() == {
+        "status": "not_ready",
+        "checks": {"database": "not_configured", "migrations": "unknown"},
+    }
+
+
+async def test_database_failure_is_a_service_unavailable_response(monkeypatch) -> None:
+    probe = AsyncMock(return_value=ReadinessChecks(database="unavailable", migrations="unknown"))
+    monkeypatch.setattr("app.api.health.probe_database", probe)
+    async with api_client() as client:
+        response = await client.get("/api/v1/health/ready")
+    assert response.status_code == 503
+    assert response.json()["checks"]["database"] == "unavailable"
+    assert response.headers["cache-control"] == "no-store"
+
+
+async def test_connected_but_unmigrated_database_is_not_ready(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.api.health.probe_database",
+        AsyncMock(return_value=ReadinessChecks(database="ok", migrations="pending")),
+    )
+    async with api_client() as client:
+        response = await client.get("/api/v1/health/ready")
+    assert response.status_code == 503
+    assert response.json()["status"] == "not_ready"
+
+
+async def test_only_current_migrations_allow_readiness(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.api.health.probe_database",
+        AsyncMock(return_value=ReadinessChecks(database="ok", migrations="current")),
+    )
+    async with api_client() as client:
+        response = await client.get("/api/v1/health/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+
+
+async def test_api_exposes_only_authorized_operations() -> None:
+    async with api_client() as client:
+        schema = (await client.get("/api/v1/openapi.json")).json()
+        missing = await client.get("/api/v1/rentals")
+    assert set(schema["paths"]) == {
+        "/api/v1/health/live",
+        "/api/v1/health/ready",
+        "/api/v1/auth/csrf",
+        "/api/v1/auth/register",
+        "/api/v1/auth/login",
+        "/api/v1/auth/me",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/logout-all",
+        "/api/v1/auth/email-verification/request",
+        "/api/v1/auth/email-verification/confirm",
+        "/api/v1/auth/password-reset/request",
+        "/api/v1/auth/password-reset/confirm",
+        "/api/v1/auth/phone-verification",
+        "/api/v1/auth/phone-verification/request",
+        "/api/v1/auth/phone-verification/confirm",
+        "/api/v1/auth/mfa/enrollment/start",
+        "/api/v1/auth/mfa/enrollment/confirm",
+        "/api/v1/auth/security",
+        "/api/v1/auth/security/audit",
+        "/api/v1/auth/closure-request",
+        "/api/v1/auth/admin/accounts",
+        "/api/v1/auth/verification-assignments",
+        "/api/v1/auth/field-visits/{property_id}",
+        "/api/v1/auth/visit-photos/{property_id}",
+        "/api/v1/auth/visit-photo-access/{property_id}",
+        "/api/v1/auth/visit-photo-access/{property_id}/grants",
+        "/api/v1/auth/visit-photo-access/grants/{grant_id}/read",
+        "/api/v1/auth/visit-photo-access/grants/{grant_id}/revoke",
+        "/api/v1/auth/visit-photos/{property_id}/{consent_version}/{request_id}/upload",
+        "/api/v1/auth/visit-photos/{property_id}/{photo_id}/remove",
+        "/api/v1/landlord/properties/{property_id}/visit-photo-consent",
+        "/api/v1/auth/verification-findings/{property_id}",
+        "/api/v1/auth/verification-findings/{property_id}/{category}/save",
+        "/api/v1/auth/verification-findings/{property_id}/{category}/submit",
+        "/api/v1/auth/verification-findings/{property_id}/{category}/withdraw",
+        "/api/v1/landlord/properties/{property_id}/field-visit",
+        "/api/v1/auth/verification-assignments/verifiers",
+        "/api/v1/auth/verification-assignments/{property_id}",
+        "/api/v1/auth/verification-assignments/{property_id}/assign",
+        "/api/v1/auth/verification-assignments/{property_id}/respond",
+        "/api/v1/auth/verification-assignments/{property_id}/cancel",
+        "/api/v1/auth/geography",
+        "/api/v1/auth/pilot",
+        "/api/v1/auth/pilot/history",
+        "/api/v1/auth/evidence-access/{property_id}/{category}",
+        "/api/v1/auth/evidence-access/{property_id}/{category}/grants",
+        "/api/v1/auth/evidence-access/grants/{grant_id}/read",
+        "/api/v1/auth/evidence-access/grants/{grant_id}/revoke",
+        "/api/v1/auth/evidence-policy",
+        "/api/v1/auth/evidence-policy/history",
+        "/api/v1/landlord/properties/{property_id}/evidence",
+        "/api/v1/landlord/properties/{property_id}/evidence/{purpose}/{request_id}/upload",
+        "/api/v1/landlord/properties/{property_id}/evidence/{document_id}/remove",
+        "/api/v1/landlord/properties/{property_id}/evidence-status",
+        "/api/v1/landlord/properties/{property_id}/location",
+        "/api/v1/landlord/properties/{property_id}/coverage",
+        "/api/v1/auth/admin/listing-reviews",
+        "/api/v1/auth/admin/listing-reviews/{property_id}/reject",
+        "/api/v1/auth/admin/listing-reviews/{property_id}",
+        "/api/v1/auth/admin/listing-reviews/{property_id}/request-changes",
+        "/api/v1/auth/admin/accounts/{user_id}/status",
+        "/api/v1/auth/admin/accounts/{user_id}/events",
+        "/api/v1/auth/landlord-enrollment",
+        "/api/v1/landlord/properties",
+        "/api/v1/landlord/properties/{property_id}",
+        "/api/v1/landlord/properties/{property_id}/archive",
+        "/api/v1/landlord/properties/{property_id}/events",
+        "/api/v1/landlord/properties/{property_id}/rental-offer",
+        "/api/v1/landlord/properties/{property_id}/availability",
+        "/api/v1/landlord/properties/{property_id}/details",
+        "/api/v1/landlord/properties/{property_id}/review",
+        "/api/v1/landlord/properties/{property_id}/review/submit",
+        "/api/v1/landlord/properties/{property_id}/review/withdraw",
+        "/api/v1/landlord/properties/{property_id}/photos",
+        "/api/v1/landlord/properties/{property_id}/photos/{request_id}/upload",
+        "/api/v1/landlord/properties/{property_id}/photos/{photo_id}/remove",
+        "/api/v1/landlord/properties/{property_id}/photos/{photo_id}/retry",
+        "/api/v1/landlord/properties/{property_id}/photos/{photo_id}/preview",
+    }
+    assert "503" in schema["paths"]["/api/v1/health/ready"]["get"]["responses"]
+    for path in (
+        "/api/v1/auth/field-visits/{property_id}",
+        "/api/v1/landlord/properties/{property_id}/field-visit",
+    ):
+        assert set(schema["paths"][path]) == {"get", "post"}
+    assert set(schema["paths"]["/api/v1/auth/pilot"]) == {"get", "post"}
+    assert set(schema["paths"]["/api/v1/auth/pilot/history"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/evidence-policy"]) == {"get", "post"}
+    assert set(schema["paths"]["/api/v1/auth/evidence-policy/history"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/visit-photos/{property_id}"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/visit-photo-access/{property_id}"]) == {"get"}
+    for suffix in ("/{property_id}/grants", "/grants/{grant_id}/read", "/grants/{grant_id}/revoke"):
+        assert set(schema["paths"]["/api/v1/auth/visit-photo-access" + suffix]) == {"post"}
+    assert set(
+        schema["paths"]["/api/v1/landlord/properties/{property_id}/visit-photo-consent"]
+    ) == {"get", "post"}
+    for suffix in ("/{consent_version}/{request_id}/upload", "/{photo_id}/remove"):
+        assert set(schema["paths"]["/api/v1/auth/visit-photos/{property_id}" + suffix]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/verification-findings/{property_id}"]) == {"get"}
+    for action in ("save", "submit", "withdraw"):
+        assert set(
+            schema["paths"][
+                f"/api/v1/auth/verification-findings/{{property_id}}/{{category}}/{action}"
+            ]
+        ) == {"post"}
+    for path, methods in (
+        ("/api/v1/landlord/properties/{property_id}/evidence", {"get"}),
+        (
+            "/api/v1/landlord/properties/{property_id}/evidence/{purpose}/{request_id}/upload",
+            {"post"},
+        ),
+        ("/api/v1/landlord/properties/{property_id}/evidence/{document_id}/remove", {"post"}),
+    ):
+        assert set(schema["paths"][path]) == methods
+    assert set(schema["paths"]["/api/v1/landlord/properties/{property_id}/evidence-status"]) == {
+        "get"
+    }
+    assert set(schema["paths"]["/api/v1/landlord/properties/{property_id}/coverage"]) == {"get"}
+    assert missing.status_code == 404

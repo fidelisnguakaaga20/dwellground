@@ -1,0 +1,1867 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { createHmac } from "node:crypto";
+
+test("evidence policy and synthetic document quarantine stay private through lost receipts and withdrawal", async ({ page, context, browser }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const ownerContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    const owner = await ownerContext.newPage();
+    const email = `browser-evidence-owner-${Date.now()}@example.com`;
+    await createViaApi(ownerContext.request, email, "Synthetic Evidence Owner");
+    await owner.goto(await testMailLink(email, "verify_email"));
+    await owner.getByRole("button", { name: "Confirm email" }).click();
+    await expect(owner.getByRole("status")).toContainText("Email verified");
+    await signIn(owner, email);
+    async function mutate(client: APIRequestContext, url: string, data: unknown) {
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    }
+    expect((await mutate(ownerContext.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(ownerContext.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic evidence unit", private_address: "Hidden evidence address" })).json();
+    expect((await ownerContext.request.get("/api/v1/auth/evidence-policy")).status()).toBe(403);
+    const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+    if (!directory) throw new Error("Use the isolated browser helper.");
+    const invite = JSON.parse(await readFile(path.join(directory, "evidence-policy-staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+    await page.goto("/staff-setup");
+    await page.getByLabel("Staff email").fill(invite.email);
+    await page.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+    await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+    await page.getByRole("button", { name: "Start authenticator setup" }).click();
+    const key = await page.getByLabel("Authenticator setup key").textContent();
+    await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+    await page.getByRole("button", { name: "Confirm authenticator" }).click();
+    await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await page.getByRole("link", { name: "Evidence access and retention policy", exact: true }).click();
+    await expect(page.getByTestId("policy-version")).toContainText("Recorded revision: 0");
+    await expect(page.getByRole("group", { name: "Identity evidence", exact: true }).getByLabel("Raw retention days from collection")).toHaveValue("");
+    await page.route("**/api/v1/auth/evidence-policy", async route => {
+      if (route.request().method() === "POST") { await route.fetch(); await route.abort("failed"); } else await route.continue();
+    });
+    await page.getByRole("button", { name: "Record policy revision", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Reload policy to check");
+    await expect(page.getByRole("button", { name: "Record policy revision", exact: true })).toHaveCount(0);
+    await page.unroute("**/api/v1/auth/evidence-policy");
+    await page.getByRole("button", { name: "Reload policy", exact: true }).click();
+    await expect(page.getByTestId("policy-version")).toContainText("Recorded revision: 1");
+    for (const label of ["Processing procedure reference", "Verification procedure reference", "Access procedure reference", "Retention procedure reference", "Incident procedure reference"]) await page.getByLabel(label, { exact: true }).fill(`SYNTH-${label.split(" ")[0].toUpperCase()}-01`);
+    for (const category of ["Identity evidence", "Property-specific letting authority", "Visit evidence", "Property photo review"]) {
+      const group = page.getByRole("group", { name: category, exact: true });
+      await group.getByLabel("Raw retention days from collection", { exact: true }).fill("7");
+      await group.getByLabel("Minimal outcome retention days from recording", { exact: true }).fill("30");
+      await group.getByLabel("Maximum access duration in seconds", { exact: true }).fill("60");
+      await group.getByLabel("Administrator", { exact: true }).check();
+      await group.getByLabel("Assigned property verifier", { exact: true }).check();
+    }
+    const local = (time: number) => new Date(time + 3_600_000).toISOString().slice(0, 16);
+    await page.getByLabel("Effective from (Abuja time)", { exact: true }).fill(local(Date.now() - 60_000));
+    await page.getByLabel("Review deadline (Abuja time)", { exact: true }).fill(local(Date.now() + 86_400_000));
+    await page.getByLabel(/The referenced operator procedures/).check();
+    await page.getByLabel("Policy state", { exact: true }).selectOption("recorded");
+    await page.getByRole("button", { name: "Record policy revision", exact: true }).click();
+    await expect(page.getByTestId("policy-version")).toContainText("Recorded revision: 2 · recorded");
+    const detail = await (await context.request.get("/api/v1/auth/evidence-policy")).json();
+    expect(detail.intake_enabled).toBe(false); expect(detail.staff_file_access_enabled).toBe(false);
+    await owner.bringToFront();
+    await owner.goto(`/landlord/properties/${parent.id}/evidence`);
+    await expect(owner.locator("main")).toContainText("Policy revision: 2 · recorded");
+    await expect(owner.locator("main")).not.toContainText("SYNTH-PROCESSING-01");
+    const documents = owner.getByRole("region", { name: "Private document records", exact: true });
+    await expect(documents.getByRole("group", { name: "Test harness only — generated fixtures", exact: true })).toBeVisible();
+    await documents.getByLabel("Generated fixture file", { exact: true }).setInputFiles(path.join(directory, "synthetic-evidence.pdf"));
+    await documents.getByLabel("This file is a generated synthetic fixture.", { exact: true }).check();
+    await owner.route("**/evidence/identity/*/upload", async route => { await route.fetch(); await route.abort("failed"); });
+    const interruptedUpload = owner.waitForEvent("requestfailed", request => request.method() === "POST" && request.url().includes("/evidence/identity/") && request.url().endsWith("/upload"));
+    await documents.getByRole("button", { name: "Retain generated fixture in quarantine", exact: true }).click();
+    await interruptedUpload;
+    await expect(documents.getByRole("alert")).toContainText("Reload document records to check");
+    await expect(documents.locator("input[type=file]")).toHaveCount(0);
+    await owner.unroute("**/evidence/identity/*/upload");
+    await documents.getByRole("button", { name: "Reload document records", exact: true }).click();
+    await expect(documents.getByTestId("evidence-document")).toHaveCount(1);
+    await expect(documents.getByTestId("evidence-document")).toContainText("quarantined");
+    await expect.poll(async () => {
+      const response = await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/evidence`);
+      return (await response.json()).items[0].scan_state;
+    }, { timeout: 30_000 }).toBe("scanned");
+    await documents.getByRole("button", { name: "Reload document records", exact: true }).click();
+    await expect(documents.getByTestId("evidence-document")).toContainText("Antivirus scan recorded. Safe viewing is still unavailable.");
+    const privateRecords = await (await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/evidence`)).json();
+    expect(privateRecords.items).toHaveLength(1);
+    expect(privateRecords.intake_enabled).toBe(false); expect(privateRecords.staff_file_access_enabled).toBe(false);
+    expect(privateRecords.items[0].scan_state).toBe("scanned");
+    await expect.poll(async () => {
+      const response = await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/evidence`);
+      return (await response.json()).items[0].derivative_state;
+    }, { timeout: 30_000 }).toBe("ready");
+    await documents.getByRole("button", { name: "Reload document records", exact: true }).click();
+    await expect(documents.getByTestId("evidence-document")).toContainText("1 private page(s) prepared. Viewing remains disabled.");
+    const preparedRecords = await (await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/evidence`)).json();
+    expect(preparedRecords.items[0].derivative_pages).toBe(1);
+    expect(preparedRecords.items[0].preview_available).toBe(false);
+    await expect(documents.getByRole("link", { name: /open|download|preview/i })).toHaveCount(0);
+
+    expect(JSON.stringify(privateRecords)).not.toContain("synthetic-evidence.pdf");
+    expect((await context.request.get(`/api/v1/landlord/properties/${parent.id}/evidence`)).status()).toBe(403);
+    expect((await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/evidence/${privateRecords.items[0].id}/preview`)).status()).toBe(404);
+    await owner.route("**/evidence/*/remove", async route => { await route.fetch(); await route.abort("failed"); });
+    await documents.getByRole("button", { name: "Remove document 1 from selection", exact: true }).click();
+    await expect(documents.getByRole("alert")).toContainText("Reload document records before");
+    await owner.unroute("**/evidence/*/remove");
+    await documents.getByRole("button", { name: "Reload document records", exact: true }).click();
+    await expect(documents.getByTestId("evidence-document")).toContainText("removed");
+    await expect(documents.getByTestId("evidence-document")).toContainText("Scanning cancelled");
+    await expect(documents.getByTestId("evidence-document")).toContainText("Page preparation cancelled");
+    await expect(documents.getByRole("button", { name: "Remove document 1 from selection", exact: true })).toHaveCount(0);
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await owner.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    const ownerShell = await ownerContext.request.get(`/landlord/properties/${parent.id}/evidence`);
+    expect(ownerShell.headers()["cache-control"]).toContain("no-store");
+    expect(ownerShell.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(ownerShell.headers()["x-content-type-options"]).toBe("nosniff");
+    await page.getByLabel("Policy state", { exact: true }).selectOption("withdrawn");
+    await page.getByLabel("Withdrawal reason", { exact: true }).selectOption("access_concern");
+    await page.getByRole("button", { name: "Record policy revision", exact: true }).click();
+    await expect(page.getByTestId("policy-version")).toContainText("Recorded revision: 3 · withdrawn");
+    await documents.getByRole("button", { name: "Reload document records", exact: true }).click();
+    await expect(documents.locator("input[type=file]")).toHaveCount(0);
+    await expect(documents).toContainText("Document intake is disabled");
+    await expect(page.getByRole("region", { name: "Policy history", exact: true })).toContainText("Revision 2: recorded");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    const shell = await context.request.get("/account/evidence-policy");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(shell.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(await shell.text()).not.toContain("SYNTH-PROCESSING-01");
+    expect((await mutate(context.request, "/api/v1/auth/logout", {})).status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page).toHaveURL(/\/login$/);
+  } finally { await ownerContext.close(); }
+});
+
+test("pilot decisions require privileged MFA, recover lost receipts and never publish owner drafts", async ({ page, context, browser }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const ownerContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    const owner = await ownerContext.newPage();
+    const email = `browser-pilot-owner-${Date.now()}@example.com`;
+    await createViaApi(ownerContext.request, email, "Synthetic Pilot Owner");
+    await owner.goto(await testMailLink(email, "verify_email"));
+    await owner.getByRole("button", { name: "Confirm email" }).click();
+    await expect(owner.getByRole("status")).toContainText("Email verified");
+    await signIn(owner, email);
+    async function mutate(client: APIRequestContext, url: string, data: unknown) {
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    }
+    expect((await mutate(ownerContext.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(ownerContext.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic pilot unit", property_type: "flat", private_address: "Hidden pilot address" })).json();
+    expect((await ownerContext.request.get("/api/v1/auth/pilot")).status()).toBe(403);
+    expect((await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/coverage`)).status()).toBe(200);
+    const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+    if (!directory) throw new Error("Use the isolated browser helper.");
+    const invite = JSON.parse(await readFile(path.join(directory, "pilot-staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+    await page.goto("/staff-setup");
+    await page.getByLabel("Staff email").fill(invite.email);
+    await page.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+    await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+    await page.getByRole("button", { name: "Start authenticator setup" }).click();
+    const key = await page.getByLabel("Authenticator setup key").textContent();
+    await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+    await page.getByRole("button", { name: "Confirm authenticator" }).click();
+    await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await page.getByRole("link", { name: "Pilot operating decisions", exact: true }).click();
+    await expect(page.getByText("Recorded revision: 0", { exact: false })).toBeVisible();
+    await page.route("**/api/v1/auth/pilot", async route => {
+      if (route.request().method() === "POST") { await route.fetch(); await route.abort("failed"); }
+      else await route.continue();
+    });
+    await page.getByRole("button", { name: "Record decision revision", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Reload decisions to check");
+    await page.unroute("**/api/v1/auth/pilot");
+    await page.getByRole("button", { name: "Reload decisions", exact: true }).click();
+    await expect(page.getByText("Recorded revision: 1", { exact: false })).toBeVisible();
+    async function place(label: string, kind: string, parentId: string | null) {
+      const result = await mutate(context.request, "/api/v1/auth/geography", { request_id: crypto.randomUUID(), label, kind, parent_id: parentId });
+      expect(result.status()).toBe(200); return (await result.json()).id as string;
+    }
+    const country = await place("Synthetic Pilot Country", "country", null);
+    const region = await place("Synthetic Pilot FCT", "region", country);
+    const first = await place("Synthetic Pilot First Area", "neighborhood", region);
+    await place("Synthetic Pilot Second Area", "neighborhood", region);
+    expect((await mutate(ownerContext.request, `/api/v1/landlord/properties/${parent.id}/location`, { node_id: first, expected_version: 0, expected_property_version: 1 })).status()).toBe(200);
+    await page.getByRole("button", { name: "Reload decisions", exact: true }).click();
+    await page.getByRole("button", { name: "Synthetic Pilot Country", exact: true }).click();
+    await page.getByRole("button", { name: "Synthetic Pilot FCT", exact: true }).click();
+    await page.getByRole("button", { name: "Synthetic Pilot First Area", exact: true }).click();
+    await page.getByRole("button", { name: "Include this neighborhood", exact: true }).click();
+    await page.getByRole("button", { name: "Synthetic Pilot FCT", exact: true }).click();
+    await page.getByRole("button", { name: "Synthetic Pilot Second Area", exact: true }).click();
+    await page.getByRole("button", { name: "Include this neighborhood", exact: true }).click();
+    await page.getByLabel("Decision state", { exact: true }).selectOption("approved");
+    await page.getByLabel("Flats", { exact: true }).check();
+    await page.getByLabel("Water arrangements", { exact: true }).check();
+    for (const label of ["Coverage and boundary decision reference", "Verification procedure reference", "Reviewer responsibility reference", "Privacy and retention reference"]) await page.getByLabel(label, { exact: true }).fill("SYNTH-APPROVED-PROCEDURE-01");
+    const local = (date: Date) => new Date(date.getTime() + 3600000).toISOString().slice(0, 16);
+    await page.getByLabel("Effective from (Abuja time)", { exact: true }).fill(local(new Date(Date.now() - 3600000)));
+    await page.getByLabel("Decision valid until (Abuja time)", { exact: true }).fill(local(new Date(Date.now() + 86400000)));
+    await page.getByLabel("The referenced boundary decision confirms these areas are within FCT", { exact: true }).check();
+    await page.getByLabel("The operator has already approved the referenced verification, responsibility and privacy procedures", { exact: true }).check();
+    await page.getByRole("button", { name: "Record decision revision", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Decision revision recorded");
+    await expect(page.getByText("Recorded revision: 2", { exact: false })).toBeVisible();
+    const view = await (await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/coverage`)).json();
+    expect(view.supported).toBe(true); expect(view.publication_eligible).toBe(false);
+    expect(JSON.stringify(view)).not.toContain("SYNTH-APPROVED");
+    await page.getByLabel("Decision state", { exact: true }).selectOption("withdrawn");
+    await page.getByLabel("Withdrawal reason", { exact: true }).selectOption("policy_change");
+    await page.getByRole("button", { name: "Record decision revision", exact: true }).click();
+    await expect(page.getByText("Recorded revision: 3", { exact: false })).toBeVisible();
+    expect((await (await ownerContext.request.get(`/api/v1/landlord/properties/${parent.id}/coverage`)).json()).supported).toBe(false);
+    const html = await context.request.get("/account/pilot");
+    expect(html.headers()["cache-control"]).toContain("no-store");
+    expect(html.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(html.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    await expect(page.locator("main")).not.toContainText("Hidden pilot address");
+    expect((await mutate(context.request, "/api/v1/auth/logout", {})).status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page).toHaveURL(/\/login$/);
+  } finally { await ownerContext.close(); }
+});
+
+test("preliminary assignments require independent MFA staff, recover lost acceptance and cancel on owner withdrawal", async ({ page, context, browser, request }) => {
+  // Includes native evidence preparation, consent, private viewing and findings; keep retries at zero.
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const staffContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
+  const ownerContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
+  try {
+    const verifierPage = await staffContext.newPage();
+    const owner = await ownerContext.newPage();
+    const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+    if (!directory) throw new Error("Use the isolated browser helper.");
+    async function activate(target: Page, filename: string) {
+      const invite = JSON.parse(await readFile(path.join(directory!, filename), "utf8")) as { email: string; bootstrap_token: string };
+      await target.goto("/staff-setup");
+      await target.getByLabel("Staff email").fill(invite.email);
+      await target.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+      await target.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+      await target.getByRole("button", { name: "Start authenticator setup" }).click();
+      const key = await target.getByLabel("Authenticator setup key").textContent();
+      await target.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+      await target.getByRole("button", { name: "Confirm authenticator" }).click();
+      await target.getByRole("link", { name: "I have saved my codes — continue" }).click();
+      await target.getByRole("link", { name: "Account security", exact: true }).click();
+      await target.getByRole("link", { name: "Preliminary verification assignments", exact: true }).click();
+    }
+    async function mutate(client: APIRequestContext, url: string, data: unknown) {
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    }
+    await activate(verifierPage, "assignment-verifier-invite.json");
+    const verifierId = (await (await staffContext.request.get("/api/v1/auth/me")).json()).id as string;
+    await activate(page, "assignment-admin-invite.json");
+    const email = `browser-assignment-owner-${Date.now()}@example.com`;
+    await createViaApi(ownerContext.request, email, "Synthetic Assignment Owner");
+    await owner.goto(await testMailLink(email, "verify_email"));
+    await owner.getByRole("button", { name: "Confirm email" }).click();
+    await expect(owner.getByRole("status")).toContainText("Email verified");
+    await signIn(owner, email);
+    expect((await mutate(ownerContext.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(ownerContext.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Hidden assignment label", property_type: "flat", bedrooms: 0, bathrooms: 1, furnishing: "unfurnished", area_description: "Hidden assignment area", description: "Hidden assignment text", private_address: "Fictional assignment private address" })).json();
+    const propertyApi = `/api/v1/landlord/properties/${parent.id}`;
+    const terms = { expected_version: 0, rent_amount_kobo: 200_000_001, rent_period: "year", upfront_periods: 1, available_from: "2026-10-01", no_other_mandatory_charges: true, charges: ["caution_deposit", "service", "agreement", "estate", "utility_deposit"].map((category) => ({ category, purpose: `${category.replaceAll("_", " ")} charge`, amount_kobo: 0, currency: "NGN", mandatory: true, refundability: "non_refundable", frequency: "once", due_before_move_in_kobo: 0, receiving_party: "Hidden assignment recipient" })) };
+    expect((await mutate(ownerContext.request, `${propertyApi}/rental-offer`, terms)).status()).toBe(200);
+    expect((await mutate(ownerContext.request, `${propertyApi}/availability`, { state: "available", expected_version: 0, expected_property_version: 1, expected_offer_version: 1 })).status()).toBe(200);
+    const policyContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+    try {
+      const policyPage = await policyContext.newPage();
+      await activate(policyPage, "access-policy-staff-invite.json");
+      const policyVersion = (await (await policyContext.request.get("/api/v1/auth/evidence-policy")).json()).version;
+      expect((await mutate(policyContext.request, "/api/v1/auth/evidence-policy", {
+        expected_version: policyVersion, state: "recorded", processing_reference: "SYNTH-PROCESSING", verification_reference: "SYNTH-VERIFICATION", access_reference: "SYNTH-ACCESS", retention_reference: "SYNTH-RETENTION", incident_reference: "SYNTH-INCIDENT", underlying_approval_confirmed: true,
+        valid_from: new Date(Date.now() - 60000).toISOString(), valid_until: new Date(Date.now() + 86400000).toISOString(),
+        rules: ["identity", "letting_authority", "visit_evidence", "photo_review"].map(category => ({ category, raw_retention_days: 7, outcome_retention_days: 30, reviewer_roles: ["administrator", "property_verifier"], access_seconds: 60 }))
+      })).status()).toBe(200);
+      expect((await policyContext.request.get(`/api/v1/auth/evidence-access/${parent.id}/photo_review`)).status()).toBe(403);
+    } finally { await policyContext.close(); }
+    async function uploadFixture(url: string, filename: string) {
+      const token = (await (await ownerContext.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return ownerContext.request.post(url, { data: await readFile(path.join(directory!, filename)), headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token, "Content-Type": "application/octet-stream" } });
+    }
+    expect((await uploadFixture(`${propertyApi}/photos/${crypto.randomUUID()}/upload`, "synthetic-review-photo.png")).status()).toBe(200);
+    await expect.poll(async () => (await (await ownerContext.request.get(`${propertyApi}/photos`)).json()).items[0].processing.status, { timeout: 30000 }).toBe("ready");
+    expect((await uploadFixture(`${propertyApi}/evidence/identity/${crypto.randomUUID()}/upload`, "synthetic-evidence.pdf")).status()).toBe(200);
+    await expect.poll(async () => (await (await ownerContext.request.get(`${propertyApi}/evidence`)).json()).items[0].derivative_state, { timeout: 30000 }).toBe("ready");
+    const review = await (await ownerContext.request.get(`${propertyApi}/review`)).json();
+    expect((await mutate(ownerContext.request, `${propertyApi}/review/submit`, { expected_version: review.version, expected_context: review.context_digest })).status()).toBe(200);
+    await page.getByRole("button", { name: "Reload assignments", exact: true }).click();
+    await page.getByTestId(`assignment-candidate-${parent.id}`).getByRole("button", { name: "Open submitted candidate", exact: true }).click();
+    await expect(page.getByTestId("assignment-status")).toHaveText("Unassigned");
+    const dueDate = new Date(Date.now() + 3_600_000);
+    const localDue = new Date(dueDate.getTime() - dueDate.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    async function assignWork() {
+      await page.getByLabel("Eligible verifier", { exact: true }).selectOption(verifierId);
+      await page.getByLabel("Due date and time (your local time)", { exact: true }).fill(localDue);
+      await page.getByRole("button", { name: "Assign preliminary work", exact: true }).click();
+      await expect(page.getByTestId("assignment-status")).toHaveText("Awaiting verifier response");
+    }
+    await assignWork();
+    const api = `/api/v1/auth/verification-assignments/${parent.id}`;
+    const result = await context.request.get(api);
+    expect(result.headers()["cache-control"]).toContain("no-store");
+    expect((await result.json()).findings_state).toBe("separate_checklist");
+    for (const hidden of [email, "Hidden assignment label", "Hidden assignment area", "Hidden assignment text", "Fictional assignment private address", "Hidden assignment recipient"]) {
+      await expect(page.locator("main")).not.toContainText(hidden);
+      expect(await result.text()).not.toContain(hidden);
+    }
+    expect((await request.get(api)).status()).toBe(401);
+    expect((await ownerContext.request.get(api)).status()).toBe(403);
+    expect((await staffContext.request.get("/api/v1/auth/verification-assignments/verifiers")).status()).toBe(403);
+    expect((await staffContext.request.get(`${propertyApi}/photos`)).status()).toBe(403);
+    await verifierPage.getByRole("button", { name: "Reload assignments", exact: true }).click();
+    await verifierPage.getByTestId(`assignment-${parent.id}`).getByRole("button", { name: "Open assignment", exact: true }).click();
+    await verifierPage.route("**/respond", async (route) => { await route.fetch(); await route.abort("failed"); });
+    await verifierPage.getByRole("button", { name: "Accept preliminary work", exact: true }).click();
+    await expect(verifierPage.locator("main").getByRole("alert")).toContainText("Reload current assignment");
+    await verifierPage.unroute("**/respond");
+    await verifierPage.getByRole("button", { name: "Reload current assignment", exact: true }).click();
+    await expect(verifierPage.getByTestId("assignment-status")).toHaveText("Accepted — checks not completed");
+    const visitPage = await staffContext.newPage();
+    try {
+      await visitPage.bringToFront();
+      await visitPage.goto(`/account/field-visits/${parent.id}`);
+      await expect(visitPage.getByTestId("visit-status")).toHaveText("No visit proposed");
+      const visitWindow = await visitPage.evaluate(() => [10, 25].map(minutes => {
+        const value = new Date(Date.now() + minutes * 60_000);
+        return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      }));
+      await visitPage.getByLabel("Starts (your local time)", { exact: true }).fill(visitWindow[0]);
+      await visitPage.getByLabel("Ends (your local time)", { exact: true }).fill(visitWindow[1]);
+      await visitPage.getByRole("button", { name: "Propose visit time", exact: true }).click();
+      await expect(visitPage.getByTestId("visit-status")).toHaveText("Awaiting owner consent");
+      await owner.bringToFront();
+      await owner.goto(`/landlord/properties/${parent.id}/field-visit`);
+      await expect(owner.getByTestId("visit-status")).toHaveText("Awaiting owner consent");
+      await expect(owner.getByRole("button", { name: "Agree to proposed time", exact: true })).toBeDisabled();
+      await owner.getByLabel("I agree to this proposed time only", { exact: true }).check();
+      await owner.route("**/api/v1/landlord/properties/*/field-visit", async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        await route.fetch(); await route.abort("failed");
+      });
+      const lostConsent = owner.waitForEvent("requestfailed", request => request.method() === "POST" && request.url().endsWith("/field-visit"));
+      await owner.getByRole("button", { name: "Agree to proposed time", exact: true }).click();
+      await lostConsent;
+      await expect(owner.locator("main").getByRole("alert")).toContainText("Reload visit details");
+      await expect(owner.getByTestId("visit-status")).toHaveCount(0);
+      await owner.unroute("**/api/v1/landlord/properties/*/field-visit");
+      await owner.getByRole("button", { name: "Reload visit details", exact: true }).click();
+      await expect(owner.getByTestId("visit-status")).toHaveText("Owner agreed to this time");
+      await owner.getByRole("button", { name: "Cancel visit arrangement", exact: true }).click();
+      await expect(owner.getByTestId("visit-status")).toHaveText("Visit arrangement cancelled");
+      const ownerShell = await ownerContext.request.get(`/landlord/properties/${parent.id}/field-visit`);
+      const staffShell = await staffContext.request.get(`/account/field-visits/${parent.id}`);
+      for (const shell of [ownerShell, staffShell]) {
+        expect(shell.headers()["cache-control"]).toContain("no-store");
+        expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+        expect(shell.headers()["x-content-type-options"]).toBe("nosniff");
+      }
+      const visitResult = await (await ownerContext.request.get(`${propertyApi}/field-visit`)).json();
+      expect(visitResult.visit_completed).toBe(false); expect(visitResult.publication_eligible).toBe(false);
+      expect(JSON.stringify(visitResult)).not.toContain(verifierId);
+      expect((await context.request.get(`/api/v1/auth/field-visits/${parent.id}`)).status()).toBe(403);
+      await expect(owner.locator("main")).not.toContainText("Fictional assignment private address");
+      expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await owner.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+      await owner.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await expect(owner.getByTestId("visit-status")).toHaveCount(0);
+    } finally { await visitPage.close(); }
+    expect((await (await ownerContext.request.get(`${propertyApi}/review`)).json()).publication_eligible).toBe(false);
+    const reviewPage = await staffContext.newPage();
+    try {
+      await reviewPage.bringToFront();
+      await reviewPage.goto(`/account/evidence-review/${parent.id}`);
+      const shell = await staffContext.request.get(`/account/evidence-review/${parent.id}`);
+      expect(shell.headers()["cache-control"]).toContain("no-store");
+      expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+      const imageResponse = reviewPage.waitForResponse(response => response.url().includes("/evidence-access/grants/") && response.url().endsWith("/read"));
+      await reviewPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+      const imageBytes = await imageResponse;
+      expect(imageBytes.status()).toBe(200); expect(imageBytes.headers()["cache-control"]).toContain("no-store");
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toBeVisible();
+      const blobUrl = await reviewPage.getByAltText("Private review image", { exact: true }).getAttribute("src");
+      expect(blobUrl?.startsWith("blob:")).toBe(true);
+      await reviewPage.getByRole("button", { name: "Close image and revoke access", exact: true }).click();
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+      await expect(reviewPage.getByRole("status")).toContainText("temporary server access revoked");
+      expect(await reviewPage.evaluate(async url => { try { await fetch(url!); return false; } catch { return true; } }, blobUrl)).toBe(true);
+      await reviewPage.getByLabel("Review category", { exact: true }).selectOption("identity");
+      await reviewPage.route("**/api/v1/auth/evidence-access/grants/*/read", async route => { await route.fetch(); await route.abort("failed"); });
+      await reviewPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+      await expect(reviewPage.locator("main").getByRole("alert")).toContainText("request may have been recorded");
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+      await reviewPage.unroute("**/api/v1/auth/evidence-access/grants/*/read");
+      await reviewPage.getByRole("button", { name: "Reload review access", exact: true }).click();
+      await reviewPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toBeVisible();
+      await reviewPage.route("**/api/v1/auth/evidence-access/grants/*/revoke", async route => { await route.fetch(); await route.abort("failed"); });
+      await reviewPage.getByRole("button", { name: "Close image and revoke access", exact: true }).click();
+      await expect(reviewPage.locator("main").getByRole("alert")).toContainText("Revocation could not be confirmed");
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+      await reviewPage.unroute("**/api/v1/auth/evidence-access/grants/*/revoke");
+      await reviewPage.getByRole("button", { name: "Reload review access", exact: true }).click();
+      await reviewPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toBeVisible();
+      await reviewPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await expect(reviewPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+      expect(await reviewPage.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+      expect(await reviewPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally { await reviewPage.close(); }
+    const findingsPage = await staffContext.newPage();
+    try {
+      await findingsPage.setViewportSize({ width: 360, height: 800 });
+      await findingsPage.bringToFront();
+      const shell = await findingsPage.goto(`/account/verification-findings/${parent.id}`);
+      expect(shell?.headers()["cache-control"]).toContain("no-store");
+      expect(shell?.headers()["referrer-policy"]).toBe("no-referrer");
+      await expect(findingsPage.getByTestId("finding-status")).toContainText("not started");
+      await findingsPage.getByLabel("Observation", { exact: true }).selectOption("supports_review");
+      await findingsPage.getByLabel("Supporting prepared image", { exact: true }).selectOption({ index: 1 });
+      const save = findingsPage.getByRole("button", { name: "Save preliminary finding", exact: true });
+      await expect(save).toBeDisabled();
+      await findingsPage.getByRole("checkbox", { name: "I reviewed this current prepared image" }).check();
+      await findingsPage.route("**/api/v1/auth/verification-findings/*/identity/save", async route => { await route.fetch(); await route.abort("failed"); });
+      const failed = findingsPage.waitForEvent("requestfailed", request => request.url().endsWith("/identity/save"));
+      await save.click();
+      await failed;
+      await expect(findingsPage.locator("main").getByRole("alert")).toContainText("check whether the action was recorded");
+      await expect(findingsPage.getByTestId("finding-status")).toHaveCount(0);
+      await findingsPage.unroute("**/api/v1/auth/verification-findings/*/identity/save");
+      await findingsPage.getByRole("button", { name: "Reload findings", exact: true }).click();
+      await expect(findingsPage.getByTestId("finding-status")).toContainText("draft");
+      await findingsPage.getByRole("button", { name: "Submit finding for later review", exact: true }).click();
+      await expect(findingsPage.getByTestId("finding-status")).toContainText("submitted");
+      await expect(findingsPage.getByTestId("finding-status")).toContainText("Unreviewed");
+      await expect(findingsPage.getByRole("button", { name: "Save preliminary finding", exact: true })).toHaveCount(0);
+      await findingsPage.getByLabel("Independent check", { exact: true }).selectOption("property_visit");
+      await expect(findingsPage.getByLabel("Observation", { exact: true }).locator("option")).toHaveCount(1);
+      await findingsPage.getByLabel("Reason", { exact: true }).selectOption("visit_pending");
+      await findingsPage.getByRole("button", { name: "Save preliminary finding", exact: true }).click();
+      await expect(findingsPage.getByTestId("finding-status")).toContainText("draft");
+      expect(await findingsPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await findingsPage.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+      await findingsPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await expect(findingsPage.getByTestId("finding-status")).toHaveCount(0);
+    } finally { await findingsPage.close(); }
+    await page.getByRole("button", { name: "Reload current assignment", exact: true }).click();
+    await page.getByRole("button", { name: "Cancel assignment", exact: true }).click();
+    await expect(page.getByTestId("assignment-status")).toHaveText("Cancelled");
+    await assignWork();
+    await verifierPage.getByRole("button", { name: "Reload current assignment", exact: true }).click();
+    await verifierPage.getByLabel("Reason to decline", { exact: true }).selectOption("capacity");
+    await verifierPage.getByRole("button", { name: "Decline preliminary work", exact: true }).click();
+    await expect(verifierPage.getByTestId("assignment-status")).toHaveText("Declined");
+    await page.getByRole("button", { name: "Reload current assignment", exact: true }).click();
+    await assignWork();
+    await owner.goto(`/landlord/properties/${parent.id}/review`);
+    await owner.getByRole("button", { name: "Withdraw review request", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Draft");
+    await expect(owner.getByRole("region", { name: "Current review request", exact: true })).toContainText("You withdrew the last request");
+    await verifierPage.getByRole("button", { name: "Reload current assignment", exact: true }).click();
+    await expect(verifierPage.locator("main").getByRole("alert")).toContainText("not found");
+    expect((await staffContext.request.get(api)).status()).toBe(404);
+    const shell = await context.request.get("/account/verification-assignments");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect(await shell.text()).not.toContain(email);
+    for (const target of [page, verifierPage]) {
+      expect(await target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await target.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    }
+    expect((await mutate(staffContext.request, "/api/v1/auth/logout", {})).status()).toBe(200);
+    await verifierPage.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(verifierPage).toHaveURL(/\/login$/);
+  } finally { await staffContext.close(); await ownerContext.close(); }
+});
+
+test("provisional geography uses privileged MFA, keeps owner selection private and recovers uncertain saves", async ({ page, context, browser, request }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+  if (!directory) throw new Error("Use the isolated browser helper.");
+  const invite = JSON.parse(await readFile(path.join(directory, "geography-staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+  await page.goto("/staff-setup");
+  await page.getByLabel("Staff email").fill(invite.email);
+  await page.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+  await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+  await page.getByRole("button", { name: "Start authenticator setup" }).click();
+  const key = await page.getByLabel("Authenticator setup key").textContent();
+  await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+  await page.getByRole("button", { name: "Confirm authenticator" }).click();
+  await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+  await page.getByRole("link", { name: "Account security", exact: true }).click();
+  await page.getByRole("link", { name: "Provisional location catalog", exact: true }).click();
+  for (const [kind, label] of [["country", "Browser Synthetic Country"], ["region", "Browser Synthetic FCT"], ["neighborhood", "Browser Synthetic Neighborhood"], ["locality", "Browser Synthetic Estate"]]) {
+    await page.getByLabel("Place type", { exact: true }).selectOption(kind);
+    await page.getByLabel("Place label", { exact: true }).fill(label);
+    await page.getByRole("button", { name: "Add provisional place", exact: true }).click();
+    await page.getByRole("button", { name: `Browse ${label}`, exact: true }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Provisional location catalog", exact: true })).toBeVisible();
+  expect((await request.get("/api/v1/auth/geography")).status()).toBe(401);
+  const tenant = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
+  try {
+    const owner = await tenant.newPage();
+    const email = `browser-location-owner-${Date.now()}@example.com`;
+    await createViaApi(tenant.request, email, "Synthetic Location Owner");
+    await owner.goto(await testMailLink(email, "verify_email"));
+    await owner.getByRole("button", { name: "Confirm email" }).click();
+    await expect(owner.getByRole("status")).toContainText("Email verified");
+    await signIn(owner, email);
+    async function mutate(client: APIRequestContext, url: string, data: unknown) {
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    }
+    expect((await mutate(tenant.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(tenant.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic Location Unit", private_address: "Hidden private location address" })).json();
+    const api = `/api/v1/landlord/properties/${parent.id}`;
+    await owner.goto(`/landlord/properties/${parent.id}/location`);
+    await expect(owner.getByTestId("saved-location")).toHaveText("Unknown");
+    for (const label of ["Browser Synthetic Country", "Browser Synthetic FCT", "Browser Synthetic Neighborhood", "Browser Synthetic Estate"]) await owner.getByRole("button", { name: `Browse ${label}`, exact: true }).click();
+    await owner.getByRole("button", { name: "Select this area", exact: true }).click();
+    await owner.route("**/location", async (route) => {
+      if (route.request().method() === "POST") { await route.fetch(); await route.abort("failed"); }
+      else await route.continue();
+    });
+    await owner.getByRole("button", { name: "Save provisional area", exact: true }).click();
+    await expect(owner.locator("main").getByRole("alert")).toContainText("Reload locations");
+    await owner.unroute("**/location");
+    await owner.getByRole("button", { name: "Reload locations", exact: true }).click();
+    await expect(owner.getByTestId("saved-location")).toContainText("Browser Synthetic Estate");
+    const selected = await (await tenant.request.get(`${api}/location`)).json();
+    expect(selected.version).toBe(1); expect(selected.property_version).toBe(2); expect(selected.pilot_approved).toBe(false);
+    expect((await mutate(tenant.request, "/api/v1/auth/geography", { request_id: crypto.randomUUID(), kind: "country", parent_id: null, label: "Synthetic Injected" })).status()).toBe(403);
+    expect((await context.request.get(`${api}/location`)).status()).toBe(403);
+    const shell = await tenant.request.get(`/landlord/properties/${parent.id}/location`);
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect(await shell.text()).not.toContain("Hidden private location address");
+    expect(await owner.locator("main").textContent()).not.toContain("Hidden private location address");
+    await owner.getByRole("button", { name: "Leave area unknown", exact: true }).click();
+    await owner.getByRole("button", { name: "Save provisional area", exact: true }).click();
+    await expect(owner.getByTestId("saved-location")).toHaveText("Unknown");
+    expect((await mutate(tenant.request, `${api}/archive`, { expected_version: 3 })).status()).toBe(200);
+    await owner.getByRole("button", { name: "Reload locations", exact: true }).click();
+    await expect(owner.getByRole("region", { name: "Saved property area", exact: true })).toContainText("read-only");
+    await expect(owner.getByRole("button", { name: "Save provisional area", exact: true })).toHaveCount(0);
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await owner.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    expect((await mutate(tenant.request, "/api/v1/auth/logout", {})).status()).toBe(200);
+    await owner.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(owner).toHaveURL(/\/login$/);
+  } finally { await tenant.close(); }
+});
+
+test("preliminary rejection recovers a lost receipt and preserves owner history through explicit resubmission", async ({ page, context, browser, request }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const tenant = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
+  try {
+    const owner = await tenant.newPage();
+    const email = `browser-rejection-owner-${Date.now()}@example.com`;
+    await createViaApi(tenant.request, email, "Synthetic Triage Owner");
+    await owner.goto(await testMailLink(email, "verify_email"));
+    await owner.getByRole("button", { name: "Confirm email" }).click();
+    await expect(owner.getByRole("status")).toContainText("Email verified");
+    await signIn(owner, email);
+    async function mutate(client: APIRequestContext, url: string, data: unknown) {
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    }
+    expect((await mutate(tenant.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(tenant.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Hidden triage label", property_type: "flat", bedrooms: 0, bathrooms: 1, furnishing: "unfurnished", area_description: "Hidden area description", description: "Hidden draft description", private_address: "Fictional triage private address" })).json();
+    const api = `/api/v1/landlord/properties/${parent.id}`;
+    const terms = { expected_version: 0, rent_amount_kobo: 200_000_001, rent_period: "year", upfront_periods: 1, available_from: "2026-10-01", no_other_mandatory_charges: true, charges: ["caution_deposit", "service", "agreement", "estate", "utility_deposit"].map((category) => ({ category, purpose: `${category.replaceAll("_", " ")} charge`, amount_kobo: 0, currency: "NGN", mandatory: true, refundability: "non_refundable", frequency: "once", due_before_move_in_kobo: 0, receiving_party: "Hidden recipient value" })) };
+    expect((await mutate(tenant.request, `${api}/rental-offer`, terms)).status()).toBe(200);
+    expect((await mutate(tenant.request, `${api}/availability`, { state: "available", expected_version: 0, expected_property_version: 1, expected_offer_version: 1 })).status()).toBe(200);
+    const reviewPath = `/landlord/properties/${parent.id}/review`;
+    await owner.goto(reviewPath);
+    await owner.getByRole("button", { name: "Submit for preliminary review", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Submitted for preliminary review");
+
+    const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+    if (!directory) throw new Error("Use the isolated browser helper.");
+    const invite = JSON.parse(await readFile(path.join(directory, "rejection-staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+    await page.goto("/staff-setup");
+    await page.getByLabel("Staff email").fill(invite.email);
+    await page.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+    await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+    await page.getByRole("button", { name: "Start authenticator setup" }).click();
+    const key = await page.getByLabel("Authenticator setup key").textContent();
+    await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+    await page.getByRole("button", { name: "Confirm authenticator" }).click();
+    await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await page.getByRole("link", { name: "Preliminary listing triage", exact: true }).click();
+    const candidate = page.getByTestId(`candidate-${parent.id}`);
+    await candidate.getByRole("button", { name: "Open current checks", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Reject this preliminary request", exact: true })).toBeDisabled();
+    await page.getByLabel("Operational reason", { exact: true }).selectOption("capacity");
+    await page.route("**/reject", async (route) => { await route.fetch(); await route.abort("failed"); });
+    await page.getByRole("button", { name: "Reject this preliminary request", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("check the actual outcome");
+    await expect(page.getByRole("button", { name: "Reject this preliminary request", exact: true })).toHaveCount(0);
+    await page.unroute("**/reject");
+    await page.getByRole("button", { name: "Reload candidate queue", exact: true }).click();
+    await expect(candidate).toHaveCount(0);
+    await owner.getByRole("button", { name: "Reload review checklist", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Preliminary request rejected");
+    const summary = owner.getByRole("region", { name: "Recorded preliminary rejection", exact: true });
+    await expect(summary).toContainText("Current service capacity");
+    await expect(summary).toContainText("Decision on this request");
+    await expect(owner.getByRole("button", { name: "Withdraw review request", exact: true })).toHaveCount(0);
+    const staffApi = `/api/v1/auth/admin/listing-reviews/${parent.id}`;
+    expect((await context.request.get(staffApi)).status()).toBe(404);
+    expect((await request.get(staffApi)).status()).toBe(401);
+    expect((await tenant.request.get(staffApi)).status()).toBe(403);
+    await owner.getByRole("button", { name: "Submit for preliminary review", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Submitted for preliminary review");
+    await expect(summary).toContainText("Historical decision on an earlier request");
+    const current = await (await tenant.request.get(`${api}/review`)).json();
+    expect(current.version).toBe(3);
+    expect(current.rejection.is_current_request).toBe(false);
+    expect(current.publication_eligible).toBe(false);
+    expect(JSON.stringify(current.rejection)).not.toContain("actor_user_id");
+    await page.getByRole("button", { name: "Reload candidate queue", exact: true }).click();
+    await candidate.getByRole("button", { name: "Open current checks", exact: true }).click();
+    await expect(page.getByLabel("Operational reason", { exact: true })).toHaveValue("");
+    await page.getByLabel("Operational reason", { exact: true }).selectOption("unsupported_request");
+    await page.getByRole("button", { name: "Reject this preliminary request", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Preliminary request rejected");
+    await expect(candidate).toHaveCount(0);
+    await owner.getByRole("button", { name: "Reload review checklist", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Preliminary request rejected");
+    await expect(summary).toContainText("Unsupported review request");
+    const shell = await context.request.get("/account/listing-reviews");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    for (const target of [page, owner]) {
+      expect(await target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await target.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    }
+    for (const hidden of [email, "Fictional triage private address", "Hidden draft description"]) await expect(page.locator("main")).not.toContainText(hidden);
+    expect((await mutate(context.request, "/api/v1/auth/logout", {})).status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page).toHaveURL(/\/login$/);
+  } finally { await tenant.close(); }
+});
+
+test("MFA administrator triage preserves private fields, recovers lost actions and returns owner corrections", async ({ page, context, browser, request }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const tenant = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
+  try {
+    const owner = await tenant.newPage();
+    const email = `browser-triage-owner-${Date.now()}@example.com`;
+    await createViaApi(tenant.request, email, "Synthetic Triage Owner");
+    await owner.goto(await testMailLink(email, "verify_email"));
+    await owner.getByRole("button", { name: "Confirm email" }).click();
+    await expect(owner.getByRole("status")).toContainText("Email verified");
+    await signIn(owner, email);
+    async function mutate(client: APIRequestContext, url: string, data: unknown) {
+      const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+      return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    }
+    expect((await mutate(tenant.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(tenant.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Hidden triage label", property_type: "flat", bedrooms: 0, bathrooms: 1, furnishing: "unfurnished", area_description: "Hidden area description", description: "Hidden draft description", private_address: "Fictional triage private address" })).json();
+    const api = `/api/v1/landlord/properties/${parent.id}`;
+    const terms = { expected_version: 0, rent_amount_kobo: 200_000_001, rent_period: "year", upfront_periods: 1, available_from: "2026-10-01", no_other_mandatory_charges: true, charges: ["caution_deposit", "service", "agreement", "estate", "utility_deposit"].map((category) => ({ category, purpose: `${category.replaceAll("_", " ")} charge`, amount_kobo: 0, currency: "NGN", mandatory: true, refundability: "non_refundable", frequency: "once", due_before_move_in_kobo: 0, receiving_party: "Hidden recipient value" })) };
+    expect((await mutate(tenant.request, `${api}/rental-offer`, terms)).status()).toBe(200);
+    expect((await mutate(tenant.request, `${api}/availability`, { state: "available", expected_version: 0, expected_property_version: 1, expected_offer_version: 1 })).status()).toBe(200);
+    const reviewPath = `/landlord/properties/${parent.id}/review`;
+    await owner.goto(reviewPath);
+    await owner.getByRole("button", { name: "Submit for preliminary review", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Submitted for preliminary review");
+
+    const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+    if (!directory) throw new Error("Use the isolated browser helper.");
+    const invite = JSON.parse(await readFile(path.join(directory, "triage-staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+    await page.goto("/staff-setup");
+    await page.getByLabel("Staff email").fill(invite.email);
+    await page.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+    await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+    await page.getByRole("button", { name: "Start authenticator setup" }).click();
+    const key = await page.getByLabel("Authenticator setup key").textContent();
+    await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+    await page.getByRole("button", { name: "Confirm authenticator" }).click();
+    await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await page.getByRole("link", { name: "Preliminary listing triage", exact: true }).click();
+    const candidate = page.getByTestId(`candidate-${parent.id}`);
+    await candidate.getByRole("button", { name: "Open current checks", exact: true }).click();
+    await expect(page.getByTestId("triage-status")).toHaveText("Current preliminary request");
+    for (const hidden of [email, "Hidden triage label", "Hidden area description", "Hidden draft description", "Fictional triage private address", "Hidden recipient value"]) await expect(page.locator("main")).not.toContainText(hidden);
+    const staffApi = `/api/v1/auth/admin/listing-reviews/${parent.id}`;
+    const staffResult = await context.request.get(staffApi);
+    expect(staffResult.headers()["cache-control"]).toContain("no-store");
+    expect((await staffResult.json()).publication_eligible).toBe(false);
+    expect((await request.get(staffApi)).status()).toBe(401);
+    expect((await tenant.request.get(staffApi)).status()).toBe(403);
+    expect((await context.request.get(api)).status()).toBe(403);
+    await page.getByRole("checkbox", { name: "Amenities", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Sharing choices", exact: true }).check();
+    await page.route("**/request-changes", async (route) => { await route.fetch(); await route.abort("failed"); });
+    await page.getByRole("button", { name: "Request owner corrections", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Reload current checks");
+    await expect(page.getByRole("button", { name: "Request owner corrections", exact: true })).toHaveCount(0);
+    await page.unroute("**/request-changes");
+    await page.getByRole("button", { name: "Reload current checks", exact: true }).click();
+    await expect(page.getByTestId("triage-status")).toHaveText("Changes requested");
+    await owner.getByRole("button", { name: "Reload review checklist", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Changes requested");
+    await expect(owner.getByRole("region", { name: "Requested owner corrections", exact: true })).toContainText("Sharing choices");
+    await owner.getByRole("button", { name: "Submit for preliminary review", exact: true }).click();
+    await expect(owner.getByTestId("review-status")).toHaveText("Submitted for preliminary review");
+    await expect(owner.getByRole("region", { name: "Requested owner corrections", exact: true })).toContainText("Feedback for an earlier review version");
+    await page.getByRole("button", { name: "Reload candidate queue", exact: true }).click();
+    await candidate.getByRole("button", { name: "Open current checks", exact: true }).click();
+    await expect(page.getByTestId("triage-status")).toHaveText("Current preliminary request");
+    expect((await mutate(tenant.request, `${api}/rental-offer`, { ...terms, expected_version: 1, rent_amount_kobo: 200_000_002 })).status()).toBe(200);
+    await page.getByRole("checkbox", { name: "Amenities", exact: true }).check();
+    await page.getByRole("button", { name: "Request owner corrections", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Reload current checks");
+    await page.getByRole("button", { name: "Reload current checks", exact: true }).click();
+    await expect(page.getByTestId("triage-status")).toHaveText("Context changed or no longer ready");
+    await expect(page.getByRole("button", { name: "Request owner corrections", exact: true })).toHaveCount(0);
+    expect((await mutate(tenant.request, `${api}/archive`, { expected_version: 1 })).status()).toBe(200);
+    await page.getByRole("button", { name: "Reload current checks", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Review candidate not found");
+    await page.getByRole("button", { name: "Reload candidate queue", exact: true }).click();
+    await expect(candidate).toHaveCount(0);
+    const shell = await context.request.get("/account/listing-reviews");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect(await shell.text()).not.toContain(email);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    expect(await owner.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    expect((await mutate(context.request, "/api/v1/auth/logout", {})).status()).toBe(200);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page).toHaveURL(/\/login$/);
+  } finally { await tenant.close(); }
+});
+
+test("amenities and sharing choices distinguish unknown from no, survive lost acknowledgements and remain private", async ({ page, context, request }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-details-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Details Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  async function mutate(url: string, data: unknown) {
+    const token = (await (await context.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+    return context.request.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+  }
+  expect((await mutate("/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+  const parent = await (await mutate("/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic Details Unit", private_address: "Fictional hidden address" })).json();
+  const api = `/api/v1/landlord/properties/${parent.id}`;
+  const path = `/landlord/properties/${parent.id}/details`;
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name: "Amenities and sharing choices", exact: true })).toBeVisible();
+  await expect(page.getByTestId("details-status")).toHaveText("Incomplete");
+  await expect(page.getByLabel("Water supply", { exact: true })).toHaveValue("unknown");
+  await expect(page.getByLabel("Allow phone sharing with an eligible tenant", { exact: true })).toHaveValue("unknown");
+  for (const name of ["Water supply", "Electricity connection", "Parking", "Fenced compound", "Security personnel", "Internet connection"]) await page.getByLabel(name, { exact: true }).selectOption("absent");
+  for (const name of ["Allow phone sharing with an eligible tenant", "Allow WhatsApp contact sharing with an eligible tenant", "Allow exact-address sharing for a confirmed viewing"]) await page.getByLabel(name, { exact: true }).selectOption("no");
+  await page.getByRole("button", { name: "Save amenities and choices", exact: true }).click();
+  await expect(page.getByTestId("details-status")).toHaveText("Complete");
+  const first = await (await context.request.get(`${api}/details`)).json();
+  expect(first.share_phone).toBe(false); expect(first.property_version).toBe(2);
+  // A committed write with a lost response must be reloaded, never automatically replayed.
+  await page.getByLabel("Allow phone sharing with an eligible tenant", { exact: true }).selectOption("yes");
+  await page.route("**/details", async (route) => { if (route.request().method() === "POST") { await route.fetch(); await route.abort("failed"); } else await route.continue(); });
+  await page.getByRole("button", { name: "Save amenities and choices", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save amenities and choices", exact: true })).toHaveCount(0);
+  await page.unroute("**/details");
+  await page.getByRole("button", { name: "Reload amenities and choices", exact: true }).click();
+  await expect(page.getByLabel("Allow phone sharing with an eligible tenant", { exact: true })).toHaveValue("yes");
+  const current = await (await context.request.get(`${api}/details`)).json();
+  expect(current.version).toBe(2); expect(current.property_version).toBe(3);
+  // Another tab edits the parent: the old form cannot silently overwrite it.
+  expect((await mutate(api, { expected_version: 3, label: "Changed synthetic unit", private_address: "Fictional hidden address" })).status()).toBe(200);
+  await page.getByRole("button", { name: "Save amenities and choices", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("Reload before saving");
+  await page.getByRole("button", { name: "Reload amenities and choices", exact: true }).click();
+  await expect(page.getByTestId("details-status")).toHaveText("Complete");
+  const result = await context.request.get(`${api}/details`);
+  expect(result.headers()["cache-control"]).toContain("no-store");
+  expect(await result.text()).not.toContain("Fictional hidden address");
+  expect(await result.text()).not.toContain(email);
+  expect((await request.get(`${api}/details`)).status()).toBe(401);
+  const shell = await context.request.get(path);
+  expect(shell.headers()["cache-control"]).toContain("no-store");
+  expect(await shell.text()).not.toContain("Fictional hidden address");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect((await mutate(`${api}/archive`, { expected_version: 4 })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Saved choices", exact: true })).toContainText("read-only");
+  await expect(page.getByRole("button", { name: "Save amenities and choices", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Water supply", { exact: true })).toBeDisabled();
+  expect((await mutate("/api/v1/auth/logout", {})).status()).toBeLessThan(300);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("owner review separates submission from publication, handles lost responses and rejects changed context", async ({ page, context, request }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-review-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Review Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  async function mutate(url: string, data: unknown) {
+    const token = (await (await context.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+    return context.request.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+  }
+  expect((await mutate("/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+  const parent = await (await mutate("/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic Review Unit" })).json();
+  const api = `/api/v1/landlord/properties/${parent.id}`;
+  const path = `/landlord/properties/${parent.id}/review`;
+  await page.goto(path);
+  await expect(page.getByRole("heading", { name: "Review checklist", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for preliminary review", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Before preliminary submission", exact: true })).toContainText("Record the number of bedrooms");
+  expect((await mutate(api, { expected_version: 1, label: "Synthetic Review Unit", property_type: "flat", bedrooms: 0, bathrooms: 0, furnishing: "unfurnished", area_description: "Fictional locality", description: "Synthetic review description", private_address: "Fictional restricted review address" })).status()).toBe(200);
+  const terms = { expected_version: 0, rent_amount_kobo: 200_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-10-01", no_other_mandatory_charges: true, charges: ["caution_deposit", "service", "agreement", "estate", "utility_deposit"].map((category) => ({ category, purpose: `${category.replaceAll("_", " ")} charge`, amount_kobo: 0, currency: "NGN", mandatory: true, refundability: "non_refundable", frequency: "once", due_before_move_in_kobo: 0, receiving_party: "Not applicable" })) };
+  expect((await mutate(`${api}/rental-offer`, terms)).status()).toBe(200);
+  expect((await mutate(`${api}/availability`, { state: "available", expected_version: 0, expected_property_version: 2, expected_offer_version: 1 })).status()).toBe(200);
+  await page.getByRole("button", { name: "Reload review checklist", exact: true }).click();
+  await page.getByRole("button", { name: "Submit for preliminary review", exact: true }).click();
+  await expect(page.getByTestId("review-status")).toHaveText("Submitted for preliminary review");
+  await expect(page.getByRole("region", { name: "Still required before publication", exact: true })).toContainText("No identity review is recorded");
+  expect((await (await context.request.get(`${api}/review`)).json()).publication_eligible).toBe(false);
+  await page.getByRole("button", { name: "Withdraw review request", exact: true }).click();
+  await expect(page.getByTestId("review-status")).toHaveText("Draft");
+  await page.route("**/review/submit", async (route) => { await route.fetch(); await route.abort("failed"); });
+  await page.getByRole("button", { name: "Submit for preliminary review", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await page.unroute("**/review/submit");
+  await page.getByRole("button", { name: "Reload review checklist", exact: true }).click();
+  await expect(page.getByTestId("review-status")).toHaveText("Submitted for preliminary review");
+  expect((await (await context.request.get(`${api}/review`)).json()).version).toBe(3);
+  // Returning to an empty selection after upload/removal must not revive v3.
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 20; canvas.height = 12;
+    const drawing = canvas.getContext("2d")!; drawing.fillStyle = "#14532d"; drawing.fillRect(0, 0, 20, 12);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const token = (await (await context.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+  const photoResponse = await context.request.post(`${api}/photos/${crypto.randomUUID()}/upload`, { data: Buffer.from(png, "base64"), headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token, "Content-Type": "application/octet-stream" } });
+  expect(photoResponse.status()).toBe(200);
+  const photo = await photoResponse.json();
+  expect((await mutate(`${api}/photos/${photo.id}/remove`, { expected_version: 1 })).status()).toBe(200);
+  expect((await (await context.request.get(`${api}/review`)).json()).reason).toBe("changed");
+  expect((await mutate(`${api}/rental-offer`, { ...terms, expected_version: 1, rent_amount_kobo: 200_000_001 })).status()).toBe(200);
+  await page.getByRole("button", { name: "Withdraw review request", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("context changed");
+  await page.getByRole("button", { name: "Reload review checklist", exact: true }).click();
+  await expect(page.getByTestId("review-status")).toHaveText("Draft");
+  await expect(page.getByText(/The submitted context changed/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for preliminary review", exact: true })).toHaveCount(0);
+  expect((await request.get(`${api}/review`)).status()).toBe(401);
+  const shell = await context.request.get(path);
+  expect(shell.headers()["cache-control"]).toContain("no-store");
+  expect(await shell.text()).not.toContain("Fictional restricted review address");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect((await mutate(`${api}/archive`, { expected_version: 2 })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByTestId("review-status")).toHaveText("Archived");
+  await expect(page.getByRole("button", { name: "Withdraw review request", exact: true })).toHaveCount(0);
+});
+
+test("private availability supports owner transitions, stale terms, interrupted responses and archive at 360px", async ({ page, context, request }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-availability-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Availability Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  async function mutate(url: string, data: unknown) {
+    const token = (await (await context.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+    return context.request.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+  }
+  expect((await mutate("/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+  const parent = await (await mutate("/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic Availability Unit" })).json();
+  const root = `/api/v1/landlord/properties/${parent.id}`;
+  const path = `/landlord/properties/${parent.id}/availability`;
+  await page.goto(path);
+  await expect(page.getByText("Save rental terms before recording availability.", { exact: true })).toBeVisible();
+  expect((await mutate(`${root}/rental-offer`, { expected_version: 0 })).status()).toBe(200);
+  await page.getByRole("button", { name: "Reload availability", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Unknown");
+  await page.getByRole("button", { name: "Confirm still available", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Available");
+  await expect(page.getByText(/Confirmation deadline:/)).toBeVisible();
+  await page.getByRole("button", { name: "Mark pending", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Pending");
+  await page.getByRole("button", { name: "Confirm still available", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Available");
+  expect((await mutate(`${root}/rental-offer`, { expected_version: 1, rent_amount_kobo: 100 })).status()).toBe(200);
+  await page.getByRole("button", { name: "Mark pending", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("changed. Reload");
+  await expect(page.getByRole("button", { name: "Mark rented", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Reload availability", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Unknown");
+  await expect(page.getByText(/The property or rental terms changed/)).toBeVisible();
+  await page.getByRole("button", { name: "Confirm still available", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Available");
+  // Lost acknowledgement: commit once, clear the stale UI, then read the actual server outcome.
+  await page.route("**/availability", async (route) => {
+    if (route.request().method() === "POST") { await route.fetch(); await route.abort("failed"); }
+    else await route.continue();
+  });
+  await page.getByRole("button", { name: "Mark rented", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await page.unroute("**/availability");
+  await page.getByRole("button", { name: "Reload availability", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Rented");
+  expect((await (await context.request.get(`${root}/availability`)).json()).version).toBe(5);
+  await page.getByRole("button", { name: "Withdraw availability", exact: true }).click();
+  await expect(page.getByTestId("availability-status")).toHaveText("Withdrawn");
+  expect((await request.get(`${root}/availability`)).status()).toBe(401);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  const shell = await context.request.get(path);
+  expect(shell.headers()["cache-control"]).toContain("no-store");
+  expect(await shell.text()).not.toContain("Synthetic Availability Unit");
+  expect((await mutate(`${root}/archive`, { expected_version: 1 })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText("This property is archived. Availability is withdrawn and cannot be changed.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm still available", exact: true })).toHaveCount(0);
+});
+
+test("synthetic photos have private processed previews, safe interrupted retries and read-only archive", async ({ page, context, request }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-photos-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Photo Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  async function mutate(url: string, data: unknown) {
+    const token = (await (await context.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+    return context.request.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+  }
+  expect((await mutate("/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+  const parent = await (await mutate("/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic Photo Unit" })).json();
+  const photoPath = `/landlord/properties/${parent.id}/photos`;
+  await page.goto(photoPath);
+  await expect(page.getByTestId("photo-count")).toHaveText("0 of 12 current photos");
+  const chooser = page.getByLabel("Choose a synthetic photo", { exact: true });
+  await chooser.setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("<svg>not a photo</svg>") });
+  await page.getByRole("button", { name: "Upload to private quarantine", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("valid, single-frame");
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 20; canvas.height = 12;
+    const drawing = canvas.getContext("2d")!; drawing.fillStyle = "#14532d"; drawing.fillRect(0, 0, 20, 12);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await chooser.setInputFiles({ name: "synthetic-private-name.jpg", mimeType: "image/jpeg", buffer: Buffer.from(png, "base64") });
+  // Simulate a successful server commit whose response is lost. Retry must use
+  // the same key and original, without creating a second record/file.
+  await page.route("**/photos/*/upload", async (route) => { await route.fetch(); await route.abort("failed"); });
+  await page.getByRole("button", { name: "Upload to private quarantine", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await page.unroute("**/photos/*/upload");
+  await page.getByRole("button", { name: "Upload to private quarantine", exact: true }).click();
+  await expect(page.locator("main").getByRole("status")).toContainText("Photo saved in private quarantine");
+  await expect(page.getByTestId("photo-count")).toHaveText("1 of 12 current photos");
+  await expect(page.getByRole("list", { name: "Saved photo records", exact: true })).toContainText("PNG, 20 × 12 pixels");
+  await expect(page.getByAltText("Private preview of photo 1", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.getByAltText("Private preview of photo 1", { exact: true }).evaluate((element) => (element as HTMLImageElement).complete && (element as HTMLImageElement).naturalWidth > 0)).toBe(true);
+  const photos = await (await context.request.get(`/api/v1/landlord/properties/${parent.id}/photos`)).json();
+  expect(photos.items).toHaveLength(1); expect(JSON.stringify(photos)).not.toContain("synthetic-private-name");
+  expect((await context.request.get(`/api/v1/landlord/properties/${parent.id}/photos/${photos.items[0].id}`)).status()).toBe(404);
+  expect((await request.get(`/api/v1/landlord/properties/${parent.id}/photos/${photos.items[0].id}/preview`)).status()).toBe(401);
+  await page.getByRole("button", { name: "Remove photo 1", exact: true }).click();
+  await expect(page.getByTestId("photo-count")).toHaveText("0 of 12 current photos");
+  await expect(page.getByRole("list", { name: "Saved photo records", exact: true })).toContainText("Removed");
+  await chooser.setInputFiles({ name: "second.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.getByRole("button", { name: "Upload to private quarantine", exact: true }).click();
+  await expect(page.getByTestId("photo-count")).toHaveText("1 of 12 current photos");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  const shell = await context.request.get(photoPath);
+  expect(shell.headers()["cache-control"]).toContain("no-store");
+  expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(await shell.text()).not.toContain("Synthetic Photo Unit");
+  expect((await mutate(`/api/v1/landlord/properties/${parent.id}/archive`, { expected_version: 1 })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText("This property is archived. Photo records are read-only.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload to private quarantine", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Saved photo records", exact: true })).toContainText("Withdrawn");
+});
+
+test("password eye supports keyboard reveal, hides on blur and preserves secure form behavior", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-eye-${Date.now()}@example.com`;
+  await page.goto("/register");
+  await page.getByLabel("Full name", { exact: true }).fill("Synthetic Password Eye Resident");
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  const field = page.getByLabel("Password", { exact: true });
+  await field.fill(password);
+  await expect(field).toHaveAttribute("type", "password");
+  await expect(field).toHaveAttribute("autocomplete", "new-password");
+  await page.getByRole("button", { name: "Show password", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(field).toHaveAttribute("type", "text");
+  await expect(page.getByRole("button", { name: "Hide password", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(field).toHaveValue(password);
+  await expect(page).toHaveURL(/\/register$/);
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password", exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(field).toHaveAttribute("type", "password");
+  await expect(field).toHaveValue(password);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Registration received", exact: true })).toBeVisible();
+  await signIn(page, email);
+  expect((await context.request.get("/api/v1/auth/me")).status()).toBe(200);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+});
+
+const password = "Synthetic browser passphrase 2026!";
+
+test("PWA manifest, icons and Android/iPhone installation guidance support a deferred browser prompt", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const manifest = await (await context.request.get("/manifest.webmanifest")).json();
+  expect(manifest.name).toBe("DWELLGROUND");
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.start_url).toBe("/");
+  expect(manifest.icons.some((icon: { sizes: string }) => icon.sizes === "192x192")).toBe(true);
+  expect(manifest.icons.some((icon: { sizes: string }) => icon.sizes === "512x512")).toBe(true);
+  for (const size of [192, 512]) {
+    expect(await page.evaluate(async (dimension) => {
+      const image = new Image(); image.src = `/icons/dwellground-${dimension}.png`;
+      await image.decode(); return [image.naturalWidth, image.naturalHeight];
+    }, size)).toEqual([size, size]);
+  }
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.defineProperties(event, { prompt: { value: async () => {} }, userChoice: { value: Promise.resolve({ outcome: "dismissed" }) } });
+    window.dispatchEvent(event);
+  });
+  await page.getByRole("link", { name: "Install DWELLGROUND", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Android", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "iPhone", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Install app", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("install later");
+  await expect(page.getByText(/Both phones need a reachable HTTPS/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await context.request.get("/sw.js")).headers()["cache-control"]).toContain("no-store");
+});
+
+test("offline navigation reveals no account data, caches nothing and never queues API mutations", async ({ page, context }) => {
+  const email = `browser-offline-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Offline Privacy Resident");
+  await signIn(page, email);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await context.setOffline(true);
+  try {
+    const response = await page.goto("/account");
+    expect(response?.status()).toBe(503);
+    await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
+    expect(await page.locator("body").innerText()).not.toContain(email);
+    expect(await page.locator("body").innerText()).not.toContain("Synthetic Offline Privacy Resident");
+    expect(await page.evaluate(async () => {
+      try { await fetch("/api/v1/auth/me"); return "unexpected-response"; } catch { return "network-failure"; }
+    })).toBe("network-failure");
+    expect(await page.evaluate(async () => {
+      try { await fetch("/api/v1/auth/logout", { method: "POST" }); return "unexpected-response"; } catch { return "network-failure"; }
+    })).toBe("network-failure");
+    expect(await page.evaluate(() => caches.keys())).toEqual([]);
+    expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
+  } finally { await context.setOffline(false); }
+  await page.goto("/account");
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  expect((await context.request.get("/api/v1/auth/me")).status()).toBe(200);
+});
+
+test("email request explains real inboxes are disconnected and links to token-free local help", async ({ page }) => {
+  await page.goto("/verify-email");
+  await expect(page.getByRole("note", { name: "Local email delivery" })).toContainText("Nothing is sent to Gmail");
+  await page.getByLabel("Email address", { exact: true }).fill("unused-synthetic-name@gmail.com");
+  await page.getByRole("button", { name: "Request link", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("If this account is eligible");
+  await page.getByRole("link", { name: "I can’t find the email — show me how", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Find your test email" })).toBeVisible();
+  await expect(page.getByText("founder@example.com", { exact: true })).toBeVisible();
+  await expect(page.getByText(/scripts\/open_test_mail.py/)).toBeVisible();
+  expect(page.url()).not.toContain("token");
+});
+
+test("existing sessions offer account access and explicit account switching on login and registration", async ({ page, context }) => {
+  const email = `browser-existing-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Existing Session");
+  await signIn(page, email, true);
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { name: "You’re already signed in" })).toBeVisible();
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Continue to your account", exact: true }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await page.goto("/register");
+  await expect(page.getByRole("heading", { name: "You’re already signed in" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out to use another account", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveValue("");
+  expect((await context.request.get("/api/v1/auth/me")).status()).toBe(401);
+  const other = `browser-switch-${Date.now()}@example.com`;
+  await createViaApi(context.request, other, "Synthetic Switched Session");
+  await signIn(page, other);
+  await expect(page.getByText(other, { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+});
+
+test("a session started in another tab is handled without discarding or replacing it", async ({ page, context }) => {
+  const email = `browser-race-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Concurrent Session");
+  const checked = page.waitForResponse((response) => response.url().endsWith("/api/v1/auth/me") && response.status() === 401);
+  await page.goto("/login");
+  await checked;
+  const bootstrap = await context.request.get("/api/v1/auth/csrf");
+  const { csrf_token: token } = await bootstrap.json();
+  expect((await context.request.post("/api/v1/auth/login", {
+    headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token },
+    data: { email, password, remember_me: false },
+  })).status()).toBe(200);
+  await page.getByLabel("Email address", { exact: true }).fill("different-synthetic@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("Unused synthetic password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "You’re already signed in" })).toBeVisible();
+  await page.getByRole("link", { name: "Continue to your account", exact: true }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+});
+
+async function createViaApi(request: APIRequestContext, email: string, fullName: string) {
+  const bootstrap = await request.get("/api/v1/auth/csrf");
+  expect(bootstrap.status()).toBe(200);
+  const { csrf_token: token } = await bootstrap.json();
+  const response = await request.post("/api/v1/auth/register", {
+    headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token },
+    data: { full_name: fullName, email, password },
+  });
+  expect(response.status()).toBe(202);
+}
+
+async function signIn(page: Page, email: string, remember = false) {
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  if (remember) await page.getByLabel("Remember me").check();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+}
+
+test("mobile registration, generic failure, private account, logout, and anonymous redirect", async ({ page, context }) => {
+  const email = `browser-main-${Date.now()}@example.com`;
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto("/register");
+  await page.getByLabel("Full name").fill("Synthetic Browser Resident");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Registration received" })).toBeVisible();
+  await page.getByRole("link", { name: "Continue to sign in" }).click();
+  await expect(page.getByLabel("Remember me")).not.toBeChecked();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("Incorrect synthetic password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect.");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await expect(page.getByText("Email unverified · Phone unverified", { exact: true })).toBeVisible();
+  const cookie = (await context.cookies()).find((item) => item.name === "dwellground_session");
+  expect(Boolean(cookie?.httpOnly && cookie.sameSite === "Lax" && cookie.expires === -1)).toBe(true);
+  expect(await page.evaluate(() => document.cookie.includes("dwellground_session"))).toBe(false);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect((await context.request.get("/api/v1/auth/me")).status()).toBe(401);
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("Remember Me and sign out everywhere revoke a second browser context", async ({ browser, page, context }) => {
+  const email = `browser-all-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Multi Device");
+  await signIn(page, email, true);
+  const cookie = (await context.cookies()).find((item) => item.name === "dwellground_session");
+  expect(Boolean(cookie && cookie.expires > Date.now() / 1000 + 29 * 86400)).toBe(true);
+  const other = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    const second = await other.newPage();
+    await signIn(second, email);
+    await expect(second.getByText(email, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Sign out everywhere" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect((await other.request.get("/api/v1/auth/me")).status()).toBe(401);
+    await second.reload();
+    await expect(second).toHaveURL(/\/login$/);
+  } finally {
+    await other.close();
+  }
+});
+
+test("profile text is escaped, account HTML has no private data, and cross-origin logout is denied", async ({ page, context }) => {
+  const email = `browser-text-${Date.now()}@example.com`;
+  const name = "<img src=x onerror=window.__dwellgroundXss=1>";
+  await createViaApi(context.request, email, name);
+  await signIn(page, email);
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => "__dwellgroundXss" in window)).toBe(false);
+  const shell = await context.request.get("/account");
+  expect((await shell.text()).includes(email)).toBe(false);
+  const tokenResponse = await context.request.get("/api/v1/auth/csrf");
+  const { csrf_token: token } = await tokenResponse.json();
+  const denied = await context.request.post("/api/v1/auth/logout", {
+    data: {}, headers: { Origin: "https://evil.invalid", "X-CSRF-Token": token },
+  });
+  expect(denied.status()).toBe(403);
+  expect((await context.request.get("/api/v1/auth/me")).status()).toBe(200);
+});
+
+async function testMailLink(email: string, purpose: string) {
+  const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+  if (!directory) throw new Error("Use scripts/browser_check.py for the guarded test mailbox.");
+  const files = await readdir(directory);
+  const items = await Promise.all(files.filter((file) => file.endsWith(".json")).map(async (file) => JSON.parse(await readFile(path.join(directory, file), "utf8")) as { recipient: string; purpose: string; link: string; created_at: string }));
+  const matches = items.filter((item) => item.recipient === email && item.purpose === purpose).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!matches.length) throw new Error("Expected local test message was not written.");
+  return matches[matches.length - 1].link;
+}
+
+test("verification link and recovery revoke other devices without automatic login", async ({ browser, page, context }) => {
+  const email = `browser-recovery-${Date.now()}@example.com`;
+  const changedPassword = "Changed browser synthetic passphrase 2026!";
+  await createViaApi(context.request, email, "Synthetic Recovery Resident");
+  const verifyLink = await testMailLink(email, "verify_email");
+  await page.goto(verifyLink);
+  await expect(page).toHaveURL(/\/verify-email$/);
+  // Loading a link does not consume it; confirmation requires an explicit POST.
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email, true);
+  await expect(page.getByText("Email verified · Phone unverified", { exact: true })).toBeVisible();
+  const other = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    const recovery = await other.newPage();
+    await recovery.goto("/login");
+    await recovery.getByRole("link", { name: "Forgot password?" }).click();
+    // Both pages have an email field; wait for the destination before filling.
+    await expect(recovery).toHaveURL(/\/forgot-password$/);
+    await expect(recovery.getByRole("heading", { name: "Forgot your password?", exact: true })).toBeVisible();
+    await recovery.getByLabel("Email address").fill(email);
+    await recovery.getByRole("button", { name: "Request link" }).click();
+    await expect(recovery.getByRole("status")).toContainText("If this account is eligible");
+    const resetLink = await testMailLink(email, "reset_password");
+    const shell = await other.request.get("/reset-password");
+    expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect((await shell.text()).includes(new URL(resetLink).hash)).toBe(false);
+    await recovery.goto(resetLink);
+    await expect(recovery).toHaveURL(/\/reset-password$/);
+    await recovery.getByLabel("New password", { exact: true }).fill(changedPassword);
+    await recovery.getByLabel("Confirm new password", { exact: true }).fill("Mismatched synthetic passphrase");
+    await recovery.getByRole("button", { name: "Show new password", exact: true }).click();
+    await expect(recovery.getByLabel("New password", { exact: true })).toHaveAttribute("type", "text");
+    await expect(recovery.getByLabel("Confirm new password", { exact: true })).toHaveAttribute("type", "password");
+    await recovery.getByRole("button", { name: "Show password confirmation", exact: true }).click();
+    await expect(recovery.getByLabel("Confirm new password", { exact: true })).toHaveAttribute("type", "text");
+    await recovery.getByRole("button", { name: "Hide new password", exact: true }).click();
+    await recovery.getByRole("button", { name: "Hide password confirmation", exact: true }).click();
+    await recovery.getByRole("button", { name: "Reset password", exact: true }).click();
+    await expect(recovery.locator("form").getByRole("alert")).toHaveText("The passwords must match.");
+    await recovery.getByLabel("Confirm new password", { exact: true }).fill(changedPassword);
+    await recovery.getByRole("button", { name: "Reset password", exact: true }).click();
+    await expect(recovery.getByRole("status")).toContainText("Password reset. Sign in");
+    expect((await other.request.get("/api/v1/auth/me")).status()).toBe(401);
+    expect((await context.request.get("/api/v1/auth/me")).status()).toBe(401);
+    await recovery.goto(resetLink);
+    await recovery.getByLabel("New password", { exact: true }).fill(changedPassword);
+    await recovery.getByLabel("Confirm new password", { exact: true }).fill(changedPassword);
+    await recovery.getByRole("button", { name: "Reset password", exact: true }).click();
+    await expect(recovery.locator("form").getByRole("alert")).toContainText("invalid or expired");
+    await recovery.goto("/login");
+    await recovery.getByLabel("Email address").fill(email);
+    await recovery.getByLabel("Password", { exact: true }).fill(changedPassword);
+    await recovery.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(recovery).toHaveURL(/\/account$/);
+    await expect(recovery.getByText("Email verified · Phone unverified", { exact: true })).toBeVisible();
+    expect(await recovery.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    expect(await recovery.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.reload();
+    await expect(page).toHaveURL(/\/login$/);
+  } finally {
+    await other.close();
+  }
+});
+
+test("missing reset links and unknown-account recovery show safe usable screens", async ({ page }) => {
+  await page.goto("/reset-password");
+  await expect(page.locator("main").getByRole("alert")).toContainText("This link is missing");
+  await page.getByRole("link", { name: "Request a reset link" }).click();
+  await page.getByLabel("Email address").fill(`not-registered-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: "Request link" }).click();
+  await expect(page.getByRole("status")).toContainText("If this account is eligible");
+  await page.goto("/verify-email");
+  await page.getByLabel("Email address").fill(`not-registered-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: "Request link" }).click();
+  await expect(page.getByRole("status")).toContainText("If this account is eligible");
+});
+
+async function localPhoneCode(phone: string) {
+  const directory = process.env.DWELLGROUND_TEST_SMS_MAILBOX;
+  if (!directory) throw new Error("Use the guarded browser helper for SMS checks.");
+  const files = await readdir(directory);
+  const items = await Promise.all(files.filter((file) => file.endsWith(".json")).map(async (file) => JSON.parse(await readFile(path.join(directory, file), "utf8")) as { recipient: string; code: string; created_at: string }));
+  const matches = items.filter((item) => item.recipient === phone).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  if (!matches.length) throw new Error("Expected local SMS test message is missing.");
+  return matches[matches.length - 1].code;
+}
+
+test("phone verification requires password, persists failed attempts, and updates only the own account", async ({ page, context }) => {
+  const email = `browser-phone-${Date.now()}@example.com`;
+  const phone = "+447700900789";
+  await createViaApi(context.request, email, "Synthetic Phone Resident");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  await page.getByRole("link", { name: "Verify your phone", exact: true }).click();
+  await page.getByLabel("Synthetic phone number").fill("+2348012345678");
+  await page.getByLabel("Current password").fill(password);
+  await page.getByRole("button", { name: "Request code", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("synthetic phone number");
+  await page.getByLabel("Synthetic phone number").fill(phone);
+  await page.getByLabel("Current password").fill("Incorrect synthetic passphrase");
+  await page.getByRole("button", { name: "Request code", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
+  await page.getByLabel("Synthetic phone number").fill(phone);
+  await page.getByLabel("Current password").fill(password);
+  await page.getByRole("button", { name: "Request code", exact: true }).click();
+  await expect(page.getByLabel("Verification code")).toBeVisible();
+  const code = await localPhoneCode(phone);
+  const wrong = code.slice(0, -1) + String((Number(code.slice(-1)) + 1) % 10);
+  await page.getByLabel("Verification code").fill(wrong);
+  await page.getByRole("button", { name: "Confirm phone", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("invalid or unavailable");
+  await expect(page.getByText(/4 attempts remaining/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/4 attempts remaining/)).toBeVisible();
+  const shell = await context.request.get("/verify-phone");
+  expect(shell.headers()["cache-control"]).toContain("no-store");
+  expect((await shell.text()).includes(phone)).toBe(false);
+  await page.getByLabel("Verification code").fill(code);
+  await page.getByRole("button", { name: "Confirm phone", exact: true }).click();
+  await expect(page.getByText(`Phone verified: ${phone}`, { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Verification code")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("link", { name: "Back to account" }).click();
+  await expect(page.getByText("Email verified · Phone verified", { exact: true })).toBeVisible();
+});
+
+test("phone page redirects guests and guides accounts with unverified email", async ({ page, context }) => {
+  await page.goto("/verify-phone");
+  await expect(page).toHaveURL(/\/login$/);
+  const email = `browser-phone-unverified-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Unverified Resident");
+  await signIn(page, email);
+  await page.getByRole("link", { name: "Verify your phone", exact: true }).click();
+  await expect(page.getByText(/Verify your email first/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Verify email", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Synthetic phone number")).toHaveCount(0);
+});
+
+function authenticatorCode(secret: string) {
+  // Test-only RFC 6238 client, independent of the backend's PyOTP verifier.
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...secret].map((letter) => alphabet.indexOf(letter).toString(2).padStart(5, "0")).join("");
+  const bytes = bits.match(/.{8}/g)?.map((octet) => parseInt(octet, 2)) ?? [];
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const digest = createHmac("sha1", Buffer.from(bytes)).update(counter).digest();
+  const offset = digest[digest.length - 1] & 15;
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+test("staff setup, mandatory MFA, backup-code replay protection and guarded audit", async ({ page, context }) => {
+  const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+  if (!directory) throw new Error("Use the isolated browser helper.");
+  const invite = JSON.parse(await readFile(path.join(directory, "staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+  const staffPassword = "Synthetic browser staff passphrase 2026!";
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(invite.email);
+  await page.getByLabel("Password", { exact: true }).fill(staffPassword);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
+  await page.getByRole("link", { name: "set up an authenticator" }).click();
+  await page.getByLabel("Staff email").fill(invite.email);
+  await page.getByLabel("Password", { exact: true }).fill(staffPassword);
+  await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+  await page.getByRole("button", { name: "Start authenticator setup" }).click();
+  const key = await page.getByLabel("Authenticator setup key").textContent();
+  expect(Boolean(key)).toBe(true);
+  expect((await context.request.get("/api/v1/auth/me")).status()).toBe(401);
+  await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+  await page.getByRole("button", { name: "Confirm authenticator" }).click();
+  await expect(page.getByRole("status")).toContainText("Authenticator confirmed");
+  const backup = await page.getByRole("list", { name: "Backup codes" }).locator("li").first().textContent();
+  expect(Boolean(backup && backup.length === 32)).toBe(true);
+  await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+  await expect(page.getByText(invite.email, { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Account security", exact: true }).click();
+  await expect(page.getByText(/Staff MFA is active/)).toBeVisible();
+  await page.getByRole("button", { name: "View authentication audit" }).click();
+  await expect(page.locator("main li")).not.toHaveCount(0);
+  expect((await context.request.get("/api/v1/auth/security")).ok()).toBe(true);
+  await page.getByRole("link", { name: "Back to account" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email address").fill(invite.email);
+  await page.getByLabel("Password", { exact: true }).fill(staffPassword);
+  await page.getByLabel("Staff authenticator or backup code").fill(backup!);
+  await page.getByLabel("Remember me").check();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  expect((await context.cookies()).find((cookie) => cookie.name === "dwellground_session")?.expires).toBe(-1);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email address").fill(invite.email);
+  await page.getByLabel("Password", { exact: true }).fill(staffPassword);
+  await page.getByLabel("Staff authenticator or backup code").fill(backup!);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
+});
+
+test("ordinary accounts cannot access staff authentication audit", async ({ page, context }) => {
+  const email = `browser-permissions-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Ordinary Resident");
+  await signIn(page, email);
+  expect((await context.request.get("/api/v1/auth/security/audit")).status()).toBe(403);
+  await page.getByRole("link", { name: "Account security", exact: true }).click();
+  await expect(page.getByText("You are signed in with an ordinary account.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "View authentication audit" })).toHaveCount(0);
+});
+
+test("closure requires password confirmation, closes access on every device and explains pending data review", async ({ page, context, browser }) => {
+  const email = `browser-closure-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Closure Resident");
+  await signIn(page, email);
+  const other = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    const second = await other.newPage();
+    await signIn(second, email, true);
+    await page.getByRole("link", { name: "Request account closure", exact: true }).click();
+    await expect(page.getByText(/does not erase stored records/)).toBeVisible();
+    await page.getByLabel("Current password").fill("Incorrect synthetic password");
+    await page.getByLabel("Type CLOSE to confirm").fill("CLOSE");
+    await page.getByRole("button", { name: "Request closure and sign out" }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
+    expect((await context.request.get("/api/v1/auth/me")).status()).toBe(200);
+    await page.getByLabel("Current password").fill(password);
+    const shell = await context.request.get("/account/closure");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect((await shell.text()).includes(email)).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.getByRole("button", { name: "Request closure and sign out" }).click();
+    await expect(page.getByRole("status")).toContainText("Closure requested");
+    await expect(page.getByRole("status")).toContainText("not been erased");
+    expect((await context.request.get("/api/v1/auth/me")).status()).toBe(401);
+    expect((await other.request.get("/api/v1/auth/me")).status()).toBe(401);
+    await second.reload();
+    await expect(second).toHaveURL(/\/login$/);
+    await page.getByRole("link", { name: "Back to sign in" }).click();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  } finally { await other.close(); }
+});
+
+test("administrator suspends and reactivates ordinary accounts while revoked sessions stay revoked", async ({ page, context, browser }) => {
+  const email = `browser-suspension-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Suspended Resident");
+  const tenant = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    const resident = await tenant.newPage();
+    await signIn(resident, email);
+    await resident.goto("/account/administration");
+    await expect(resident.locator("main").getByRole("alert")).toContainText("Administrator permission");
+    expect((await tenant.request.get("/api/v1/auth/admin/accounts")).status()).toBe(403);
+    const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+    if (!directory) throw new Error("Use the isolated browser helper.");
+    const invite = JSON.parse(await readFile(path.join(directory, "lifecycle-staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
+    await page.goto("/staff-setup");
+    await page.getByLabel("Staff email").fill(invite.email);
+    await page.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+    await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+    await page.getByRole("button", { name: "Start authenticator setup" }).click();
+    const key = await page.getByLabel("Authenticator setup key").textContent();
+    await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+    await page.getByRole("button", { name: "Confirm authenticator" }).click();
+    await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
+    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await page.getByRole("link", { name: "Manage ordinary accounts", exact: true }).click();
+    const card = page.getByRole("list", { name: "Ordinary accounts", exact: true }).locator(":scope > li").filter({ has: page.getByText(email, { exact: true }) });
+    await expect(card).toContainText("Status: active");
+    await card.getByRole("button", { name: "Suspend account", exact: true }).click();
+    await expect(card).toContainText("Status: suspended");
+    expect((await tenant.request.get("/api/v1/auth/me")).status()).toBe(401);
+    await card.getByRole("button", { name: "Reactivate account", exact: true }).click();
+    await expect(card).toContainText("Status: active");
+    expect((await tenant.request.get("/api/v1/auth/me")).status()).toBe(401);
+    await card.getByRole("button", { name: "View status history" }).click();
+    await expect(card.getByLabel("Account status history")).toContainText("reactivated");
+    await expect(card.getByLabel("Account status history")).toContainText("suspended");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const shell = await context.request.get("/account/administration");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect((await shell.text()).includes(email)).toBe(false);
+    await signIn(resident, email);
+    expect((await tenant.request.get("/api/v1/auth/me")).status()).toBe(200);
+  } finally { await tenant.close(); }
+});
+
+test("landlord onboarding rotates sessions and private drafts support edit, owner isolation and archive", async ({ page, context, browser }) => {
+  test.setTimeout(60_000);
+  const email = `browser-owner-${Date.now()}@example.com`;
+  const label = "Synthetic Private Flat";
+  const address = "99 Fictional Street, Test Unit A";
+  await createViaApi(context.request, email, "Synthetic Property Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  const otherDevice = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  const otherOwner = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  try {
+    await signIn(await otherDevice.newPage(), email, true);
+    await page.getByRole("link", { name: "Enable landlord capability", exact: true }).click();
+    await page.getByLabel("Current password").fill("Incorrect synthetic password");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Enable landlord capability", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
+    await page.getByLabel("Current password").fill(password);
+    await page.getByRole("button", { name: "Enable landlord capability", exact: true }).click();
+    await expect(page).toHaveURL(/\/landlord\/properties$/);
+    expect((await otherDevice.request.get("/api/v1/auth/me")).status()).toBe(401);
+    const account = await (await context.request.get("/api/v1/auth/me")).json();
+    expect(account.roles).toEqual(["landlord", "tenant"]);
+    expect(account.phone_verified).toBe(false);
+    await page.getByRole("button", { name: "New property draft", exact: true }).click();
+    await page.getByLabel("Draft label", { exact: true }).fill(label);
+    await page.getByLabel("Property type", { exact: true }).selectOption("flat");
+    await page.getByLabel("Bedrooms", { exact: true }).fill("0");
+    await page.getByLabel("Private exact address", { exact: true }).fill(address);
+    await page.getByRole("button", { name: "Save private draft", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Private draft saved");
+    const list = await (await context.request.get("/api/v1/landlord/properties")).json();
+    const propertyId = list.items[0].id as string;
+    expect(JSON.stringify(list)).not.toContain(address);
+    const shell = await context.request.get("/landlord/properties");
+    expect(shell.headers()["cache-control"]).toContain("no-store");
+    expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(await shell.text()).not.toContain(address);
+    await page.getByLabel("Draft label", { exact: true }).fill("Updated Synthetic Flat");
+    await page.getByRole("button", { name: "Save private draft", exact: true }).click();
+    await expect(page.getByRole("list", { name: "My property drafts", exact: true })).toContainText("Version 2");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+
+    const secondEmail = `browser-owner-other-${Date.now()}@example.com`;
+    await createViaApi(otherOwner.request, secondEmail, "Synthetic Other Owner");
+    const second = await otherOwner.newPage();
+    await second.goto(await testMailLink(secondEmail, "verify_email"));
+    await second.getByRole("button", { name: "Confirm email" }).click();
+    await expect(second.getByRole("status")).toContainText("Email verified");
+    await signIn(second, secondEmail);
+    const token = (await (await otherOwner.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+    const enrollment = await otherOwner.request.post("/api/v1/auth/landlord-enrollment", { data: { password, acknowledgement: true }, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+    expect(enrollment.status()).toBe(200);
+    expect((await otherOwner.request.get(`/api/v1/landlord/properties/${propertyId}`)).status()).toBe(404);
+    expect((await (await otherOwner.request.get("/api/v1/landlord/properties")).json()).items).toEqual([]);
+
+    await page.getByRole("button", { name: "Archive draft", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Archived property draft", exact: true })).toBeVisible();
+    await expect(page.getByLabel("Draft label", { exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save private draft", exact: true })).toHaveCount(0);
+    const detail = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}`)).json();
+    expect(detail.state).toBe("archived");
+    expect(detail.bedrooms).toBe(0);
+    expect(detail.bathrooms).toBe(null);
+    expect((await context.request.get("/api/v1/rentals")).status()).toBe(404);
+  } finally { await otherDevice.close(); await otherOwner.close(); }
+});
+
+test("landlord setup guides unverified accounts and private draft pages reject guests and tenants", async ({ page, context }) => {
+  await page.goto("/landlord/properties");
+  await expect(page).toHaveURL(/\/login$/);
+  const email = `browser-owner-unverified-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Pending Owner");
+  await signIn(page, email);
+  await page.getByRole("link", { name: "Enable landlord capability", exact: true }).click();
+  await expect(page.getByText(/Verify your email first/)).toBeVisible();
+  await expect(page.getByLabel("Current password")).toHaveCount(0);
+  expect((await context.request.get("/api/v1/landlord/properties")).status()).toBe(403);
+  await page.goto("/landlord/properties");
+  await expect(page.locator("main").getByRole("alert")).toContainText("permission");
+  await expect(page.getByRole("button", { name: "New property draft", exact: true })).toHaveCount(0);
+});
+
+test("private rental costs match the SRS, exclude optional charges, preserve cents and reject stale edits", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-costs-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Cost Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  async function mutate(url: string, data: unknown) {
+    const token = (await (await context.request.get("/api/v1/auth/csrf")).json()).csrf_token;
+    return context.request.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+  }
+  expect((await mutate("/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+  const property = await (await mutate("/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic Cost Unit" })).json();
+  const path = `/landlord/properties/${property.id}/costs`;
+  await page.goto(path);
+  await expect(page.getByLabel("Rent amount (naira per period)", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save rental terms", exact: true }).click();
+  await expect(page.getByTestId("mandatory-total")).toHaveText("Not complete yet");
+  await page.getByLabel("Rent amount (naira per period)", { exact: true }).fill("2000000");
+  await page.getByLabel("Rent period", { exact: true }).selectOption("year");
+  await page.getByLabel("Required upfront periods", { exact: true }).fill("1");
+  await page.getByLabel("Other mandatory charges", { exact: true }).selectOption("none");
+  for (let index = 1; index <= 5; index++) {
+    await page.getByRole("group", { name: `Charge ${index}`, exact: true }).getByRole("button", { name: "No charge", exact: true }).click();
+  }
+  for (const [index, amount] of [[1, "100000"], [2, "200000"], [3, "50000"]] as const) {
+    const group = page.getByRole("group", { name: `Charge ${index}`, exact: true });
+    await group.getByLabel("Full charge amount (naira)", { exact: true }).fill(amount);
+    await group.getByLabel("Due before move-in (naira)", { exact: true }).fill(amount);
+    await group.getByLabel("Receiving party", { exact: true }).fill("Synthetic owner");
+  }
+  const deposit = page.getByRole("group", { name: "Charge 1", exact: true });
+  await deposit.getByLabel("Refundability", { exact: true }).selectOption("refundable");
+  await deposit.getByLabel("Refund conditions", { exact: true }).fill("Refund subject to synthetic inspection.");
+  await page.getByRole("button", { name: "Add charge", exact: true }).click();
+  const optional = page.getByRole("group", { name: "Charge 6", exact: true });
+  await optional.getByLabel("Purpose", { exact: true }).fill("Optional synthetic cleaning");
+  await optional.getByLabel("Full charge amount (naira)", { exact: true }).fill("50000");
+  await optional.getByLabel("Due before move-in (naira)", { exact: true }).fill("50000");
+  await optional.getByLabel("Mandatory charge", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Save rental terms", exact: true }).click();
+  await expect(page.getByTestId("mandatory-total")).toHaveText("₦2,350,000.00");
+  const current = await (await context.request.get(`/api/v1/landlord/properties/${property.id}/rental-offer`)).json();
+  expect(current.offer.costs.required_refundable_deposits_kobo).toBe(10_000_000);
+  expect(current.offer.costs.optional_upfront_kobo).toBe(5_000_000);
+  const stale = await mutate(`/api/v1/landlord/properties/${property.id}/rental-offer`, { expected_version: 1 });
+  expect(stale.status()).toBe(409);
+  await page.getByLabel("Rent amount (naira per period)", { exact: true }).fill("2000000.001");
+  await page.getByRole("button", { name: "Save rental terms", exact: true }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("two decimal places");
+  await page.getByLabel("Rent amount (naira per period)", { exact: true }).fill("2000000.01");
+  await page.getByRole("button", { name: "Save rental terms", exact: true }).click();
+  await expect(page.getByTestId("mandatory-total")).toHaveText("₦2,350,000.01");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+  const shell = await context.request.get(path);
+  expect(shell.headers()["cache-control"]).toContain("no-store");
+  expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
+  expect(await shell.text()).not.toContain("Optional synthetic cleaning");
+  await page.reload();
+  await expect(page.getByTestId("mandatory-total")).toHaveText("₦2,350,000.01");
+  expect((await mutate(`/api/v1/landlord/properties/${property.id}/archive`, { expected_version: 1 })).status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText(/Archived rental terms are retained/)).toBeVisible();
+  await expect(page.getByLabel("Rent amount (naira per period)", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save rental terms", exact: true })).toHaveCount(0);
+});
+
+test("separate visit-photo permission and synthetic quarantine survive lost receipts and owner withdrawal", async ({ page, context, browser, request }) => {
+  test.setTimeout(150_000);
+  const admin = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  const verifier = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
+  const policy = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+  const directory = process.env.DWELLGROUND_TEST_MAILBOX;
+  if (!directory) throw new Error("Use the guarded browser helper.");
+  async function activate(target: Page, filename: string) {
+    const invite = JSON.parse(await readFile(path.join(directory!, filename), "utf8")) as { email: string; bootstrap_token: string };
+    await target.goto("/staff-setup");
+    await target.getByLabel("Staff email").fill(invite.email);
+    await target.getByLabel("Password", { exact: true }).fill("Synthetic browser staff passphrase 2026!");
+    await target.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
+    await target.getByRole("button", { name: "Start authenticator setup", exact: true }).click();
+    const key = await target.getByLabel("Authenticator setup key").textContent();
+    await target.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
+    await target.getByRole("button", { name: "Confirm authenticator", exact: true }).click();
+    await target.getByRole("link", { name: "I have saved my codes — continue", exact: true }).click();
+  }
+  async function mutate(client: APIRequestContext, url: string, data: unknown) {
+    const token = (await (await client.get("/api/v1/auth/csrf")).json()).csrf_token;
+    return client.post(url, { data, headers: { Origin: "http://127.0.0.1:3000", "X-CSRF-Token": token } });
+  }
+  try {
+    const adminPage = await admin.newPage();
+    const verifierPage = await verifier.newPage();
+    await activate(adminPage, "visit-photo-admin-invite.json");
+    await activate(verifierPage, "visit-photo-verifier-invite.json");
+    await activate(await policy.newPage(), "visit-photo-policy-invite.json");
+    const oldPolicy = (await (await policy.request.get("/api/v1/auth/evidence-policy")).json()).version;
+    expect((await mutate(policy.request, "/api/v1/auth/evidence-policy", { expected_version: oldPolicy, state: "recorded", processing_reference: "SYNTH-PROCESSING", verification_reference: "SYNTH-VERIFICATION", access_reference: "SYNTH-ACCESS", retention_reference: "SYNTH-RETENTION", incident_reference: "SYNTH-INCIDENT", underlying_approval_confirmed: true, valid_from: new Date(Date.now() - 60000).toISOString(), valid_until: new Date(Date.now() + 86400000).toISOString(), rules: ["identity", "letting_authority", "visit_evidence", "photo_review"].map(category => ({ category, raw_retention_days: 7, outcome_retention_days: 30, reviewer_roles: ["administrator", "property_verifier"], access_seconds: 60 })) })).status()).toBe(200);
+    const email = `browser-visit-photo-owner-${Date.now()}@example.com`;
+    await createViaApi(context.request, email, "Synthetic Visit Photo Owner");
+    await page.goto(await testMailLink(email, "verify_email"));
+    await page.getByRole("button", { name: "Confirm email", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("Email verified");
+    await signIn(page, email);
+    expect((await mutate(context.request, "/api/v1/auth/landlord-enrollment", { password, acknowledgement: true })).status()).toBe(200);
+    const parent = await (await mutate(context.request, "/api/v1/landlord/properties", { request_id: crypto.randomUUID(), label: "Synthetic visit unit", property_type: "flat", bedrooms: 0, bathrooms: 1, furnishing: "unfurnished", area_description: "Fictional visit area", description: "Synthetic unit", private_address: "Hidden visit address" })).json();
+    const propertyApi = `/api/v1/landlord/properties/${parent.id}`;
+    expect((await mutate(context.request, `${propertyApi}/rental-offer`, { expected_version: 0, rent_amount_kobo: 100_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-10-01", no_other_mandatory_charges: true, charges: ["caution_deposit", "service", "agreement", "estate", "utility_deposit"].map(category => ({ category, purpose: `Synthetic ${category}`, amount_kobo: 0, currency: "NGN", mandatory: true, refundability: "non_refundable", frequency: "once", due_before_move_in_kobo: 0, receiving_party: "Synthetic owner" })) })).status()).toBe(200);
+    expect((await mutate(context.request, `${propertyApi}/availability`, { state: "available", expected_version: 0, expected_property_version: 1, expected_offer_version: 1 })).status()).toBe(200);
+    const review = await (await context.request.get(`${propertyApi}/review`)).json();
+    expect((await mutate(context.request, `${propertyApi}/review/submit`, { expected_version: review.version, expected_context: review.context_digest })).status()).toBe(200);
+    const dutyApi = `/api/v1/auth/verification-assignments/${parent.id}`;
+    const unassigned = await (await admin.request.get(dutyApi)).json();
+    const verifierId = (await (await verifier.request.get("/api/v1/auth/me")).json()).id;
+    const expected = (value: { version: number; review_version: number; context_digest: string }) => ({ expected_version: value.version, expected_review_version: value.review_version, expected_context: value.context_digest });
+    const assigned = await mutate(admin.request, `${dutyApi}/assign`, { ...expected(unassigned), assignee_id: verifierId, due_at: new Date(Date.now() + 3600000).toISOString() });
+    expect(assigned.status()).toBe(200);
+    expect((await mutate(verifier.request, `${dutyApi}/respond`, { ...expected(await assigned.json()), action: "accepted", reason: null })).status()).toBe(200);
+    const visitApi = `/api/v1/auth/field-visits/${parent.id}`;
+    const unplanned = await (await verifier.request.get(visitApi)).json();
+    const start = new Date(Date.now() + 20000);
+    const visitExpected = (value: { version: number; assignment_version: number; review_version: number; context_digest: string }) => ({ ...expected(value), expected_assignment_version: value.assignment_version });
+    const proposed = await mutate(verifier.request, visitApi, { ...visitExpected(unplanned), starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 120000).toISOString() });
+    expect(proposed.status()).toBe(200);
+    expect((await mutate(context.request, `${propertyApi}/field-visit`, { ...visitExpected(await proposed.json()), action: "consented" })).status()).toBe(200);
+    await page.bringToFront();
+    await page.setViewportSize({ width: 360, height: 800 });
+    const shell = await page.goto(`/landlord/properties/${parent.id}/visit-photos`);
+    expect(shell?.headers()["cache-control"]).toContain("no-store");
+    expect(shell?.headers()["referrer-policy"]).toBe("no-referrer");
+    await expect(page.getByTestId("visit-photo-consent")).toContainText("not permitted");
+    await expect(page.getByRole("button", { name: "Permit private visit photographs", exact: true })).toBeDisabled();
+    await page.getByRole("checkbox", { name: "I separately permit private visit photographs" }).check();
+    await page.route("**/visit-photo-consent", async route => { if (route.request().method() === "POST") { await route.fetch(); await route.abort("failed"); } else await route.continue(); });
+    await page.getByRole("button", { name: "Permit private visit photographs", exact: true }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("check whether the action was recorded");
+    await page.unroute("**/visit-photo-consent");
+    await page.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();
+    await expect(page.getByTestId("visit-photo-consent")).toContainText("permitted");
+    await verifierPage.bringToFront();
+    await verifierPage.goto(`/account/visit-photos/${parent.id}`);
+    await expect(verifierPage.getByRole("button", { name: "Upload to private quarantine", exact: true })).toBeVisible({ timeout: 30000 });
+    await verifierPage.getByLabel("Generated test image", { exact: true }).setInputFiles(path.join(directory, "synthetic-review-photo.png"));
+    await expect(verifierPage.getByRole("button", { name: "Upload to private quarantine", exact: true })).toBeDisabled();
+    await verifierPage.getByRole("checkbox", { name: "I am submitting a generated test photograph" }).check();
+    await verifierPage.route("**/api/v1/auth/visit-photos/*/*/*/upload", async route => { await route.fetch(); await route.abort("failed"); });
+    const interruptedUpload = verifierPage.waitForEvent("requestfailed", upload => upload.method() === "POST" && upload.url().includes("/api/v1/auth/visit-photos/") && upload.url().endsWith("/upload"));
+    await verifierPage.getByRole("button", { name: "Upload to private quarantine", exact: true }).click();
+    await interruptedUpload;
+    await expect(verifierPage.locator("main").getByRole("alert")).toContainText("check whether the action was recorded");
+    await verifierPage.unroute("**/api/v1/auth/visit-photos/*/*/*/upload");
+    await verifierPage.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();
+    await expect(verifierPage.getByTestId("visit-photo-record")).toHaveCount(1);
+    await expect(verifierPage.getByTestId("visit-photo-record")).toContainText("quarantined");
+    await expect.poll(async () => {
+      const response = await verifier.request.get(`/api/v1/auth/visit-photos/${parent.id}`);
+      return (await response.json()).items[0].scan_state;
+    }, { timeout: 30_000 }).toBe("scanned");
+    await verifierPage.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();
+    await expect(verifierPage.getByTestId("visit-photo-record")).toContainText("Scan status: scanned");
+    await expect.poll(async () => (await (await verifier.request.get(`/api/v1/auth/visit-photos/${parent.id}`)).json()).items[0].preparation_state, { timeout: 30000 }).toBe("ready");
+    await verifierPage.reload();
+    await expect(verifierPage.getByTestId("visit-photo-record")).toContainText("Preparation status: ready");
+    await expect(verifierPage.locator("main img")).toHaveCount(0);
+    expect((await request.get(`/api/v1/auth/visit-photos/${parent.id}`)).status()).toBe(401);
+    expect((await admin.request.get(`/api/v1/auth/visit-photos/${parent.id}`)).status()).toBe(403);
+    const accessApi = `/api/v1/auth/visit-photo-access/${parent.id}`;
+    expect((await request.get(accessApi)).status()).toBe(401);
+    expect((await context.request.get(accessApi)).status()).toBe(403);
+    const viewerShell = await verifierPage.goto(`/account/visit-photo-review/${parent.id}`);
+    expect(viewerShell?.headers()["cache-control"]).toContain("no-store");
+    expect(viewerShell?.headers()["referrer-policy"]).toBe("no-referrer");
+    await expect(verifierPage.getByRole("heading", { name: "Temporary visit-photo review", exact: true })).toBeVisible();
+    await expect(verifierPage.getByLabel("Review category", { exact: true })).toHaveCount(0);
+    await verifierPage.route("**/visit-photo-access/*/grants", async route => { await route.fetch(); await route.abort("failed"); });
+    await verifierPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+    await expect(verifierPage.locator("main").getByRole("alert")).toContainText("request may have been recorded");
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+    await verifierPage.unroute("**/visit-photo-access/*/grants");
+    await verifierPage.getByRole("button", { name: "Reload review access", exact: true }).click();
+    const issued = verifierPage.waitForResponse(response => response.request().method() === "POST" && response.url().endsWith(`/visit-photo-access/${parent.id}/grants`));
+    await verifierPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+    const grant = await (await issued).json() as { id: string };
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toHaveAttribute("src", /^blob:/);
+    await expect.poll(() => verifierPage.getByAltText("Private review image", { exact: true }).evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await verifierPage.getByRole("button", { name: "Close image and revoke access", exact: true }).click();
+    await expect(verifierPage.getByRole("status")).toContainText("access revoked");
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+    expect((await mutate(verifier.request, `/api/v1/auth/visit-photo-access/grants/${grant.id}/read`, {})).status()).toBe(409);
+    await verifierPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toBeVisible();
+    await verifierPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+    await verifierPage.getByRole("button", { name: "Reload review access", exact: true }).click();
+    await verifierPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toBeVisible();
+    await page.bringToFront();
+    await page.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();
+    await page.getByRole("button", { name: "Withdraw photo permission", exact: true }).click();
+    await expect(page.getByTestId("visit-photo-record")).toContainText("withdrawn");
+    await expect(page.getByTestId("visit-photo-record")).toContainText("Scan status: cancelled");
+    await expect(page.getByTestId("visit-photo-record")).toContainText("Preparation status: cancelled");
+    await verifierPage.bringToFront();
+    await verifierPage.getByRole("button", { name: "Reload review access", exact: true }).click();
+    await expect(verifierPage.getByAltText("Private review image", { exact: true })).toHaveCount(0);
+    await expect(verifierPage.getByRole("button", { name: "View image 1 (page 1)", exact: true })).toHaveCount(0);
+    await verifierPage.goto(`/account/visit-photos/${parent.id}`);
+    await expect(verifierPage.getByTestId("visit-photo-record")).toContainText("Preparation status: cancelled");
+    for (const target of [page, verifierPage]) {
+      expect(await target.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+      expect(await target.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await expect(page.getByTestId("visit-photo-record")).toHaveCount(0);
+  } finally { await admin.close(); await verifier.close(); await policy.close(); }
+});

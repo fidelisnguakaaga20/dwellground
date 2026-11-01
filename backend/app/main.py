@@ -1,0 +1,147 @@
+"""Application factory with explicit resource ownership."""
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from anyio import CapacityLimiter, Semaphore, to_thread
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from app.api.assignment import router as assignment_router
+from app.api.auth import router as auth_router
+from app.api.availability import router as availability_router
+from app.api.evidence import router as evidence_router
+from app.api.evidence_access import router as evidence_access_router
+from app.api.evidence_policy import router as evidence_policy_router
+from app.api.field_visit import router as field_visit_router
+from app.api.geography import router as geography_router
+from app.api.health import router as health_router
+from app.api.lifecycle import router as lifecycle_router
+from app.api.listing_details import router as listing_details_router
+from app.api.mfa import router as mfa_router
+from app.api.phone import router as phone_router
+from app.api.photo import router as photo_router
+from app.api.pilot import router as pilot_router
+from app.api.property import enrollment_router
+from app.api.property import router as property_router
+from app.api.recovery import router as recovery_router
+from app.api.rental import router as rental_router
+from app.api.review import router as review_router
+from app.api.triage import router as triage_router
+from app.api.verification_finding import router as finding_router
+from app.api.visit_photo import router as visit_photo_router
+from app.api.visit_photo_access import router as visit_photo_access_router
+from app.core.auth_middleware import AuthSecurityMiddleware
+from app.core.auth_security import PASSWORD_HASHER, new_session_secret
+from app.core.config import Settings
+from app.core.database import create_database_engine, migration_heads
+from app.core.logging import configure_logging
+from app.services.local_mail import LocalMailbox
+from app.services.local_sms import LocalSmsMailbox
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    configured = settings if settings is not None else Settings()
+    configure_logging()
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        engine = create_database_engine(configured)
+        application.state.database_engine = engine
+        application.state.session_factory = (
+            async_sessionmaker(engine, expire_on_commit=False) if engine is not None else None
+        )
+        application.state.password_limiter = CapacityLimiter(2)
+        application.state.photo_intake_limiter = Semaphore(2)
+        application.state.evidence_intake_limiter = Semaphore(2)
+        application.state.mailbox = LocalMailbox(configured)
+        application.state.sms_mailbox = LocalSmsMailbox(configured)
+        application.state.dummy_password_hash = await to_thread.run_sync(
+            PASSWORD_HASHER.hash,
+            new_session_secret(),
+            limiter=application.state.password_limiter,
+        )
+        try:
+            yield
+        finally:
+            if engine is not None:
+                await engine.dispose()
+
+    application = FastAPI(
+        title="DWELLGROUND API",
+        version="0.1.0",
+        description=(
+            "Local private rental drafts, preliminary review and evidence policy metadata. "
+            "No publication, payments or live delivery."
+        ),
+        docs_url="/api/v1/docs",
+        redoc_url=None,
+        openapi_url="/api/v1/openapi.json",
+        lifespan=lifespan,
+    )
+    application.state.settings = configured
+    application.state.migration_heads = migration_heads()
+    application.add_middleware(AuthSecurityMiddleware, settings=configured)
+    application.include_router(health_router, prefix="/api/v1")
+    application.include_router(assignment_router, prefix="/api/v1")
+    application.include_router(geography_router, prefix="/api/v1")
+    application.include_router(pilot_router, prefix="/api/v1")
+    application.include_router(evidence_policy_router, prefix="/api/v1")
+    application.include_router(evidence_router, prefix="/api/v1")
+    application.include_router(evidence_access_router, prefix="/api/v1")
+    application.include_router(field_visit_router, prefix="/api/v1")
+    application.include_router(finding_router, prefix="/api/v1")
+    application.include_router(visit_photo_router, prefix="/api/v1")
+    application.include_router(visit_photo_access_router, prefix="/api/v1")
+    application.include_router(auth_router, prefix="/api/v1")
+    application.include_router(recovery_router, prefix="/api/v1")
+    application.include_router(phone_router, prefix="/api/v1")
+    application.include_router(mfa_router, prefix="/api/v1")
+    application.include_router(lifecycle_router, prefix="/api/v1")
+    application.include_router(enrollment_router, prefix="/api/v1")
+    application.include_router(property_router, prefix="/api/v1")
+    application.include_router(rental_router, prefix="/api/v1")
+    application.include_router(availability_router, prefix="/api/v1")
+    application.include_router(review_router, prefix="/api/v1")
+    application.include_router(listing_details_router, prefix="/api/v1")
+    application.include_router(triage_router, prefix="/api/v1")
+    application.include_router(photo_router, prefix="/api/v1")
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
+        safe_fields = {"email", "password", "full_name", "remember_me", "phone", "code"}
+        problems = []
+        for item in error.errors():
+            location = item.get("loc", ())
+            field = location[-1] if location and location[-1] in safe_fields else "form"
+            message = (
+                "Unsupported fields were supplied."
+                if item["type"] == "extra_forbidden"
+                else item["msg"]
+                if field != "form"
+                else "Check the submitted form."
+            )
+            problems.append({"field": field, "message": message})
+        return JSONResponse(
+            status_code=422, content={"detail": "Check the form fields.", "errors": problems}
+        )
+
+    @application.exception_handler(SQLAlchemyError)
+    @application.exception_handler(OSError)
+    @application.exception_handler(TimeoutError)
+    async def database_error(request: Request, error: Exception) -> JSONResponse:
+        logging.getLogger("dwellground.database").warning(
+            "database_operation_failed", extra={"error_type": type(error).__name__}
+        )
+        return JSONResponse(
+            status_code=503, content={"detail": "The account service is temporarily unavailable."}
+        )
+
+    return application
+
+
+app = create_app()

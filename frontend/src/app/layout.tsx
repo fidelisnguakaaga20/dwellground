@@ -1,0 +1,23 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { PwaRegistration } from "@/components/pwa-registration";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "DWELLGROUND",
+  description: "An independent home and neighborhood information project for Abuja.",
+  robots: { index: false, follow: false },
+  applicationName: "DWELLGROUND",
+  appleWebApp: { capable: true, title: "DWELLGROUND", statusBarStyle: "default" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+};
+
+export const viewport: Viewport = { themeColor: "#064e3b", width: "device-width", initialScale: 1 };
+
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <html lang="en-NG">
+      <body>{children}<PwaRegistration /></body>
+    </html>
+  );
+}

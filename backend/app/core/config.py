@@ -1,0 +1,202 @@
+"""Environment-backed settings without embedded credentials."""
+
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+BACKEND_DIRECTORY = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="DWELLGROUND_",
+        env_file=BACKEND_DIRECTORY / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    environment: Literal["development", "test"] = "development"
+    database_url: SecretStr | None = None
+    test_database_url: SecretStr | None = None
+    auth_test_database_url: SecretStr | None = None
+    database_timeout_seconds: float = Field(default=3, ge=0.1, le=30)
+    auth_cookie_secure: bool = False
+    auth_allowed_origins: list[str] = [
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ]
+    auth_csrf_ip_limit: int = Field(default=60, ge=1, le=1000)
+    auth_register_ip_limit: int = Field(default=10, ge=1, le=100)
+    auth_login_ip_limit: int = Field(default=50, ge=1, le=1000)
+    auth_login_account_limit: int = Field(default=10, ge=1, le=100)
+    auth_challenge_ip_limit: int = Field(default=30, ge=1, le=1000)
+    auth_challenge_account_limit: int = Field(default=5, ge=1, le=100)
+    auth_challenge_consume_limit: int = Field(default=30, ge=1, le=1000)
+    auth_link_origin: str = "http://127.0.0.1:3000"
+    local_mailbox: str = ".local/mail"
+    local_sms_mailbox: str = ".local/sms"
+    phone_otp_key: SecretStr | None = None
+    auth_phone_request_ip_limit: int = Field(default=30, ge=1, le=1000)
+    auth_phone_request_account_limit: int = Field(default=5, ge=1, le=100)
+    auth_phone_request_number_limit: int = Field(default=5, ge=1, le=100)
+    auth_phone_confirm_ip_limit: int = Field(default=30, ge=1, le=1000)
+    mfa_encryption_key: SecretStr | None = None
+    auth_mfa_enroll_ip_limit: int = Field(default=20, ge=1, le=1000)
+    auth_mfa_enroll_account_limit: int = Field(default=5, ge=1, le=100)
+    auth_mfa_confirm_ip_limit: int = Field(default=30, ge=1, le=1000)
+    auth_closure_ip_limit: int = Field(default=30, ge=1, le=1000)
+    auth_closure_account_limit: int = Field(default=5, ge=1, le=100)
+    auth_admin_mutation_limit: int = Field(default=60, ge=1, le=1000)
+    landlord_enroll_account_limit: int = Field(default=5, ge=1, le=100)
+    landlord_enroll_ip_limit: int = Field(default=30, ge=1, le=1000)
+    property_write_limit: int = Field(default=60, ge=1, le=1000)
+    property_record_limit: int = Field(default=100, ge=1, le=100)
+    rental_availability_days: int = Field(default=7, ge=1, le=30)
+    local_photo_quarantine: str = ".local/photo-quarantine"
+    photo_upload_account_limit: int = Field(default=12, ge=1, le=100)
+    photo_retained_bytes_limit: int = Field(default=240 * 1024 * 1024, ge=1, le=251658240)
+    local_photo_derivatives: str = ".local/photo-derivatives"
+    media_scanner: Literal["unconfigured", "clamav"] = "unconfigured"
+    media_clamav_port: int = Field(default=3310, ge=1024, le=65535)
+    media_scanner_timeout_seconds: int = Field(default=20, ge=1, le=30)
+    evidence_synthetic_intake: bool = False
+    evidence_synthetic_access: bool = False
+    field_visits_synthetic: bool = False
+    field_findings_synthetic: bool = False
+    visit_photos_synthetic: bool = False
+    visit_photo_synthetic_access: bool = False
+    local_evidence_quarantine: str = ".local/evidence-quarantine"
+    local_evidence_derivatives: str = ".local/evidence-derivatives"
+    evidence_upload_account_limit: int = Field(default=10, ge=1, le=100)
+    evidence_retained_bytes_limit: int = Field(default=40 * 1024 * 1024, ge=1, le=41943040)
+
+    @model_validator(mode="after")
+    def synthetic_evidence_only(self):
+        if self.visit_photo_synthetic_access and not (
+            self.visit_photos_synthetic and self.evidence_synthetic_access
+        ):
+            raise ValueError(
+                "Synthetic visit-photo viewing requires guarded photos and evidence access."
+            )
+        if self.visit_photos_synthetic and not (
+            self.field_visits_synthetic and self.evidence_synthetic_intake
+        ):
+            raise ValueError("Synthetic visit photos require guarded visits and evidence intake.")
+        if self.field_findings_synthetic and not (
+            self.field_visits_synthetic and self.evidence_synthetic_access
+        ):
+            raise ValueError("Synthetic findings require guarded visits and evidence access.")
+        if self.evidence_synthetic_access and not self.evidence_synthetic_intake:
+            raise ValueError("Synthetic evidence access requires guarded synthetic intake.")
+        if self.evidence_synthetic_intake or self.field_visits_synthetic:
+            if self.environment != "test" or self.database_url is None:
+                raise ValueError("Synthetic evidence intake requires the guarded test environment.")
+            url = make_url(self.database_url.get_secret_value())
+            if (url.host, url.port, url.database) != ("127.0.0.1", 15432, "dwellground_auth_test"):
+                raise ValueError(
+                    "Synthetic evidence intake requires the isolated auth test database."
+                )
+        return self
+
+    @field_validator("database_url", "test_database_url", "auth_test_database_url")
+    @classmethod
+    def require_postgresql(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return value
+        try:
+            url = make_url(value.get_secret_value())
+            valid = (
+                url.drivername == "postgresql+asyncpg"
+                and bool(url.host)
+                and bool(url.database)
+                and bool(url.username)
+            )
+        except Exception:
+            valid = False
+        if not valid:
+            raise ValueError("Use a configured postgresql+asyncpg database URL.")
+        return value
+
+    @model_validator(mode="after")
+    def validate_auth_origins(self):
+        if not self.auth_allowed_origins:
+            raise ValueError("At least one explicit authentication origin is required.")
+        for origin in self.auth_allowed_origins:
+            url = urlsplit(origin)
+            if (
+                url.scheme not in {"http", "https"}
+                or not url.hostname
+                or url.username
+                or url.password
+                or url.path
+                or url.query
+                or url.fragment
+            ):
+                raise ValueError("Authentication origins must be explicit HTTP(S) origins.")
+            local = url.hostname in {"localhost", "127.0.0.1", "[::1]", "::1"}
+            test_origin = self.environment == "test" and url.hostname == "testserver"
+            if not self.auth_cookie_secure and not (local or test_origin):
+                raise ValueError("Non-Secure authentication cookies are allowed only on loopback.")
+            if self.auth_cookie_secure and url.scheme != "https":
+                raise ValueError("Secure authentication cookies require HTTPS origins.")
+        return self
+
+    @property
+    def session_cookie_name(self) -> str:
+        return "__Host-dwellground_session" if self.auth_cookie_secure else "dwellground_session"
+
+    @model_validator(mode="after")
+    def validate_local_delivery(self):
+        # This batch implements only a local sink, never an SMTP/provider transport.
+        origin = urlsplit(self.auth_link_origin)
+        if (
+            origin.scheme not in {"http", "https"}
+            or origin.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or origin.username
+            or origin.password
+            or origin.path
+            or origin.query
+            or origin.fragment
+        ):
+            raise ValueError("Test email links require an explicit loopback HTTP(S) origin.")
+        root = BACKEND_DIRECTORY.parent.resolve()
+        for configured in (
+            self.local_mailbox,
+            self.local_sms_mailbox,
+            self.local_photo_quarantine,
+            self.local_photo_derivatives,
+        ):
+            directory = (root / configured).resolve()
+            if not any(
+                directory.is_relative_to(root / folder) and directory != root / folder
+                for folder in (".local", ".cache")
+            ):
+                raise ValueError("Local files must stay in an ignored workspace subdirectory.")
+        if (root / self.local_photo_derivatives).resolve() == (
+            root / self.local_photo_quarantine
+        ).resolve():
+            raise ValueError(
+                "Original quarantine and private derivatives need separate directories."
+            )
+        if self.phone_otp_key is not None:
+            import re
+
+            if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", self.phone_otp_key.get_secret_value()):
+                raise ValueError(
+                    "Phone OTP key must be a generated URL-safe secret of 43–128 characters."
+                )
+        if self.mfa_encryption_key is not None:
+            from cryptography.fernet import Fernet
+
+            try:
+                Fernet(self.mfa_encryption_key.get_secret_value().encode("ascii"))
+            except ValueError, UnicodeError:
+                raise ValueError("Use a separately generated Fernet MFA encryption key.") from None
+        return self

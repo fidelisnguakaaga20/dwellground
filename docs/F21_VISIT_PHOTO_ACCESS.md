@@ -1,0 +1,14 @@
+# F21 sixth delivery: temporary visit-photo viewing
+
+The founder continued after verified visit-photo derivatives. This bounded local delivery implements SRS sections 15, 29 and 38–41. F21 remains in progress and F32 stays the endpoint.
+
+- Add a separate `visit_photos:read` capability for sole-role MFA administrators/property verifiers. Verifiers review their accepted duty; administrators only a current accepted duty they assigned. Existing evidence/document grants never authorize visit photographs.
+- Keep a separate default-false synthetic viewing switch requiring guarded visit-photo collection and evidence-access modes in the owned/current authentication test database. Normal readers/collection and actual scanner/providers remain disabled.
+- Explicit grants bind actor/session, current review/context/accepted duty, policy, exact consented appointment and unwithdrawn photography permission, photo/source/scan receipt, prepared generation and one derivative. Recheck currentness and deadlines before/after awaited work. Use only bounded digest-checked inert WebP bytes through authenticated same-origin CSRF-protected POST. Never serve an original or bearer URL.
+- Bound each grant to the policy's 30–300 seconds, further limited by session, duty, availability, policy and collection retention. Retain at most 128 grants per original, including expired/revoked history, and at most 20 reads per grant. Hash-linked audit history reserves terminal revocation capacity. Existing files/history remain retained; uncertainty never deletes them.
+- Preserve actor/verifier-before-owner/context/source/grant lock order. Reads acquire source locks before grant locks; metadata claims remain consistent. Withdrawal/removal and appointment/duty/review/archive/closure cancellation revoke current grants transactionally without ordinary quotas/modes. Explicit revocation remains available after expiry, policy change or quota exhaustion to the authenticated permitted session.
+- Reuse bounded image validation and guarded review-context logic; keep separate visit grants/events and restrictive provenance references. Commit a read audit before returning bytes, check deadlines after commit, and retain denial/revocation history. Revocation cannot recall bytes already received or prevent screenshots.
+- Add a private memory-only viewer which clears/revokes object URLs on hiding/navigation/expiry, refreshes on focus and handles uncertain acknowledgements. No private browser storage, service-worker caching, original viewing or mutation queue.
+- Run meaningful permission/session/CSRF/IDOR/context/consent/expiry/concurrency/corruption/rollback/quota and nonempty recovery checks plus browser journeys. Restore normal preview with modes off, record actual results and stop. No positive finding, completed visit, administrator approval, F22, real access/collection/operation, publication or deployment.
+
+Status: authorized; implementation and verification in progress.

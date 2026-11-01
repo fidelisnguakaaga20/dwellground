@@ -1,0 +1,44 @@
+"""Explicit capabilities with no automatic administrator-to-founder inheritance."""
+
+from app.core.auth_security import secret_hash
+from app.models.auth import ROLE_VALUES, STAFF_ROLES
+
+
+def role_fingerprint(roles: list[str]) -> str:
+    return secret_hash("dwellground-roles-v1:" + ",".join(sorted(set(roles))))
+
+
+def is_staff(roles: list[str]) -> bool:
+    return bool(set(roles) & STAFF_ROLES)
+
+
+def permissions_for(roles: list[str]) -> set[str]:
+    if not roles or not set(roles) <= set(ROLE_VALUES):
+        return set()
+    result = {"account:own"}
+    if "landlord" in roles and not is_staff(roles):
+        result.add("properties:own")
+    if is_staff(roles):
+        result.add("staff:access")
+    if set(roles) & {"administrator", "privileged_administrator"}:
+        result.add("auth_audit:read")
+        result.add("ordinary_accounts:manage")
+        result.add("listing_review:triage")
+        result.add("verification:assign")
+    if set(roles) == {"property_verifier"}:
+        result.add("verification:respond")
+        result.add("field_visits:propose")
+        result.add("verification_findings:write")
+        result.add("visit_photos:submit")
+    if set(roles) in ({"administrator"}, {"property_verifier"}):
+        result.update({"photo_review:read", "evidence:read"})
+        result.add("visit_photos:read")
+    if "privileged_administrator" in roles:
+        result.add("geography:manage")
+    if set(roles) == {"privileged_administrator"}:
+        result.add("pilot:manage")
+        result.add("evidence_policy:manage")
+    # Founder-private is an explicit capability, never implied by admin rank.
+    if "founder_private" in roles:
+        result.add("founder:private")
+    return result

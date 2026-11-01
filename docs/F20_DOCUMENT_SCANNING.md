@@ -1,0 +1,20 @@
+# F20 third delivery — durable document antivirus scanning
+
+**Implemented and verified, 29 October 2026:** 131 distinct targeted backend checks, all 30 browser journeys, migration/drift, frontend/code checks, nonempty scan/evidence/photo/history restoration, development snapshot/offline compatibility and normal preview passed. The entire backend suite was not rerun. [Actual results and retained preliminary failure](progress_tracker.md). Full F20 remains in progress.
+
+The founder's continuation after the verified quarantine delivery authorizes this bounded local part of F20. F20 remains in progress; safe image/PDF derivatives and dedicated short-lived staff photo/evidence access are still unfinished. F21 does not start and the proposed M1 endpoint stays F32.
+
+Normal intake, file access and real scanner activation remain disabled. Only generated fixtures in the existing guarded auth-test harness can be processed. Use the existing strict loopback ClamAV VERSION/INSTREAM adapter; no fake or allow-all application setting. Protocol emulation belongs to tests and does not establish a real clean result.
+
+- Enqueue one durable scan job with each document transaction, retaining retry-key compatibility and existing originals/history. Backfill retained documents as pending or cancelled without reading or declaring them clean. Downgrade refuses retained scan records.
+- Lease claims with SKIP LOCKED, finite attempts, bounded backoff and expired-lease recovery. Preserve a per-attempt receipt; reject stale workers and duplicate finalization. An ambiguous database acknowledgement must remain safely retryable, without deleting originals or fabricating success.
+- Recheck the actual test runtime, owner/role/lifecycle, document selection/version, exact content context, policy revision/currentness and category collection deadline before reading and after scanning. Use the same identity/property/context/policy/document/job lock order as owner mutations. Check time again after awaited work. Replaced policy/context cannot revive earlier work.
+- Read bounded regular private files, verify stored length and SHA-256 and scan those exact bytes. Missing/changed files, unavailable/unconfigured scanner, protocol errors, malware findings, expiry or withdrawn selections cannot become successful results. Do not decode/render, copy or serve originals.
+- Removal, archive and closure cancel jobs transactionally, invalidating leases while retaining attempts and files. Scan status is safe owner metadata only: a successful antivirus receipt grants no preview, identity/authority finding, assignment, verification or publication. No new file endpoint or permission is added.
+- Recovery checks job/attempt/receipt consistency and restores nonempty attempt history alongside retained originals/orphans. Validate migration/drift, authorization/currentness, concurrency, interrupted/failed/ambiguous processing, exact-byte scanner protocol, browser behavior and recovery; record actual results and restore the normal preview before stopping.
+
+This implements scanning, not safe document rendering or approved operating retention/deletion. Timed validation and scanning are not a production OS sandbox. Production scanner provisioning, signatures, isolation, privacy/access approvals, real collection, deployment and publication remain unavailable.
+
+The founder continued with [the fourth F20 private document-derivative delivery](F20_DOCUMENT_DERIVATIVES.md). It is verified with generated fixtures; actual results are tracked separately. Real intake/all evidence readers remain disabled, the scanner unconfigured and short-lived staff photo/evidence access still unfinished. No F21 or endpoint change.
+
+The [fifth temporary staff-access delivery](F20_TEMPORARY_STAFF_ACCESS.md) is verified and closes the present F20 local software scope. Earlier incomplete/stop statements describe their historical deliveries. Real operating approvals, collection/readers and scanner/providers remain disabled; F21 has not started and F32 remains the endpoint. See the tracker for actual evidence.
