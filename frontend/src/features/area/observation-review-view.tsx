@@ -3,22 +3,23 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AccountError, accountMutation } from "@/lib/auth-api";
-import { categories, formatDate, methods, reasons, scopes, sources, type Observation, type ObservationPage, type Reason } from "./labels";
+import { categories, formatDate, methods, reasons, scopes, sources, type Observation, type QueueItem, type QueuePage, type Reason } from "./labels";
 
 export function ObservationReviewView() {
-  const [queue, setQueue] = useState<ObservationPage | null>(null);
+  const [queue, setQueue] = useState<QueuePage | null>(null);
   const [chosen, setChosen] = useState<Record<string, Reason>>({});
+  const [supports, setSupports] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const clear = useCallback(() => { setQueue(null); setChosen({}); }, []);
+  const clear = useCallback(() => { setQueue(null); setChosen({}); setSupports({}); }, []);
   const load = useCallback(async (signal?: AbortSignal) => {
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/v1/auth/area-observations/queue", { cache: "no-store", credentials: "same-origin", signal });
       if (response.status === 401) { window.location.replace("/login"); return; }
       if (!response.ok) throw new AccountError(response.status, "Observation review is unavailable. Check your current permission and reload.");
-      const view = await response.json() as ObservationPage;
+      const view = await response.json() as QueuePage;
       if (!signal?.aborted) setQueue(view);
     } catch (failure) {
       if (signal?.aborted) return;
@@ -33,12 +34,12 @@ export function ObservationReviewView() {
     return () => { controller.abort(); clear(); window.removeEventListener("pagehide", clear); };
   }, [clear, load]);
 
-  async function decide(item: Observation, decision: "approve" | "reject") {
+  async function decide(item: QueueItem, decision: "approve" | "reject") {
     const reason = decision === "reject" ? chosen[item.id] : null;
     if (decision === "reject" && !reason) { setError("Choose a reason before rejecting."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await accountMutation<Observation>(`area-observations/${item.id}/decision`, { expected_version: item.version, decision, reason });
+      await accountMutation<Observation>(`area-observations/${item.id}/decision`, { expected_version: item.version, decision, reason, corroborates_id: decision === "approve" ? supports[item.id] || null : null });
       await load(); setNotice(decision === "approve" ? "Note approved. It appears only where the current pilot decision covers its area and category." : "Note rejected. The submitter can see the reason.");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Unable to record the decision. Reload to check."); setBusy(false);
@@ -62,6 +63,12 @@ export function ObservationReviewView() {
               {Object.entries(reasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
+          {item.candidates.length > 0 && <label className="mt-3 block">Independently supports
+            <select value={supports[item.id] ?? ""} onChange={event => setSupports(values => ({ ...values, [item.id]: event.target.value }))} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2">
+              <option value="">No independent support recorded</option>
+              {item.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{formatDate(candidate.observed_on)}: {candidate.body.slice(0, 80)}</option>)}
+            </select>
+          </label>}
           <div className="mt-3 flex flex-wrap gap-3">
             <button onClick={() => void decide(item, "approve")} disabled={busy} className="rounded-lg bg-emerald-900 px-4 py-2 font-medium text-white disabled:opacity-60">Approve note</button>
             <button onClick={() => void decide(item, "reject")} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-2 disabled:opacity-60">Reject note</button>

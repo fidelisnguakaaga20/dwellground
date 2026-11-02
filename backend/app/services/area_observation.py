@@ -7,16 +7,25 @@ import unicodedata
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
-from app.models.area_observation import AreaObservation, AreaObservationEvent
+from app.models.area_observation import (
+    AreaAssignment,
+    AreaAssignmentEvent,
+    AreaCorrection,
+    AreaCorrectionEvent,
+    AreaObservation,
+    AreaObservationEvent,
+)
 from app.models.geography import GeographyNode
 from app.schemas.area_observation import (
     CategoryCoverage,
+    CorroborationCandidate,
     ObservationDetail,
+    ObservationQueueItem,
     PublicArea,
     PublicAreaDetail,
     PublicObservation,
@@ -125,6 +134,15 @@ def digest(row, sequence, action, actor_id, reason, moment, previous):
         "at": moment.astimezone(UTC).isoformat(),
         "previous": previous,
     }
+    # Optional links join the chain only when present, so earlier digests stay valid.
+    if row.assignment_id:
+        payload["assignment"] = str(row.assignment_id)
+    if action == "approved" and row.corroborates_id:
+        payload["corroborates"] = str(row.corroborates_id)
+    return chain_digest(payload)
+
+
+def chain_digest(payload):
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -149,6 +167,122 @@ async def record(database, row, sequence, action, actor_id, moment, reason=None)
         )
     )
     await database.flush()
+
+
+def assignment_digest(row, sequence, action, actor_id, moment, previous):
+    return chain_digest(
+        {
+            "id": str(row.id),
+            "node": str(row.node_id),
+            "category": row.category,
+            "assignee": str(row.assignee_id),
+            "assigned_by": str(row.assigned_by_id),
+            "replaces": str(row.replaces_id) if row.replaces_id else None,
+            "due_on": row.due_on.isoformat(),
+            "created_at": row.created_at.astimezone(UTC).isoformat(),
+            "sequence": sequence,
+            "action": action,
+            "actor": str(actor_id),
+            "at": moment.astimezone(UTC).isoformat(),
+            "previous": previous,
+        }
+    )
+
+
+async def record_assignment(database, row, sequence, action, actor_id, moment):
+    previous = await database.scalar(
+        select(AreaAssignmentEvent.digest).where(
+            AreaAssignmentEvent.assignment_id == row.id,
+            AreaAssignmentEvent.sequence == sequence - 1,
+        )
+    )
+    database.add(
+        AreaAssignmentEvent(
+            assignment_id=row.id,
+            sequence=sequence,
+            action=action,
+            actor_id=actor_id,
+            created_at=moment,
+            digest=assignment_digest(row, sequence, action, actor_id, moment, previous),
+        )
+    )
+    await database.flush()
+
+
+async def lock_assignment(database, assignment_id):
+    # Lock order: assignment, observation, related observations, correction requests.
+    return await database.get(
+        AreaAssignment, assignment_id, with_for_update=True, populate_existing=True
+    )
+
+
+async def close_assignment(database, row, state, actor_id, moment):
+    row.state, row.version, row.closed_at = state, 2, moment
+    await database.flush()
+    await record_assignment(database, row, 2, state, actor_id, moment)
+
+
+def correction_digest(row, sequence, action, actor_id, reason, moment, previous):
+    return chain_digest(
+        {
+            "id": str(row.id),
+            "observation": str(row.observation_id),
+            "requester": str(row.requester_id),
+            "request_reason": row.reason,
+            "body": row.body,
+            "created_at": row.created_at.astimezone(UTC).isoformat(),
+            "sequence": sequence,
+            "action": action,
+            "actor": str(actor_id),
+            "reason": reason,
+            "at": moment.astimezone(UTC).isoformat(),
+            "previous": previous,
+        }
+    )
+
+
+async def record_correction(database, row, sequence, action, actor_id, moment, reason=None):
+    previous = await database.scalar(
+        select(AreaCorrectionEvent.digest).where(
+            AreaCorrectionEvent.correction_id == row.id,
+            AreaCorrectionEvent.sequence == sequence - 1,
+        )
+    )
+    database.add(
+        AreaCorrectionEvent(
+            correction_id=row.id,
+            sequence=sequence,
+            action=action,
+            actor_id=actor_id,
+            reason=reason,
+            created_at=moment,
+            digest=correction_digest(row, sequence, action, actor_id, reason, moment, previous),
+        )
+    )
+    await database.flush()
+
+
+async def move_correction(database, row, action, actor_id, moment, reason=None):
+    row.state, row.version = action, row.version + 1
+    row.handled_by_id, row.dismissal_reason = actor_id, reason
+    await database.flush()
+    await record_correction(database, row, row.version, action, actor_id, moment, reason)
+
+
+async def supersede_requests(database, observation_id, actor_id, moment):
+    rows = (
+        await database.scalars(
+            select(AreaCorrection)
+            .where(
+                AreaCorrection.observation_id == observation_id,
+                AreaCorrection.state.in_(("pending", "under_review")),
+            )
+            .order_by(AreaCorrection.id)
+            .with_for_update()
+        )
+    ).all()
+    for row in rows:
+        await move_correction(database, row, "superseded", actor_id, moment)
 
 
 def detail(row, place):
@@ -203,6 +337,20 @@ async def submit(database, actor, payload):
         ):
             raise HTTPException(409, "This reference was already used. Reload before retrying.")
         return detail(existing, node.label)
+    assignment = await database.scalar(
+        select(AreaAssignment)
+        .where(
+            AreaAssignment.assignee_id == actor.id,
+            AreaAssignment.node_id == node.id,
+            AreaAssignment.category == payload.category,
+            AreaAssignment.state == "open",
+        )
+        .with_for_update()
+    )
+    if assignment is None:
+        raise HTTPException(409, "You have no open assignment for this place and category.")
+    if assignment.replaces_id != payload.replaces_id:
+        raise HTTPException(409, "This assignment changed. Reload before submitting.")
     if payload.replaces_id is not None:
         replaced = await locked(database, payload.replaces_id)
         if (
@@ -215,6 +363,8 @@ async def submit(database, actor, payload):
             )
     moment = now()  # after awaited reads; a slow read cannot move the date window
     today = local_date(moment)
+    if assignment.due_on < today:
+        raise HTTPException(409, "This assignment is past its due date. Ask for a new one.")
     due = payload.observed_on + timedelta(days=REVIEW_DAYS[payload.category])
     if payload.observed_on > today:
         raise HTTPException(422, "The observation date cannot be in the future.")
@@ -234,6 +384,7 @@ async def submit(database, actor, payload):
         state="pending",
         version=1,
         replaces_id=payload.replaces_id,
+        assignment_id=assignment.id,
         submitter_id=actor.id,
         created_at=moment,
     )
@@ -246,7 +397,7 @@ async def submit(database, actor, payload):
             )
     except IntegrityError:
         raise HTTPException(
-            409, "A correction for this observation is already in review."
+            409, "A note for this assignment or correction is already in review."
         ) from None
     row = await database.get(AreaObservation, payload.request_id)
     if not result.rowcount:
@@ -268,7 +419,23 @@ async def withdraw(database, actor, observation_id, expected_version):
     return detail(row, await place_label(database, row))
 
 
+async def corroboration_target(database, row, target, today):
+    if (
+        target.state != "approved"
+        or target.node_id != row.node_id
+        or target.category != row.category
+        or target.submitter_id == row.submitter_id
+        or target.id == row.replaces_id
+        or target.review_due_on < today
+    ):
+        raise HTTPException(409, "That note cannot be recorded as independent support.")
+
+
 async def decide(database, actor, observation_id, payload):
+    assignment_id = await database.scalar(
+        select(AreaObservation.assignment_id).where(AreaObservation.id == observation_id)
+    )
+    assignment = await lock_assignment(database, assignment_id) if assignment_id else None
     row = await locked(database, observation_id)
     if row.submitter_id == actor.id:
         raise HTTPException(403, "An independent reviewer must decide this observation.")
@@ -277,10 +444,21 @@ async def decide(database, actor, observation_id, payload):
     if (payload.decision == "reject") != (payload.reason is not None):
         raise HTTPException(422, "Choose a reason when rejecting, and only when rejecting.")
     approve = payload.decision == "approve"
-    replaced = await locked(database, row.replaces_id) if approve and row.replaces_id else None
+    if payload.corroborates_id is not None and not approve:
+        raise HTTPException(422, "Independent support can only be recorded when approving.")
+    linked = {payload.corroborates_id} if payload.corroborates_id else set()
+    if approve and row.replaces_id:
+        linked.add(row.replaces_id)
+    related = {key: await locked(database, key) for key in sorted(linked, key=str)}
+    replaced = related.get(row.replaces_id) if approve and row.replaces_id else None
     if replaced is not None and replaced.state != "approved":
         raise HTTPException(409, "The observation being corrected changed. Reload first.")
     moment = now()
+    if payload.corroborates_id:
+        await corroboration_target(
+            database, row, related[payload.corroborates_id], local_date(moment)
+        )
+        row.corroborates_id = payload.corroborates_id
     row.state = "approved" if approve else "rejected"
     row.version, row.reviewer_id = 2, actor.id
     row.decision_reason, row.decided_at = payload.reason, moment
@@ -290,6 +468,9 @@ async def decide(database, actor, observation_id, payload):
         replaced.state, replaced.version = "replaced", 3
         await database.flush()
         await record(database, replaced, 3, "replaced", actor.id, moment)
+        await supersede_requests(database, replaced.id, actor.id, moment)
+    if approve and assignment is not None and assignment.state == "open":
+        await close_assignment(database, assignment, "completed", actor.id, moment)
     return detail(row, await place_label(database, row))
 
 
@@ -305,6 +486,51 @@ async def listing(database, condition, order, page):
         )
     ).all()
     return [detail(row, label) for row, label in rows[:PAGE_SIZE]], len(rows) > PAGE_SIZE
+
+
+async def queue_items(database, page):
+    items, more = await listing(
+        database,
+        AreaObservation.state == "pending",
+        (AreaObservation.created_at, AreaObservation.id),
+        page,
+    )
+    today = local_date(now())
+    result = []
+    for item in items:
+        submitter = await database.scalar(
+            select(AreaObservation.submitter_id).where(AreaObservation.id == item.id)
+        )
+        rows = (
+            await database.scalars(
+                select(AreaObservation)
+                .where(
+                    AreaObservation.node_id == item.node_id,
+                    AreaObservation.category == item.category,
+                    AreaObservation.state == "approved",
+                    AreaObservation.submitter_id != submitter,
+                    AreaObservation.review_due_on >= today,
+                )
+                .order_by(AreaObservation.observed_on.desc(), AreaObservation.id)
+                .limit(10)
+            )
+        ).all()
+        result.append(
+            ObservationQueueItem(
+                **item.model_dump(),
+                candidates=[
+                    CorroborationCandidate(
+                        id=row.id,
+                        body=row.body,
+                        source_type=row.source_type,
+                        observed_on=row.observed_on,
+                    )
+                    for row in rows
+                    if row.id != item.replaces_id
+                ],
+            )
+        )
+    return result, more
 
 
 async def places(database, page):
@@ -345,6 +571,51 @@ def area_nodes(decision, area_id):
             )
         )
     return or_(*nodes)
+
+
+async def is_public(database, decision, note):
+    if note.category not in decision.information_categories:
+        return False
+    if note.node_id in decision.neighborhood_ids:
+        return True
+    if not decision.include_localities:
+        return False
+    parent = await database.scalar(
+        select(GeographyNode.parent_id).where(
+            GeographyNode.id == note.node_id, GeographyNode.kind == "locality"
+        )
+    )
+    return parent in decision.neighborhood_ids
+
+
+async def note_labels(database, rows, today):
+    """Recompute corroboration and dispute labels so neither can go stale."""
+    ids = [row.id for row in rows]
+    partner = aliased(AreaObservation)
+    forward = select(AreaObservation.id.label("note")).join(
+        partner, partner.id == AreaObservation.corroborates_id
+    )
+    current = partner.state == "approved", partner.review_due_on >= today
+    linked = await database.scalars(
+        union_all(
+            forward.where(AreaObservation.id.in_(ids), *current),
+            select(partner.corroborates_id.label("note")).where(
+                partner.corroborates_id.in_(ids), *current
+            ),
+        )
+    )
+    supported = set(linked.all())
+    requests = await database.execute(
+        select(AreaCorrection.observation_id, AreaCorrection.state).where(
+            AreaCorrection.observation_id.in_(ids),
+            AreaCorrection.state.in_(("under_review", "upheld")),
+        )
+    )
+    disputes = {}
+    for note, state in requests.all():
+        if state == "upheld" or note not in disputes:
+            disputes[note] = "disputed" if state == "upheld" else "under_review"
+    return supported, disputes
 
 
 async def coverage(database, decision, area_id):
@@ -424,6 +695,7 @@ async def public_detail(database, area_id, page):
     ).all()
     summary = await coverage(database, decision, node.id)
     today = local_date(now())  # after the awaited reads
+    supported, disputes = await note_labels(database, [row for row, _ in rows[:PAGE_SIZE]], today)
     return PublicAreaDetail(
         id=node.id,
         label=node.label,
@@ -441,6 +713,11 @@ async def public_detail(database, area_id, page):
                 reviewed_on=local_date(row.decided_at),
                 review_due_on=row.review_due_on,
                 freshness="current" if row.review_due_on >= today else "outdated",
+                corroboration=(
+                    "multiple_independent_sources" if row.id in supported else "one_source"
+                ),
+                dispute_state=disputes.get(row.id, "undisputed"),
+                corrected=row.replaces_id is not None,
             )
             for row, label in rows[:PAGE_SIZE]
         ],
@@ -455,6 +732,19 @@ FINAL_ACTIONS = {
     "rejected": ("rejected", 2),
     "approved": ("approved", 2),
     "replaced": ("replaced", 3),
+    "retracted": ("retracted", 3),
+}
+ASSIGNMENT_ACTIONS = {"open": ("assigned", 1), "completed": ("completed", 2)}
+ASSIGNMENT_ACTIONS["cancelled"] = ("cancelled", 2)
+CORRECTION_PATHS = {
+    ("submitted",): "pending",
+    ("submitted", "under_review"): "under_review",
+    ("submitted", "upheld"): "upheld",
+    ("submitted", "dismissed"): "dismissed",
+    ("submitted", "superseded"): "superseded",
+    ("submitted", "under_review", "upheld"): "upheld",
+    ("submitted", "under_review", "dismissed"): "dismissed",
+    ("submitted", "under_review", "superseded"): "superseded",
 }
 
 
@@ -486,5 +776,61 @@ async def history_findings(database):
             or len(events) != length
             or row.version != length
         ):
+            findings += 1
+        elif row.assignment_id and not await assignment_matches(database, row):
+            findings += 1
+    return findings + await work_findings(database)
+
+
+async def assignment_matches(database, row):
+    duty = await database.get(AreaAssignment, row.assignment_id)
+    return (
+        duty is not None
+        and duty.assignee_id == row.submitter_id
+        and duty.node_id == row.node_id
+        and duty.category == row.category
+        and duty.replaces_id == row.replaces_id
+    )
+
+
+async def work_findings(database):
+    findings = 0
+    duties = (await database.scalars(select(AreaAssignment).order_by(AreaAssignment.id))).all()
+    for row in duties:
+        events = (
+            await database.scalars(
+                select(AreaAssignmentEvent)
+                .where(AreaAssignmentEvent.assignment_id == row.id)
+                .order_by(AreaAssignmentEvent.sequence)
+            )
+        ).all()
+        previous, valid = None, bool(events)
+        for index, event in enumerate(events, 1):
+            valid = valid and event.sequence == index
+            valid = valid and event.digest == assignment_digest(
+                row, index, event.action, event.actor_id, event.created_at, previous
+            )
+            previous = event.digest
+        action, length = ASSIGNMENT_ACTIONS[row.state]
+        if not valid or events[-1].action != action or len(events) != length:
+            findings += 1
+    requests = (await database.scalars(select(AreaCorrection).order_by(AreaCorrection.id))).all()
+    for row in requests:
+        events = (
+            await database.scalars(
+                select(AreaCorrectionEvent)
+                .where(AreaCorrectionEvent.correction_id == row.id)
+                .order_by(AreaCorrectionEvent.sequence)
+            )
+        ).all()
+        previous, valid = None, bool(events)
+        for index, event in enumerate(events, 1):
+            valid = valid and event.sequence == index
+            valid = valid and event.digest == correction_digest(
+                row, index, event.action, event.actor_id, event.reason, event.created_at, previous
+            )
+            previous = event.digest
+        path = tuple(event.action for event in events)
+        if not valid or CORRECTION_PATHS.get(path) != row.state or row.version != len(events):
             findings += 1
     return findings

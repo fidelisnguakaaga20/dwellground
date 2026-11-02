@@ -48,7 +48,26 @@ async def publish_pilot(geo, region, first, second, **extra):
     return payload
 
 
-async def submit(reporter, node, category="road_access", body=NOTE, **extra):
+async def assign(admin, reporter, node, category, replaces=None):
+    me = await reporter.get("/api/v1/auth/me")
+    if me.status_code == 200:
+        return await post(
+            admin,
+            "area-assignments",
+            {
+                "request_id": str(uuid.uuid4()),
+                "assignee_id": me.json()["id"],
+                "node_id": node,
+                "category": category,
+                "due_on": (today() + timedelta(days=14)).isoformat(),
+                "replaces_id": replaces,
+            },
+        )
+
+
+async def submit(admin, reporter, node, category="road_access", body=NOTE, **extra):
+    # Refused assignments are expected in boundary cases; the note is then refused too.
+    await assign(admin, reporter, node, category, extra.get("replaces_id"))
     return await post(
         reporter,
         "area-observations",
@@ -75,7 +94,7 @@ async def decide(admin, item, decision="approve", reason=None, version=1):
 
 
 async def approved(reporter, admin, node, **extra):
-    item = (await submit(reporter, node, **extra)).json()["id"]
+    item = (await submit(admin, reporter, node, **extra)).json()["id"]
     assert (await decide(admin, item)).status_code == 200
     return item
 
@@ -97,7 +116,7 @@ async def test_normal_mode_collects_nothing_and_guides_are_honestly_empty(auth_e
         assert response.status_code == 200 and response.json() == {"items": []}
         assert "no-store" in response.headers["cache-control"]
         assert (await guest.get(f"{PUBLIC}/{first}")).status_code == 404
-        assert (await submit(reporter, first)).status_code == 503
+        assert (await submit(admin, reporter, first)).status_code == 503
         assert (await reporter.get(STAFF + "/mine")).json()["items"] == []
         async with AsyncSession(auth_env.engine) as db:
             assert await db.scalar(select(AreaObservation.id).limit(1)) is None
@@ -125,7 +144,7 @@ async def test_approved_note_is_public_without_staff_identity_or_unknown_values(
     ):
         _, region, first, second, _ = await people(auth_env, reporter, admin, geo)
         await publish_pilot(geo, region, first, second)
-        item = (await submit(reporter, first)).json()["id"]
+        item = (await submit(admin, reporter, first)).json()["id"]
         before = await guest.get(f"{PUBLIC}/{first}")
         assert before.json()["observations"] == []
         assert {c["status"] for c in before.json()["coverage"]} == {"not_assessed"}
@@ -266,7 +285,7 @@ async def test_text_rules_apply_through_the_api_and_store_nothing(auth_env):
     ):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
         bad = "Shared taxis to the city take 45 minutes and cost ₦500 each."
-        result = await submit(reporter, first, category="commuting", body=bad)
+        result = await submit(admin, reporter, first, category="commuting", body=bad)
         assert result.status_code == 422 and "fares" in result.json()["detail"]
         async with AsyncSession(auth_env.engine) as db:
             assert await db.scalar(select(AreaObservation.id).limit(1)) is None
@@ -279,7 +298,7 @@ async def test_other_staff_roles_cannot_submit_or_review(role, auth_env):
     async with auth_env.client(**ON) as staff:
         await administrator(auth_env, staff, role=role)
         node, item = str(uuid.uuid4()), str(uuid.uuid4())
-        assert (await submit(staff, node)).status_code == 403
+        assert (await submit(staff, staff, node)).status_code == 403
         assert (await decide(staff, item)).status_code == 403
         assert (await staff.get(STAFF + "/queue")).status_code == 403
         assert (await staff.get(STAFF + "/mine")).status_code == 403
@@ -310,7 +329,7 @@ async def test_guest_csrf_and_cross_role_boundaries(auth_env):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
         for path in ("/mine", "/queue", "/places"):
             assert (await guest.get(STAFF + path)).status_code == 401
-        assert (await submit(guest, first)).status_code == 401
+        assert (await submit(admin, guest, first)).status_code == 401
         forged = await reporter.post(
             STAFF,
             json={
@@ -326,8 +345,8 @@ async def test_guest_csrf_and_cross_role_boundaries(auth_env):
             headers={"X-CSRF-Token": "wrong"},
         )
         assert forged.status_code == 403
-        assert (await submit(admin, first)).status_code == 403
-        item = (await submit(reporter, first)).json()["id"]
+        assert (await submit(admin, admin, first)).status_code == 403
+        item = (await submit(admin, reporter, first)).json()["id"]
         assert (await decide(reporter, item)).status_code == 403
         assert (await admin.get(STAFF + "/mine")).status_code == 403
 
@@ -339,7 +358,7 @@ async def test_self_review_is_refused_by_service_and_database(auth_env):
         auth_env.client() as geo,
     ):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
-        item = (await submit(reporter, first)).json()["id"]
+        item = (await submit(admin, reporter, first)).json()["id"]
         async with auth_env.engine.begin() as db:
             actor = await db.scalar(select(User.id).where(User.email == "reviewer@example.com"))
             await db.execute(update(AreaObservation).values(submitter_id=actor))
@@ -363,7 +382,7 @@ async def test_stale_repeated_and_concurrent_decisions_have_one_outcome(auth_env
         auth_env.client() as geo,
     ):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
-        item = (await submit(reporter, first)).json()["id"]
+        item = (await submit(admin, reporter, first)).json()["id"]
         assert (await decide(admin, item, version=2)).status_code == 409
         assert (await decide(admin, item, "reject")).status_code == 422
         assert (await decide(admin, item, "approve", "not_specific")).status_code == 422
@@ -388,7 +407,7 @@ async def test_rejection_keeps_reason_private_and_nothing_public(auth_env):
     ):
         _, region, first, second, _ = await people(auth_env, reporter, admin, geo)
         await publish_pilot(geo, region, first, second)
-        item = (await submit(reporter, first)).json()["id"]
+        item = (await submit(admin, reporter, first)).json()["id"]
         result = await decide(admin, item, "reject", "unsupported_source")
         assert result.json()["state"] == "rejected"
         mine = (await reporter.get(STAFF + "/mine")).json()["items"]
@@ -405,7 +424,7 @@ async def test_submitter_withdraws_only_their_own_unreviewed_note(auth_env):
     ):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
         await administrator(auth_env, other, email="other@example.com", role="field_reporter")
-        item = (await submit(reporter, first)).json()["id"]
+        item = (await submit(admin, reporter, first)).json()["id"]
         path = f"area-observations/{item}/withdraw"
         assert (await post(other, path, {"expected_version": 1})).status_code == 404
         assert (await post(reporter, path, {"expected_version": 2})).status_code == 409
@@ -425,10 +444,12 @@ async def test_lost_response_retry_is_idempotent_and_references_never_overwrite(
     ):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
         reference = str(uuid.uuid4())
-        one = await submit(reporter, first, request_id=reference)
-        two = await submit(reporter, first, request_id=reference)
+        one = await submit(admin, reporter, first, request_id=reference)
+        two = await submit(admin, reporter, first, request_id=reference)
         assert one.status_code == two.status_code == 200 and one.json() == two.json()
-        changed = await submit(reporter, first, request_id=reference, body=NOTE + " Changed.")
+        changed = await submit(
+            admin, reporter, first, request_id=reference, body=NOTE + " Changed."
+        )
         assert changed.status_code == 409
         async with AsyncSession(auth_env.engine) as db:
             assert len((await db.scalars(select(AreaObservationEvent))).all()) == 1
@@ -443,9 +464,9 @@ async def test_dates_set_deadlines_and_outdated_notes_stay_labelled(auth_env, mo
     ):
         _, region, first, second, _ = await people(auth_env, reporter, admin, geo)
         future = (today() + timedelta(days=1)).isoformat()
-        assert (await submit(reporter, first, observed_on=future)).status_code == 422
+        assert (await submit(admin, reporter, first, observed_on=future)).status_code == 422
         old = (today() - timedelta(days=91)).isoformat()
-        assert (await submit(reporter, first, observed_on=old)).status_code == 422
+        assert (await submit(admin, reporter, first, observed_on=old)).status_code == 422
         commute = "Morning traffic builds towards the expressway from the junction."
         item = await approved(reporter, admin, first, category="transport", body=commute)
         async with AsyncSession(auth_env.engine) as db:
@@ -492,13 +513,15 @@ async def test_correction_replaces_only_after_approval_and_keeps_history(auth_en
         await publish_pilot(geo, region, first, second)
         original = await approved(reporter, admin, first)
         changed = "The main road into the area was resurfaced and now has drainage channels."
-        draft = await submit(reporter, first, body=changed, replaces_id=original)
+        draft = await submit(admin, reporter, first, body=changed, replaces_id=original)
         assert draft.status_code == 200
-        second_try = await submit(reporter, first, body=changed, replaces_id=original)
+        second_try = await submit(admin, reporter, first, body=changed, replaces_id=original)
         assert second_try.status_code == 409
-        mismatch = await submit(reporter, second, body=changed, replaces_id=original)
+        mismatch = await submit(admin, reporter, second, body=changed, replaces_id=original)
         assert mismatch.status_code == 409
-        wrong = await submit(reporter, first, category="water", body=changed, replaces_id=original)
+        wrong = await submit(
+            admin, reporter, first, category="water", body=changed, replaces_id=original
+        )
         assert wrong.status_code == 409
         notes = (await guest.get(f"{PUBLIC}/{first}")).json()["observations"]
         assert [row["id"] for row in notes] == [original]
@@ -506,13 +529,13 @@ async def test_correction_replaces_only_after_approval_and_keeps_history(auth_en
         assert rejected.status_code == 200
         notes = (await guest.get(f"{PUBLIC}/{first}")).json()["observations"]
         assert [row["id"] for row in notes] == [original]
-        better = await submit(reporter, first, body=changed, replaces_id=original)
+        better = await submit(admin, reporter, first, body=changed, replaces_id=original)
         assert better.status_code == 200
         assert (await decide(admin, better.json()["id"])).status_code == 200
         notes = (await guest.get(f"{PUBLIC}/{first}")).json()["observations"]
         assert [row["id"] for row in notes] == [better.json()["id"]]
         assert notes[0]["body"] == changed
-        stale = await submit(reporter, first, body=changed, replaces_id=original)
+        stale = await submit(admin, reporter, first, body=changed, replaces_id=original)
         assert stale.status_code == 409
         async with AsyncSession(auth_env.engine) as db:
             row = await db.get(AreaObservation, uuid.UUID(original))
@@ -537,7 +560,7 @@ async def test_concurrent_corrections_leave_one_live_replacement(auth_env):
         _, _, first, _, _ = await people(auth_env, reporter, admin, geo)
         original = await approved(reporter, admin, first)
         results = await asyncio.gather(
-            *(submit(reporter, first, replaces_id=original) for _ in range(3))
+            *(submit(admin, reporter, first, replaces_id=original) for _ in range(3))
         )
         assert sorted(result.status_code for result in results) == [200, 409, 409]
 
@@ -576,7 +599,7 @@ async def test_tampering_and_lost_history_fail_recovery_and_downgrade_refuses(au
                 AreaObservationEvent.__table__.delete().where(AreaObservationEvent.sequence == 2)
             )
         assert await history(auth_env) == 1
-        with pytest.raises(RuntimeError, match="Refusing to delete retained area observation"):
+        with pytest.raises(RuntimeError, match="Refusing to delete retained area"):
             await migrate(auth_env.database_url, "downgrade", "0030_visit_photo_access")
         assert item
 
@@ -611,7 +634,7 @@ async def test_nonempty_observation_history_restores_into_a_fresh_database(auth_
         original = await approved(reporter, admin, first)
         changed = "The main road into the area was resurfaced after the last visit."
         await approved(reporter, admin, first, body=changed, replaces_id=original)
-        await submit(reporter, first, category="water", body=NOTE)
+        await submit(admin, reporter, first, category="water", body=NOTE)
         settings = reporter._transport.app.state.settings
         before = await script.fingerprint(auth_env.engine)
         result = await script.backup_restore(
@@ -623,7 +646,7 @@ async def test_nonempty_observation_history_restores_into_a_fresh_database(auth_
         )
         media_recovery.seal_snapshot(destination)
         media_recovery.verify_snapshot(destination)
-        assert result["restored_tables"] == 65 and result["row_fingerprints_match"]
+        assert result["restored_tables"] == 69 and result["row_fingerprints_match"]
         assert result["restored_rows"] > 0
         assert await script.fingerprint(auth_env.engine) == before
         assert await history(auth_env) == 0

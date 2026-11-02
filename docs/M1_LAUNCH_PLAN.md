@@ -12,7 +12,7 @@ Prepared 28 October 2026 following the founder's launch-endpoint question and in
 
 ## Proposed bounded sequence
 
-**F26 status, 1 November 2026 (decision 122):** the first written area-guide delivery is locally complete and verified. F26 stays in progress pending reporter assignments, public corrections, and dispute and corroboration labels.
+**F26 status, 2 November 2026 (decision 124):** both written area-guide deliveries are locally complete and verified, including reporter assignments, public corrections, and dispute and corroboration labels. F26's M1 local software scope is complete; real areas, reporters and review periods still need founder approval.
 
 **Order change, 1 November 2026 (decision 119):** the founder moved F26 ahead of the remaining F21 and F22 work, after the sixth F21 delivery's verification. Its M1 content and the F32 endpoint are unchanged, numeric commute times and fares stay M2, and F21 and F22 are still required before any listing can be published. Batch numbers are kept. See [the F26 contract](F26_AREA_GUIDES.md).
 

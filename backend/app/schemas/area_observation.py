@@ -40,6 +40,7 @@ class ObservationDecision(EmptyInput):
     expected_version: int = Field(ge=1, le=3, strict=True)
     decision: Literal["approve", "reject"]
     reason: RejectionReason | None = None
+    corroborates_id: uuid.UUID | None = None
 
 
 class ObservationDetail(EmptyInput):
@@ -53,7 +54,7 @@ class ObservationDetail(EmptyInput):
     body: str
     observed_on: date
     review_due_on: date
-    state: Literal["pending", "approved", "rejected", "withdrawn", "replaced"]
+    state: Literal["pending", "approved", "rejected", "withdrawn", "replaced", "retracted"]
     version: int
     decision_reason: RejectionReason | None
     replaces_id: uuid.UUID | None
@@ -62,6 +63,23 @@ class ObservationDetail(EmptyInput):
 
 class ObservationPage(EmptyInput):
     items: list[ObservationDetail]
+    page: int
+    has_more: bool
+
+
+class CorroborationCandidate(EmptyInput):
+    id: uuid.UUID
+    body: str
+    source_type: SourceType
+    observed_on: date
+
+
+class ObservationQueueItem(ObservationDetail):
+    candidates: list[CorroborationCandidate]
+
+
+class ObservationQueuePage(EmptyInput):
+    items: list[ObservationQueueItem]
     page: int
     has_more: bool
 
@@ -107,6 +125,9 @@ class PublicObservation(EmptyInput):
     review_due_on: date
     review_status: Literal["approved"] = "approved"
     freshness: Literal["current", "outdated"]
+    corroboration: Literal["one_source", "multiple_independent_sources"]
+    dispute_state: Literal["undisputed", "under_review", "disputed"]
+    corrected: bool
 
 
 class PublicAreaDetail(EmptyInput):

@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
     privatePages.push("/account/pilot");
     privatePages.push("/account/area-observations");
     privatePages.push("/account/area-reviews");
+    privatePages.push("/account/area-assignments");
+    privatePages.push("/account/area-corrections");
+    privatePages.push("/account/area-correction-reviews");
     privatePages.push("/account/evidence-policy");
     privatePages.push("/account/evidence-review/:propertyId");
     privatePages.push("/account/visit-photo-review/:propertyId");

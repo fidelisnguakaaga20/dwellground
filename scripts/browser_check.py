@@ -270,7 +270,7 @@ def run_browser(node, environment):
             check=False,
             # Full serial suite on slower laptops; individual journey limits
             # and zero retries remain enforced by Playwright.
-            timeout=600,
+            timeout=1500,
             stdout=log,
             stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,

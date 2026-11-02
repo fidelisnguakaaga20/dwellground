@@ -1,6 +1,20 @@
 # DWELLGROUND progress tracker
 
-Last updated: 1 November 2026 (Africa/Lagos).
+Last updated: 2 November 2026 (Africa/Lagos).
+
+## F26 second delivery complete — reporter assignments, corrections and labels
+
+Status: **Locally complete and verified on 2 November 2026. With it, F26's M1 local software scope is complete.** See [the contract](F26_AREA_CORRECTIONS.md). F21 and F22 remain unfinished and F32 stays the endpoint. Numeric commute times and fares stay M2; no SRS amendment was made.
+
+- **Delivered:** administrators assign a field reporter to a place and category with a due date; reporters can submit only against an open, unexpired assignment of their own. Verified-email tenants request a correction on a currently public note; filing changes nothing publicly. Administrators mark a request under review, uphold it (the note shows Disputed), uphold and remove the note from public pages, or dismiss it with a reason the requester sees. An approved recheck replaces the note, labels it "Corrected note" and closes the open requests. A reviewer may mark a note as independently supporting another current note from a different reporter, giving "Corroboration: Multiple independent sources".
+- **Full backend suite: 1088 passed in 7789.55s (2:09:49), no failures, errors or skips,** `.cache/f26b-full-backend.log`, a single run on the delivered code.
+- **All 32 browser journeys passed** in 6.3 minutes, `.cache/playwright-run.log`; the area journey now runs the whole assignment, correction, dispute and recheck flow with four separate browser contexts. Browser emulation with synthetic data, not a physical-phone test.
+- Ruff check and format, `pip check` and frontend lint, types and build passed. All 346 working-tree file hashes matched after the final runs.
+- **Development migrated from 0031 to 0032** with the guarded helper; drift check passed and registries stayed empty.
+- **Recovery:** snapshot `20261102T120440Z-541c468e` restored 69 tables and 36 rows into a fresh disposable database with matching row fingerprints, and ten offline artifact checks passed. The row count rose from 35 because local preview use added ordinary sign-in/rate-limit rows to the development database; no area data exists there.
+- **Normal preview restored** at 95 paths and 108 operations, area switch off, scanner unconfigured, no real provider.
+- **Failed or interrupted runs, recorded honestly:** the focused run first had 2 test bugs (an invalid user status and a pilot that expired during a time-travel test), both fixed and rechecked. The first browser run had three older journeys fail on environment issues and hit the 600-second controller limit, which was raised to 1500 seconds; one later run failed once on a CSRF 500 during staff activation and passed fully on rerun. Two full backend runs were cut short (a battery shutdown and a reboot) and one detached run died at 35% with no exit line; its log is kept as `.cache/f26b-full-backend-interrupted-1031.log`. The recovery finisher first expected 35 rows and was corrected to 36 after checking the counts table by table.
+- **Before real collection** the founder still needs to approve real pilot areas, reporters and the 90-day review default; nothing here collects real data.
 
 ## F26 first delivery complete — reviewed written area guides
 

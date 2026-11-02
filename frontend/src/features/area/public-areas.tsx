@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { categories, formatDate, methods, scopes, sources, type Category, type Method, type Scope, type Source } from "./labels";
+import { categories, corroborations, disputes, formatDate, methods, scopes, sources, type Category, type Method, type Scope, type Source } from "./labels";
 
 type Coverage = { category: Category; status: "present" | "outdated" | "not_assessed"; observation_count: number; source_types: Source[] };
 type Area = { id: string; label: string; coverage: Coverage[] };
-type Note = { id: string; place: string; category: Category; body: string; source_type: Source; method: Method; scope: Scope; observed_on: string; reviewed_on: string; review_due_on: string; freshness: "current" | "outdated" };
+type Note = { id: string; place: string; category: Category; body: string; source_type: Source; method: Method; scope: Scope; observed_on: string; reviewed_on: string; review_due_on: string; freshness: "current" | "outdated"; corroboration: keyof typeof corroborations; dispute_state: keyof typeof disputes; corrected: boolean };
 type Guide = Area & { observations: Note[]; page: number; has_more: boolean };
 const statusLabels = { present: "Reviewed", outdated: "Outdated", not_assessed: "Not assessed" };
 
@@ -91,6 +91,8 @@ export function AreaGuide({ areaId }: { areaId: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold">{categories[note.category]}</h3>
               {note.freshness === "outdated" && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-950">Outdated: review was due {formatDate(note.review_due_on)}</span>}
+              {note.dispute_state !== "undisputed" && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-950">{disputes[note.dispute_state]}</span>}
+              {note.corrected && <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700">Corrected note</span>}
             </div>
             <p className="mt-3 break-words leading-relaxed">{note.body}</p>
             <dl className="mt-4 grid gap-x-6 gap-y-1 text-sm text-stone-600 sm:grid-cols-2">
@@ -100,7 +102,10 @@ export function AreaGuide({ areaId }: { areaId: string }) {
               <div><dt className="inline">Method: </dt><dd className="inline">{methods[note.method]}</dd></div>
               <div><dt className="inline">Observed: </dt><dd className="inline">{formatDate(note.observed_on)}</dd></div>
               <div><dt className="inline">Reviewed: </dt><dd className="inline">{formatDate(note.reviewed_on)}</dd></div>
+              <div><dt className="inline">Corroboration: </dt><dd className="inline">{corroborations[note.corroboration]}</dd></div>
+              <div><dt className="inline">Dispute state: </dt><dd className="inline">{disputes[note.dispute_state]}</dd></div>
             </dl>
+            <Link href={`/account/area-corrections?note=${note.id}`} className="mt-3 inline-block text-sm text-emerald-900 underline underline-offset-4">Request a correction</Link>
           </article>
         ))}
         <div className="mt-6 flex gap-4 text-sm">

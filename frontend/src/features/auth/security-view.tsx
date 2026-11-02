@@ -53,6 +53,9 @@ export function SecurityView() {
       {security.permissions.includes("geography:manage") && <Link href="/account/geography" className="mt-5 block text-sm text-emerald-900 underline">Provisional location catalog</Link>}
       {security.permissions.includes("area_observations:submit") && <Link href="/account/area-observations" className="mt-5 block text-sm text-emerald-900 underline">Area observations</Link>}
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area observation review</Link>}
+      {security.permissions.includes("area_observations:review") && <Link href="/account/area-assignments" className="mt-5 block text-sm text-emerald-900 underline">Reporter assignments</Link>}
+      {security.permissions.includes("area_observations:review") && <Link href="/account/area-correction-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area correction requests</Link>}
+      {security.permissions.includes("area_corrections:submit") && <Link href="/account/area-corrections" className="mt-5 block text-sm text-emerald-900 underline">Your correction requests</Link>}
       {security.permissions.includes("pilot:manage") && <Link href="/account/pilot" className="mt-5 block text-sm text-emerald-900 underline">Pilot operating decisions</Link>}
       {security.permissions.includes("evidence_policy:manage") && <Link href="/account/evidence-policy" className="mt-5 block text-sm text-emerald-900 underline">Evidence access and retention policy</Link>}
       {(security.permissions.includes("verification:assign") || security.permissions.includes("verification:respond")) && <Link href="/account/verification-assignments" className="mt-5 block text-sm text-emerald-900 underline">Preliminary verification assignments</Link>}
