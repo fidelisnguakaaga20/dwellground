@@ -85,19 +85,20 @@ class VerificationFindingEvent(Base):
         ),
         CheckConstraint(
             (
-                "(outcome='not_established' AND grant_id IS NULL AND binding_digest IS NULL AND NOT"
-                " attested AND reason IN ('evidence_missing','unable_to_review','visit_pending')) "
-                "OR (outcome IN ('supports_review','inconsistent') AND grant_id IS NOT NULL AND "
-                "binding_digest IS NOT NULL AND binding_digest ~ '^[0-9a-f]{64}$' AND attested AND "
-                "((outcome='supports_review' AND reason='review_observation') OR "
+                "(outcome='not_established' AND grant_id IS NULL AND visit_grant_id IS NULL AND "
+                "binding_digest IS NULL AND NOT attested AND reason IN "
+                "('evidence_missing','unable_to_review','visit_pending')) OR (outcome IN "
+                "('supports_review','inconsistent') AND (grant_id IS NULL) <> (visit_grant_id IS "
+                "NULL) AND binding_digest IS NOT NULL AND binding_digest ~ '^[0-9a-f]{64}$' AND "
+                "attested AND ((outcome='supports_review' AND reason='review_observation') OR "
                 "(outcome='inconsistent' AND reason='evidence_conflict')))"
             ),
             name="outcome_source",
         ),
         CheckConstraint(
             (
-                "(category='property_visit' AND outcome='not_established') OR "
-                "(category<>'property_visit' AND reason<>'visit_pending')"
+                "(category='property_visit' AND grant_id IS NULL) OR (category<>'property_visit' "
+                "AND reason<>'visit_pending' AND visit_grant_id IS NULL)"
             ),
             name="visit_boundary",
         ),
@@ -118,6 +119,9 @@ class VerificationFindingEvent(Base):
     actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     grant_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("evidence_access_grants.id", ondelete="RESTRICT")
+    )
+    visit_grant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("visit_photo_access_grants.id", ondelete="RESTRICT")
     )
     binding_digest: Mapped[str | None] = mapped_column(String(64))
     attested: Mapped[bool] = mapped_column(Boolean)

@@ -218,7 +218,7 @@ async def test_another_session_read_cannot_support_a_finding(auth_env):
             ).status_code == 409
 
 
-async def test_visit_cannot_be_made_positive_and_stale_versions_cannot_overwrite(auth_env):
+async def test_visit_needs_a_current_photo_and_stale_versions_cannot_overwrite(auth_env):
     async with (
         auth_env.client(**OPTIONS) as owner,
         auth_env.client(**OPTIONS) as admin,
@@ -236,7 +236,7 @@ async def test_visit_cannot_be_made_positive_and_stale_versions_cannot_overwrite
                 resource_id=str(uuid.uuid4()),
                 attested=True,
             )
-        ).status_code == 422
+        ).status_code == 409
         assert (await save(verifier, parent)).status_code == 200
         assert (await save(verifier, parent, current=original)).status_code == 409
         token = await csrf(verifier)

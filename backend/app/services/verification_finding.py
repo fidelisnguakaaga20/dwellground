@@ -11,9 +11,11 @@ from app.models.evidence_policy import EvidencePolicyRevision
 from app.models.property import Property
 from app.models.review import ReviewEvent
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
+from app.models.visit_photo_access import VisitPhotoAccessGrant
 from app.schemas.verification_finding import FindingChecklist, FindingDetail
 from app.services import evidence_access as access
 from app.services import evidence_policy, field_visit
+from app.services import visit_photo_access as visit_access
 
 CATEGORIES = ("identity", "letting_authority", "photo_location", "property_visit")
 ACTIVE = {"draft", "submitted"}
@@ -26,6 +28,7 @@ SNAPSHOT = (
     "owner_id",
     "verifier_id",
     "grant_id",
+    "visit_grant_id",
     "binding_digest",
     "attested",
     "outcome",
@@ -58,7 +61,12 @@ def days(category):
 
 
 def digest(event):
-    values = {name: getattr(event, name) for name in HASH_FIELDS}
+    # The visit source joined later; omitting it when absent keeps earlier chains valid.
+    values = {
+        name: getattr(event, name)
+        for name in HASH_FIELDS
+        if name != "visit_grant_id" or event.visit_grant_id is not None
+    }
     for name, value in values.items():
         if isinstance(value, datetime):
             values[name] = value.astimezone(UTC).isoformat()
@@ -118,12 +126,13 @@ async def history(database, head):
         paired = (
             event.outcome == "not_established"
             and event.grant_id is None
+            and event.visit_grant_id is None
             and event.binding_digest is None
             and not event.attested
             and event.reason in {"evidence_missing", "unable_to_review", "visit_pending"}
         ) or (
             event.outcome in {"supports_review", "inconsistent"}
-            and event.grant_id is not None
+            and (event.grant_id is None) != (event.visit_grant_id is None)
             and event.binding_digest is not None
             and event.attested
             and event.reason
@@ -137,8 +146,11 @@ async def history(database, head):
             and rule
             and "property_verifier" in rule.reviewer_roles
             and paired
-            and (head.category != "property_visit" or event.outcome == "not_established")
-            and (head.category == "property_visit" or event.reason != "visit_pending")
+            and (head.category != "property_visit" or event.grant_id is None)
+            and (
+                head.category == "property_visit"
+                or (event.reason != "visit_pending" and event.visit_grant_id is None)
+            )
             and event.version == number
             and event.digest == digest(event)
             and event.previous_digest == (previous.digest if previous else None)
@@ -168,6 +180,27 @@ async def history(database, head):
                     and grant.actor_id == event.verifier_id
                     and grant.property_id == head.property_id
                     and grant.category == source_category(head.category)
+                    and grant.review_version == event.review_version
+                    and grant.assignment_version == event.assignment_version
+                    and grant.policy_version == event.policy_version
+                    and grant.binding_digest == event.binding_digest
+                    and any(
+                        row.action == "read"
+                        and event.observed_at - timedelta(minutes=15)
+                        <= row.created_at
+                        <= event.observed_at
+                        for row in reads
+                    )
+                )
+        if event.visit_grant_id:
+            grant = await database.get(VisitPhotoAccessGrant, event.visit_grant_id)
+            valid = valid and grant is not None
+            if grant:
+                reads = await visit_access.history(database, grant)
+                valid = (
+                    valid
+                    and grant.actor_id == event.verifier_id
+                    and grant.property_id == head.property_id
                     and grant.review_version == event.review_version
                     and grant.assignment_version == event.assignment_version
                     and grant.policy_version == event.policy_version
@@ -238,8 +271,26 @@ async def context(database, actor, property_id, category, settings):
     return ctx
 
 
+async def visit_context(database, actor, property_id, settings):
+    """Visit-photo viewing context, or None while that separate capability is unavailable."""
+    if not settings.visit_photo_synthetic_access:
+        return None
+    try:
+        return await visit_access.context(database, actor, property_id, settings)
+    except HTTPException as error:
+        if error.status_code not in {403, 503}:
+            raise
+        return None
+
+
 async def load(database, actor, property_id, category, settings):
     ctx = await context(database, actor, property_id, category, settings)
+    visits = {}
+    if category == "property_visit":
+        # Visit photographs lock before the finding head, matching lifecycle cancellation.
+        visit_ctx = await visit_context(database, actor, property_id, settings)
+        if visit_ctx is not None:
+            visits = await visit_access.current_items(database, visit_ctx, settings)
     head = await database.get(
         VerificationFinding, (property_id, category), with_for_update=True, populate_existing=True
     )
@@ -249,7 +300,14 @@ async def load(database, actor, property_id, category, settings):
         if event and event.grant_id
         else None
     )
-    resource_id = grant.photo_id or grant.page_id if grant else None
+    visit_grant = (
+        await database.get(VisitPhotoAccessGrant, event.visit_grant_id)
+        if event and event.visit_grant_id
+        else None
+    )
+    resource_id = (
+        grant.photo_id or grant.page_id if grant else visit_grant.page_id if visit_grant else None
+    )
     bound = bool(
         event
         and event.review_version == ctx[2].review_version
@@ -269,18 +327,19 @@ async def load(database, actor, property_id, category, settings):
             if error.status_code not in {404, 409}:
                 raise
             bound = False
+    if bound and visit_grant:
+        item = visits.get(visit_grant.page_id)
+        bound = item is not None and event.binding_digest == item["binding"]
     choices = (
-        []
+        [{"id": key, "page": 1} for key in visits]
         if category == "property_visit"
         else await access.choices(database, ctx, source_category(category), settings)
     )
     recent = True
     if grant:
-        receipts = await access.history(database, grant)
-        recent = grant.session_id == actor.record.id and any(
-            e.action == "read" and now() - timedelta(minutes=15) <= e.created_at <= now()
-            for e in receipts
-        )
+        recent = await recently_read(database, actor, grant, access.history)
+    elif visit_grant:
+        recent = await recently_read(database, actor, visit_grant, visit_access.history)
     access.check_time(settings, ctx[-1])
     timestamp = now()
     effective = event.action if event else "not_started"
@@ -307,13 +366,22 @@ async def load(database, actor, property_id, category, settings):
             room and event and event.action in ACTIVE and event.verifier_id == actor.user.id
         ),
     )
-    return response, ctx, head, event
+    return response, ctx, head, event, visits
+
+
+async def recently_read(database, actor, grant, read_history):
+    """A same-session authorized read from the preceding fifteen minutes."""
+    receipts = await read_history(database, grant)
+    return grant.session_id == actor.record.id and any(
+        e.action == "read" and now() - timedelta(minutes=15) <= e.created_at <= now()
+        for e in receipts
+    )
 
 
 async def checklist(database, actor, property_id, settings):
     items = []
     for category in CATEGORIES:
-        response, ctx, _, _ = await load(database, actor, property_id, category, settings)
+        response, ctx, *_ = await load(database, actor, property_id, category, settings)
         items.append(response)
     access.check_time(settings, ctx[-1])
     return FindingChecklist(
@@ -367,6 +435,44 @@ async def recent_source(database, actor, ctx, category, resource_id, settings):
         (
             "Review this current image through the authorized viewer, then reload and save your"
             " finding."
+        ),
+    )
+
+
+async def recent_visit_source(database, actor, ctx, visits, resource_id, settings):
+    item = visits.get(resource_id)
+    if item is None:
+        raise HTTPException(
+            409, "This visit photograph is no longer current. Reload the checklist."
+        )
+    records = list(
+        (
+            await database.scalars(
+                select(VisitPhotoAccessGrant)
+                .where(
+                    VisitPhotoAccessGrant.actor_id == actor.user.id,
+                    VisitPhotoAccessGrant.session_id == actor.record.id,
+                    VisitPhotoAccessGrant.property_id == ctx[1].id,
+                    VisitPhotoAccessGrant.page_id == resource_id,
+                    VisitPhotoAccessGrant.binding_digest == item["binding"],
+                    VisitPhotoAccessGrant.created_at >= now() - timedelta(minutes=20),
+                )
+                .order_by(VisitPhotoAccessGrant.created_at.desc())
+                .limit(10)
+            )
+        ).all()
+    )
+    for grant in records:
+        events = await visit_access.history(database, grant)
+        reads = [e.created_at for e in events if e.action == "read"]
+        if reads and now() - timedelta(minutes=15) <= max(reads) <= now():
+            visit_access.check_time(settings, item["deadline"])
+            return grant, item["binding"], max(reads)
+    raise HTTPException(
+        409,
+        (
+            "Review this current visit photograph through the authorized viewer, then reload and"
+            " save your finding."
         ),
     )
 

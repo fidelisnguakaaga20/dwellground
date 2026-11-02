@@ -59,6 +59,7 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
     return () => window.clearTimeout(timer);
   }, [checklist, clear, load]);
   const selected = checklist?.items.find(item => item.category === category);
+  const visit = category === "property_visit";
   async function act(action: "save" | "submit" | "withdraw") {
     if (!checklist || !selected || busy) return;
     const current = ++generation.current; setBusy(true); setError(""); setNotice("");
@@ -82,7 +83,7 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
   const date = (value: string) => new Date(value).toLocaleString("en-NG", { timeZoneName: "short" });
   return <div className="min-w-0 break-words">
     <h1 className="text-2xl font-semibold">Independent verification findings</h1>
-    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">Generated test observations only. All findings remain unreviewed. Real fieldwork and positive visit findings are disabled.</p>
+    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">Generated test observations only. All findings remain unreviewed. Real fieldwork is disabled.</p>
     <p className="mt-4 text-sm">Record each check independently. Phone verification and owner availability keep their existing records. A preliminary observation cannot approve a listing.</p>
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
@@ -99,12 +100,13 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
       </section>
       {selected.can_save && <form className="mt-5" onSubmit={event => { event.preventDefault(); void act("save"); }}><fieldset className="space-y-4 text-sm" disabled={busy}>
         <legend className="font-semibold">Save a fresh preliminary observation</legend>
-        <label className="block">Observation<select aria-label="Observation" className={input} value={outcome} onChange={event => { setOutcome(event.target.value as Outcome); setResource(""); setAttested(false); }}><option value="not_established">Not established</option>{category !== "property_visit" && <><option value="supports_review">Supports further review</option><option value="inconsistent">Evidence conflict</option></>}</select></label>
+        <label className="block">Observation<select aria-label="Observation" className={input} value={outcome} onChange={event => { setOutcome(event.target.value as Outcome); setResource(""); setAttested(false); }}><option value="not_established">Not established</option><option value="supports_review">Supports further review</option><option value="inconsistent">Evidence conflict</option></select></label>
         {outcome === "not_established" ? <label className="block">Reason<select aria-label="Reason" className={input} value={reason} onChange={event => setReason(event.target.value)}><option value="evidence_missing">Evidence missing</option><option value="unable_to_review">Unable to review</option>{category === "property_visit" && <option value="visit_pending">Independent visit not evidenced</option>}</select></label> : <>
-          <p>Review the current prepared image in the authorized viewer, then return and reload. Your observation requires a recent read in this same signed-in session.</p>
-          <a href={`/account/evidence-review/${encodeURIComponent(propertyId)}`} target="_blank" rel="noopener noreferrer" className="block text-emerald-900 underline">Open authorized image viewer</a>
-          <label className="block">Supporting prepared image<select aria-label="Supporting prepared image" className={input} required value={resource} onChange={event => { setResource(event.target.value); setAttested(false); }}><option value="">Choose an image reference</option>{selected.choices.map((choice, index) => <option key={choice.id} value={choice.id}>Image {index + 1} (page {choice.page})</option>)}</select></label>
-          <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" required checked={attested} onChange={event => setAttested(event.target.checked)} />I reviewed this current prepared image and this observation describes my own assessment</label>
+          <p>{visit ? "Review a current photograph from your consented visit in the visit-photo viewer, then return and reload." : "Review the current prepared image in the authorized viewer, then return and reload."} Your observation requires a recent read in this same signed-in session.</p>
+          <a href={`/account/${visit ? "visit-photo-review" : "evidence-review"}/${encodeURIComponent(propertyId)}`} target="_blank" rel="noopener noreferrer" className="block text-emerald-900 underline">{visit ? "Open visit-photo viewer" : "Open authorized image viewer"}</a>
+          {selected.choices.length === 0 && <p>{visit ? "No current visit photograph is available. Photographs need the owner's permission, an upload during the appointment, a completed scan and preparation." : "No current prepared image is available."}</p>}
+          <label className="block">Supporting prepared image<select aria-label="Supporting prepared image" className={input} required value={resource} onChange={event => { setResource(event.target.value); setAttested(false); }}><option value="">Choose an image reference</option>{selected.choices.map((choice, index) => <option key={choice.id} value={choice.id}>{visit ? `Visit photograph ${index + 1}` : `Image ${index + 1} (page ${choice.page})`}</option>)}</select></label>
+          <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" required checked={attested} onChange={event => setAttested(event.target.checked)} />{visit ? "I reviewed this photograph from my own visit and this observation describes my own assessment" : "I reviewed this current prepared image and this observation describes my own assessment"}</label>
         </>}
         <button className={button} disabled={outcome !== "not_established" && (!resource || !attested)}>Save preliminary finding</button>
       </fieldset></form>}

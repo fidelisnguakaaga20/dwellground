@@ -183,7 +183,8 @@ async def resource(db, ctx, page_id, settings):
     }
 
 
-async def choices(db, ctx, settings):
+async def current_items(db, ctx, settings):
+    """Resolve every current prepared photograph, taking source locks in established order."""
     ids = list(
         (
             await db.scalars(
@@ -209,17 +210,19 @@ async def choices(db, ctx, settings):
     )
     if len(ids) > visit_photo.MAX_RETAINED:
         raise HTTPException(503, "Visit-photo history exceeds its bound.")
-    result = []
+    result = {}
     for page_id in ids:
         try:
-            item = await resource(db, ctx, page_id, settings)
+            result[page_id] = await resource(db, ctx, page_id, settings)
         except HTTPException as failure:
             if failure.status_code not in {404, 409}:
                 raise
-            continue
-        result.append(({"id": page_id, "page": 1}, item["deadline"]))
     check_time(settings, ctx[-1])
-    return [item for item, deadline in result if now() < deadline]
+    return {key: item for key, item in result.items() if now() < item["deadline"]}
+
+
+async def choices(db, ctx, settings):
+    return [{"id": key, "page": 1} for key in await current_items(db, ctx, settings)]
 
 
 async def source_history_valid(db, grant):

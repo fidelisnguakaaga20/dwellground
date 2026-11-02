@@ -47,7 +47,7 @@ async def mutate(request, property_id, category, payload, action):
     async with factory() as database:
         async with database.begin():
             actor = require_permission(await require_csrf(request, database), PERMISSION)
-            current, ctx, head, previous = await findings.load(
+            current, ctx, head, previous, visits = await findings.load(
                 database, actor, property_id, category, settings
             )
             findings.expected(payload, current, ctx)
@@ -58,16 +58,14 @@ async def mutate(request, property_id, category, payload, action):
                         "Withdraw the submitted finding before editing, "
                         "or reload its current state.",
                     )
-                if (category == "property_visit" and payload.outcome != "not_established") or (
-                    category != "property_visit" and payload.reason == "visit_pending"
-                ):
-                    raise HTTPException(
-                        422,
-                        "Positive visit findings require visit-specific evidence "
-                        "and remain unavailable.",
+                if category != "property_visit" and payload.reason == "visit_pending":
+                    raise HTTPException(422, "Only the visit check can await a visit.")
+                grant, visit_grant, binding, read_at = None, None, None, None
+                if payload.resource_id and category == "property_visit":
+                    visit_grant, binding, read_at = await findings.recent_visit_source(
+                        database, actor, ctx, visits, payload.resource_id, settings
                     )
-                grant, binding, read_at = None, None, None
-                if payload.resource_id:
+                elif payload.resource_id:
                     grant, binding, read_at = await findings.recent_source(
                         database, actor, ctx, category, payload.resource_id, settings
                     )
@@ -86,6 +84,7 @@ async def mutate(request, property_id, category, payload, action):
                     owner_id=ctx[0].id,
                     verifier_id=actor.user.id,
                     grant_id=grant.id if grant else None,
+                    visit_grant_id=visit_grant.id if visit_grant else None,
                     binding_digest=binding,
                     attested=payload.attested,
                     outcome=payload.outcome,
@@ -102,14 +101,20 @@ async def mutate(request, property_id, category, payload, action):
                         409,
                         "This finding is stale, expired or already handled. Reload the checklist.",
                     )
-                if action == "submitted" and previous.grant_id:
-                    grant = await database.get(access.EvidenceAccessGrant, previous.grant_id)
-                    events = await access.history(database, grant)
-                    if grant.session_id != actor.record.id or not any(
-                        e.action == "read"
-                        and findings.now() - timedelta(minutes=15) <= e.created_at <= findings.now()
-                        for e in events
-                    ):
+                if action == "submitted" and (previous.grant_id or previous.visit_grant_id):
+                    if previous.grant_id:
+                        grant = await database.get(access.EvidenceAccessGrant, previous.grant_id)
+                        recent = await findings.recently_read(
+                            database, actor, grant, access.history
+                        )
+                    else:
+                        grant = await database.get(
+                            findings.VisitPhotoAccessGrant, previous.visit_grant_id
+                        )
+                        recent = await findings.recently_read(
+                            database, actor, grant, findings.visit_access.history
+                        )
+                    if not recent:
                         raise HTTPException(
                             409,
                             "Review this material again and save a fresh draft before submission.",

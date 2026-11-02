@@ -2,6 +2,20 @@
 
 Last updated: 2 November 2026 (Africa/Lagos).
 
+## F21 seventh delivery complete — source-backed positive visit findings
+
+Status: **This bounded delivery is locally complete and verified on 2 November 2026; F21 as a whole remains in progress.** See [the contract](F21_VISIT_FINDINGS.md). F32 stays the endpoint. Started under the founder's 2 November instruction to continue to the next best batch (decision 125).
+
+- **Delivered:** the independent visit check can now record "Supports further review" or "Evidence conflict", backed by one current visit photograph from the verifier's own consented appointment, read through the visit-photo viewer in the same session within fifteen minutes, with explicit attestation. Visit photographs use a separate `visit_grant_id` reference; they cannot support other checks and document or listing images cannot support the visit check. The new reference enters the hash chain only when present, so earlier history still verifies. Visit photographs lock before the finding record, matching withdrawal and closure order. Findings remain unreviewed: no check passes and nothing becomes publication-eligible.
+- **Full backend suite: 1096 passed in 7491.04s (2:04:51), no failures, errors or skips,** `.cache/f21g-full-backend.log`, a single run on the delivered code including 8 new visit-finding cases.
+- **All 32 browser journeys passed** in 5.8 minutes, `.cache/playwright-run.log`; the visit-photo journey now saves and submits a positive visit finding after viewing the photograph, and the findings journey shows the honest empty state when no visit photograph exists. Browser emulation with synthetic data only.
+- Ruff check and format, `pip check` and frontend lint, types and build passed. All 348 working-tree file hashes matched after the final runs.
+- **Development migrated from 0032 to 0033**; drift check passed and registries stayed empty.
+- **Recovery:** snapshot `20261102T152028Z-df3975b9` restored 69 tables and 36 rows into a fresh disposable database with matching fingerprints; ten offline artifact checks passed.
+- **Normal preview restored** with findings, scheduling and readers disabled, scanner unconfigured and no real provider.
+- **Failures recorded honestly:** the first focused run errored in test cleanup because grants were deleted before findings that now reference them; the cleanup order was fixed. In the 167-case regression run one older visit-photo test failed on a database timeout during sign-in setup, before any visit or finding code ran; it passed when rerun alone and in the full suite. One inline shell script failed to parse before doing anything and was replaced with a helper file.
+- **Remaining F21 work:** independent administrator review of submitted findings with correction requests and approved check outcomes, then compensation and payment-status metadata. No F22.
+
 ## F26 second delivery complete — reporter assignments, corrections and labels
 
 Status: **Locally complete and verified on 2 November 2026. With it, F26's M1 local software scope is complete.** See [the contract](F26_AREA_CORRECTIONS.md). F21 and F22 remain unfinished and F32 stays the endpoint. Numeric commute times and fares stay M2; no SRS amendment was made.
