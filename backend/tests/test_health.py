@@ -111,6 +111,8 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/verification-findings/{property_id}/{category}/save",
         "/api/v1/auth/verification-findings/{property_id}/{category}/submit",
         "/api/v1/auth/verification-findings/{property_id}/{category}/withdraw",
+        "/api/v1/auth/finding-reviews/{property_id}",
+        "/api/v1/auth/finding-reviews/{property_id}/{category}/decide",
         "/api/v1/landlord/properties/{property_id}/field-visit",
         "/api/v1/auth/verification-assignments/verifiers",
         "/api/v1/auth/verification-assignments/{property_id}",
@@ -192,6 +194,10 @@ async def test_api_exposes_only_authorized_operations() -> None:
     for suffix in ("/{consent_version}/{request_id}/upload", "/{photo_id}/remove"):
         assert set(schema["paths"]["/api/v1/auth/visit-photos/{property_id}" + suffix]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/verification-findings/{property_id}"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
+        "post"
+    }
     for action in ("save", "submit", "withdraw"):
         assert set(
             schema["paths"][

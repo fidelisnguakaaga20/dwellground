@@ -62,10 +62,33 @@ class VerificationFindingEvent(Base):
             "version BETWEEN 1 AND 256 AND review_version > 0 AND assignment_version > 0",
             name="versions",
         ),
-        CheckConstraint("action IN ('draft','submitted','withdrawn','cancelled')", name="action"),
         CheckConstraint(
-            "owner_id <> verifier_id AND (action='cancelled' OR actor_id=verifier_id)",
+            "action IN ('draft','submitted','withdrawn','cancelled','accepted','returned')",
+            name="action",
+        ),
+        CheckConstraint(
+            (
+                "owner_id <> verifier_id AND (action IN ('cancelled','accepted','returned') OR "
+                "actor_id=verifier_id) AND (action NOT IN ('accepted','returned') OR (actor_id <> "
+                "verifier_id AND actor_id <> owner_id))"
+            ),
             name="actors",
+        ),
+        CheckConstraint(
+            (
+                "(action='returned' AND return_reason IN ('source_unclear','wrong_source',"
+                "'outcome_unsupported','new_visit_needed') AND review_grant_id IS NULL AND "
+                "review_visit_grant_id IS NULL) OR (action='accepted' AND return_reason IS NULL "
+                "AND (review_grant_id IS NULL OR grant_id IS NOT NULL) AND "
+                "(review_visit_grant_id IS NULL OR visit_grant_id IS NOT NULL) AND "
+                "((outcome='not_established' AND "
+                "review_grant_id IS NULL AND review_visit_grant_id IS NULL) OR "
+                "(outcome<>'not_established' AND (review_grant_id IS NULL) <> "
+                "(review_visit_grant_id IS NULL)))) OR (action NOT IN ('accepted','returned') AND "
+                "return_reason IS NULL AND review_grant_id IS NULL AND review_visit_grant_id IS "
+                "NULL)"
+            ),
+            name="review_shape",
         ),
         CheckConstraint("expires_at > observed_at AND created_at >= observed_at", name="dates"),
         CheckConstraint(
@@ -123,6 +146,13 @@ class VerificationFindingEvent(Base):
     visit_grant_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("visit_photo_access_grants.id", ondelete="RESTRICT")
     )
+    review_grant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("evidence_access_grants.id", ondelete="RESTRICT")
+    )
+    review_visit_grant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("visit_photo_access_grants.id", ondelete="RESTRICT")
+    )
+    return_reason: Mapped[str | None] = mapped_column(String(24))
     binding_digest: Mapped[str | None] = mapped_column(String(64))
     attested: Mapped[bool] = mapped_column(Boolean)
     action: Mapped[str] = mapped_column(String(12))

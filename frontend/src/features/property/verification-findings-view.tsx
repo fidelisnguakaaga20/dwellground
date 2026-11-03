@@ -9,11 +9,15 @@ type Outcome = "not_established" | "supports_review" | "inconsistent";
 type Item = { category: Category; version: number; state: string; effective_state: string;
   outcome: Outcome | null; reason: string | null; resource_id: string | null;
   observed_at: string | null; expires_at: string | null; choices: { id: string; page: number }[];
-  can_save: boolean; can_submit: boolean; can_withdraw: boolean };
+  can_save: boolean; can_submit: boolean; can_withdraw: boolean;
+  review_result: "unreviewed" | "accepted" | "returned"; return_reason: string | null;
+  check_passed: boolean; check_failed: boolean };
 type Checklist = { property_id: string; assignment_version: number; review_version: number;
   context_digest: string; server_time: string; deadline: string; items: Item[] };
 const labels: Record<Category, string> = { identity: "Identity", letting_authority: "Authority to let this property", photo_location: "Photo and location consistency", property_visit: "Independent property visit" };
 const outcomes: Record<Outcome, string> = { not_established: "Not established", supports_review: "Supports further review", inconsistent: "Evidence conflict" };
+const results = { unreviewed: "Unreviewed", accepted: "Accepted by administrator", returned: "Returned for correction" };
+const returns: Record<string, string> = { source_unclear: "source unclear", wrong_source: "wrong source", outcome_unsupported: "outcome not supported", new_visit_needed: "new visit needed" };
 
 export function VerificationFindingsView({ propertyId }: { propertyId: string }) {
   const [checklist, setChecklist] = useState<Checklist | null>(null);
@@ -70,7 +74,7 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
     try {
       const result = await accountMutation<Checklist>(`${path}/${category}/${action}`, payload);
       if (generation.current !== current) return;
-      setChecklist(result); reset(); setNotice("Preliminary finding recorded. Administrator review is still required; no check has passed.");
+      setChecklist(result); reset(); setNotice("Finding recorded. Administrator review is still required before a check can pass.");
     } catch (failure) {
       if (generation.current !== current) return;
       setChecklist(null); reset();
@@ -83,8 +87,8 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
   const date = (value: string) => new Date(value).toLocaleString("en-NG", { timeZoneName: "short" });
   return <div className="min-w-0 break-words">
     <h1 className="text-2xl font-semibold">Independent verification findings</h1>
-    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">Generated test observations only. All findings remain unreviewed. Real fieldwork is disabled.</p>
-    <p className="mt-4 text-sm">Record each check independently. Phone verification and owner availability keep their existing records. A preliminary observation cannot approve a listing.</p>
+    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">Generated test observations only. Real fieldwork is disabled.</p>
+    <p className="mt-4 text-sm">Record each check independently. Phone verification and owner availability keep their existing records. An administrator reviews each submitted finding; no finding publishes a listing.</p>
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button className={`mt-5 ${button}`} disabled={busy} onClick={() => void load()}>Reload findings</button>
@@ -92,11 +96,11 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
       <label className="mt-5 block text-sm">Independent check<select aria-label="Independent check" className={input} value={category} disabled={busy} onChange={event => { setCategory(event.target.value as Category); reset(); setNotice(""); }}>{checklist.items.map(item => <option key={item.category} value={item.category}>{labels[item.category]}</option>)}</select></label>
       <section aria-label="Current finding" className="mt-5 space-y-3 rounded-lg border border-stone-200 p-4 text-sm">
         <h2 className="font-semibold">{labels[category]}</h2>
-        <p data-testid="finding-status">{selected.effective_state.replaceAll("_", " ")} · Version {selected.version} · Unreviewed</p>
+        <p data-testid="finding-status">{selected.effective_state.replaceAll("_", " ")} · Version {selected.version} · {results[selected.review_result]}{selected.return_reason ? ` (${returns[selected.return_reason]})` : ""}</p>
         {selected.outcome && <p>Observation: {outcomes[selected.outcome]}</p>}
         {selected.observed_at && <p>Observed: <time dateTime={selected.observed_at}>{date(selected.observed_at)}</time></p>}
         {selected.expires_at && <p>Preliminary expiry: <time dateTime={selected.expires_at}>{date(selected.expires_at)}</time>. Current assignment, policy and source deadlines also apply.</p>}
-        <p>No check passed. No publication approval.</p>
+        <p>{selected.check_passed ? "Check passed while this accepted finding stays current." : selected.check_failed ? "Check failed: the administrator accepted an evidence conflict." : "No check passed."} No publication approval.</p>
       </section>
       {selected.can_save && <form className="mt-5" onSubmit={event => { event.preventDefault(); void act("save"); }}><fieldset className="space-y-4 text-sm" disabled={busy}>
         <legend className="font-semibold">Save a fresh preliminary observation</legend>
@@ -111,7 +115,7 @@ export function VerificationFindingsView({ propertyId }: { propertyId: string })
         <button className={button} disabled={outcome !== "not_established" && (!resource || !attested)}>Save preliminary finding</button>
       </fieldset></form>}
       <div className="mt-5 flex flex-wrap gap-4">{selected.can_submit && <button className={button} disabled={busy} onClick={() => void act("submit")}>Submit finding for later review</button>}{selected.can_withdraw && <button className={button} disabled={busy} onClick={() => void act("withdraw")}>Withdraw finding</button>}</div>
-      <p className="mt-4 text-sm">Submission preserves this draft. Withdraw it before editing. Administrator review and correction requests will follow in a later delivery.</p>
+      <p className="mt-4 text-sm">Submission preserves this draft. Withdraw it before editing. After a return, or to renew an accepted check, save a fresh observation.</p>
     </>}
     <Link href="/account/verification-assignments" className="mt-8 inline-block text-sm text-emerald-900 underline">Back to assignments</Link>
   </div>;

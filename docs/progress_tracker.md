@@ -1,6 +1,20 @@
 # DWELLGROUND progress tracker
 
-Last updated: 2 November 2026 (Africa/Lagos).
+Last updated: 3 November 2026 (Africa/Lagos).
+
+## F21 eighth delivery complete — independent administrator review of findings
+
+Status: **This bounded delivery is locally complete and verified on 3 November 2026; F21 as a whole remains in progress.** See [the contract](F21_FINDING_REVIEW.md). F32 stays the endpoint. Started under the founder's instruction to continue to the next best batch (decision 127).
+
+- **Delivered:** only the administrator who assigned a verification duty can accept a submitted finding or return it with a structured reason (source unclear, wrong source, outcome not supported, new visit needed). Accepting a positive or conflicting finding requires that administrator's own read of the same source within the previous fifteen minutes. The reviewer must differ from the verifier and the owner. A check counts as passed only while its accepted "Supports further review" finding stays current; an accepted evidence conflict is a failed check. Returned findings can be replaced with a fresh observation. Review events join the hash-linked history; the new fields enter the digest only when present, so earlier chains still verify. Withdrawal, closure and duty cancellation also cancel accepted findings. Migration 0034 refuses downgrade. New private page `/account/finding-reviews/{property}`; review responses state `publication_eligible: false`.
+- **Full backend suite: 1105 passed in 6986.03s (1:56:26), no failures, errors or skips,** `.cache/f21h-full-backend.log`, a single run on the delivered code including 9 new review cases.
+- **Interrupted runs recorded honestly:** two earlier full runs were killed before finishing, one by a session restart at 19% (`.cache/f21h-full-backend-interrupted.log`) and one by a power outage at 22% (`.cache/f21h-full-backend-interrupted2.log`). The second recorded one failure at 5%, `test_area_work.py::test_normal_mode_blocks_every_new_write`; the run stopped before a traceback was printed, so its cause is unknown. That test passed alone immediately afterwards and in the complete run above, and in the earlier F26 and F21 full runs. It is recorded as an unexplained one-off, possibly the same intermittent database timeout seen before; it is not counted as passed in that run.
+- **All 32 browser journeys passed** in 7.2 minutes, `.cache/f21h-browser-final.log`; the visit journey now has the administrator view the visit photograph, accept the finding and see "Check passed", and the verifier sees the accepted result. Browser emulation with synthetic data only.
+- Ruff check and format, `pip check` and frontend lint, types and build passed. All 353 working-tree file hashes matched.
+- **Development migrated from 0033 to 0034**; drift check passed and registries stayed empty.
+- **Recovery:** snapshot `20261103T101923Z-3520bd77` restored 69 tables and 36 rows into a fresh disposable database with matching fingerprints; ten offline artifact checks passed.
+- **Normal preview restored** with findings, scheduling and readers disabled, scanner unconfigured and no real provider.
+- **Remaining F21 work:** compensation and payment-status metadata for verifiers (metadata only; no real payments). No F22.
 
 ## F21 seventh delivery complete — source-backed positive visit findings
 

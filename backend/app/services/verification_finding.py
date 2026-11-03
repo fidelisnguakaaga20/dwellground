@@ -1,4 +1,4 @@
-"""Exact-source preliminary findings; no approved outcomes or new file access."""
+"""Exact-source findings and independent review results; no publication or new file access."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -12,13 +12,23 @@ from app.models.property import Property
 from app.models.review import ReviewEvent
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.visit_photo_access import VisitPhotoAccessGrant
-from app.schemas.verification_finding import FindingChecklist, FindingDetail
+from app.schemas.verification_finding import (
+    FindingChecklist,
+    FindingDetail,
+    FindingReview,
+    FindingReviewItem,
+)
 from app.services import evidence_access as access
 from app.services import evidence_policy, field_visit
 from app.services import visit_photo_access as visit_access
 
 CATEGORIES = ("identity", "letting_authority", "photo_location", "property_visit")
 ACTIVE = {"draft", "submitted"}
+SETTLED = ACTIVE | {"accepted"}
+DECIDED = {"accepted", "returned"}
+RETURN_REASONS = ("source_unclear", "wrong_source", "outcome_unsupported", "new_visit_needed")
+# Joined the hash chain later; omitted when absent so earlier chains stay valid.
+OPTIONAL = ("visit_grant_id", "review_grant_id", "review_visit_grant_id", "return_reason")
 SNAPSHOT = (
     "review_version",
     "assignment_version",
@@ -41,6 +51,9 @@ HASH_FIELDS = (
     "category",
     "version",
     *SNAPSHOT,
+    "review_grant_id",
+    "review_visit_grant_id",
+    "return_reason",
     "actor_id",
     "action",
     "created_at",
@@ -61,11 +74,10 @@ def days(category):
 
 
 def digest(event):
-    # The visit source joined later; omitting it when absent keeps earlier chains valid.
     values = {
         name: getattr(event, name)
         for name in HASH_FIELDS
-        if name != "visit_grant_id" or event.visit_grant_id is not None
+        if name not in OPTIONAL or getattr(event, name) is not None
     }
     for name, value in values.items():
         if isinstance(value, datetime):
@@ -213,6 +225,13 @@ async def history(database, head):
                         for row in reads
                     )
                 )
+        if event.action not in DECIDED:
+            valid = (
+                valid
+                and event.return_reason is None
+                and event.review_grant_id is None
+                and event.review_visit_grant_id is None
+            )
         if event.action == "draft":
             valid = (
                 valid
@@ -240,7 +259,16 @@ async def history(database, head):
             elif event.action == "withdrawn":
                 valid = valid and previous.action in ACTIVE and event.actor_id == event.verifier_id
             elif event.action == "cancelled":
-                valid = valid and previous.action in ACTIVE
+                valid = valid and previous.action in SETTLED
+            elif event.action in DECIDED:
+                valid = (
+                    valid
+                    and previous.action == "submitted"
+                    and accepted.due_at is not None
+                    and event.created_at < accepted.due_at
+                    and event.created_at < event.expires_at
+                    and await review_valid(database, event)
+                )
             else:
                 valid = False
         if not valid:
@@ -249,6 +277,62 @@ async def history(database, head):
     if previous.digest != head.digest:
         raise HTTPException(503, "Finding history is unavailable.")
     return previous
+
+
+async def review_valid(database, event):
+    """An administrator decision by the duty's assigner, backed by their own recent read."""
+    assigned = await database.scalar(
+        select(VerificationAssignmentEvent).where(
+            VerificationAssignmentEvent.property_id == event.property_id,
+            VerificationAssignmentEvent.version == event.assignment_version - 1,
+        )
+    )
+    if not (
+        assigned
+        and assigned.action == "assigned"
+        and assigned.assignee_user_id == event.verifier_id
+        and event.actor_id == assigned.actor_user_id
+        and event.actor_id not in {event.verifier_id, event.owner_id}
+    ):
+        return False
+    if event.action == "returned":
+        return (
+            event.return_reason in RETURN_REASONS
+            and event.review_grant_id is None
+            and event.review_visit_grant_id is None
+        )
+    if event.return_reason is not None:
+        return False
+    if event.outcome == "not_established":
+        return event.review_grant_id is None and event.review_visit_grant_id is None
+    if event.grant_id:
+        if event.review_visit_grant_id is not None or event.review_grant_id is None:
+            return False
+        grant = await database.get(EvidenceAccessGrant, event.review_grant_id)
+        read_history = access.history
+        same_kind = grant is not None and grant.category == source_category(event.category)
+    else:
+        if event.review_grant_id is not None or event.review_visit_grant_id is None:
+            return False
+        grant = await database.get(VisitPhotoAccessGrant, event.review_visit_grant_id)
+        read_history = visit_access.history
+        same_kind = grant is not None
+    if not same_kind:
+        return False
+    reads = await read_history(database, grant)
+    return (
+        grant.actor_id == event.actor_id
+        and grant.property_id == event.property_id
+        and grant.review_version == event.review_version
+        and grant.assignment_version == event.assignment_version
+        and grant.policy_version == event.policy_version
+        and grant.binding_digest == event.binding_digest
+        and any(
+            row.action == "read"
+            and event.created_at - timedelta(minutes=15) <= row.created_at <= event.created_at
+            for row in reads
+        )
+    )
 
 
 async def context(database, actor, property_id, category, settings):
@@ -315,7 +399,7 @@ async def load(database, actor, property_id, category, settings):
         and event.context_digest == ctx[2].context_digest
         and event.policy_version == ctx[4].version
         and event.policy_digest == ctx[4].digest
-        and event.verifier_id == actor.user.id
+        and event.verifier_id == ctx[3].assignee_user_id
     )
     if bound and grant:
         try:
@@ -343,12 +427,13 @@ async def load(database, actor, property_id, category, settings):
     access.check_time(settings, ctx[-1])
     timestamp = now()
     effective = event.action if event else "not_started"
-    if event and event.action in ACTIVE:
+    if event and event.action in SETTLED:
         effective = (
             "stale" if not bound else "expired" if timestamp >= event.expires_at else event.action
         )
-    current = effective in ACTIVE and event is not None and now() < event.expires_at
+    current = effective in SETTLED and event is not None and now() < event.expires_at
     room = not head or head.version < 255
+    result = event.action if event and event.action in DECIDED else "unreviewed"
     response = FindingDetail(
         category=category,
         version=head.version if head else 0,
@@ -364,6 +449,14 @@ async def load(database, actor, property_id, category, settings):
         can_submit=bool(room and current and event.action == "draft" and recent),
         can_withdraw=bool(
             room and event and event.action in ACTIVE and event.verifier_id == actor.user.id
+        ),
+        review_result=result,
+        return_reason=event.return_reason if event else None,
+        check_passed=bool(
+            current and event.action == "accepted" and event.outcome == "supports_review"
+        ),
+        check_failed=bool(
+            current and event.action == "accepted" and event.outcome == "inconsistent"
         ),
     )
     return response, ctx, head, event, visits
@@ -385,6 +478,84 @@ async def checklist(database, actor, property_id, settings):
         items.append(response)
     access.check_time(settings, ctx[-1])
     return FindingChecklist(
+        property_id=property_id,
+        assignment_version=ctx[3].version,
+        review_version=ctx[2].review_version,
+        context_digest=ctx[2].context_digest,
+        server_time=now(),
+        deadline=ctx[-1],
+        items=items,
+    )
+
+
+async def reviewer_read(database, actor, event):
+    """The administrator's own same-session recent read of the finding's exact source."""
+    if event.outcome == "not_established":
+        return None
+    model, read_history = (
+        (EvidenceAccessGrant, access.history)
+        if event.grant_id
+        else (VisitPhotoAccessGrant, visit_access.history)
+    )
+    records = list(
+        (
+            await database.scalars(
+                select(model)
+                .where(
+                    model.actor_id == actor.user.id,
+                    model.session_id == actor.record.id,
+                    model.property_id == event.property_id,
+                    model.binding_digest == event.binding_digest,
+                    model.review_version == event.review_version,
+                    model.assignment_version == event.assignment_version,
+                    model.policy_version == event.policy_version,
+                    model.created_at >= now() - timedelta(minutes=20),
+                )
+                .order_by(model.created_at.desc())
+                .limit(10)
+            )
+        ).all()
+    )
+    for grant in records:
+        if await recently_read(database, actor, grant, read_history):
+            return grant
+    return None
+
+
+async def review_item(database, actor, property_id, category, settings):
+    response, ctx, head, event, _ = await load(database, actor, property_id, category, settings)
+    decidable = bool(response.effective_state == "submitted" and head.version < 255)
+    read = await reviewer_read(database, actor, event) if decidable else None
+    needs_read = bool(event and event.outcome != "not_established")
+    item = FindingReviewItem(
+        category=category,
+        version=response.version,
+        state=response.state,
+        effective_state=response.effective_state,
+        outcome=response.outcome,
+        reason=response.reason,
+        resource_id=response.resource_id,
+        observed_at=response.observed_at,
+        expires_at=response.expires_at,
+        review_result=response.review_result,
+        return_reason=response.return_reason,
+        check_passed=response.check_passed,
+        check_failed=response.check_failed,
+        source_read_required=needs_read,
+        source_read=read is not None,
+        can_accept=decidable and (not needs_read or read is not None),
+        can_return=decidable,
+    )
+    return item, ctx, head, event, read
+
+
+async def review(database, actor, property_id, settings):
+    items = []
+    for category in CATEGORIES:
+        item, ctx, *_ = await review_item(database, actor, property_id, category, settings)
+        items.append(item)
+    access.check_time(settings, ctx[-1])
+    return FindingReview(
         property_id=property_id,
         assignment_version=ctx[3].version,
         review_version=ctx[2].review_version,
@@ -517,7 +688,7 @@ async def cancel_lifecycle(database, property_id, actor):
         )
     ).all():
         last = await history(database, head)
-        if last.action in ACTIVE:
+        if last.action in SETTLED:
             await append(
                 database,
                 property_id,

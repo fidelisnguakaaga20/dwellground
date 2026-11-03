@@ -35,6 +35,7 @@ def permissions_for(roles: list[str]) -> set[str]:
         result.add("visit_photos:read")
     if set(roles) == {"administrator"}:
         result.add("area_observations:review")
+        result.add("verification_findings:review")
     if "tenant" in roles and not is_staff(roles):
         result.add("area_corrections:submit")
     if set(roles) == {"field_reporter"}:

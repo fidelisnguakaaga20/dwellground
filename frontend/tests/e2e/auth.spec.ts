@@ -1721,7 +1721,7 @@ test("private rental costs match the SRS, exclude optional charges, preserve cen
 });
 
 test("separate visit-photo permission and synthetic quarantine survive lost receipts and owner withdrawal", async ({ page, context, browser, request }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const admin = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
   const verifier = await browser.newContext({ baseURL: "http://127.0.0.1:3000", viewport: { width: 360, height: 800 } });
   const policy = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
@@ -1861,6 +1861,25 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(verifierPage.getByTestId("finding-status")).toContainText("submitted");
     await expect(verifierPage.getByTestId("finding-status")).toContainText("Unreviewed");
     await expect(verifierPage.getByText("Observation: Supports further review", { exact: true })).toBeVisible();
+    const reviewShell = await adminPage.goto(`/account/finding-reviews/${parent.id}`);
+    expect(reviewShell?.headers()["cache-control"]).toContain("no-store");
+    const visitReview = adminPage.getByRole("region", { name: "Independent property visit", exact: true });
+    await expect(adminPage.getByTestId("review-property_visit")).toContainText("Not yet reviewed");
+    await expect(visitReview).toContainText("Review this source yourself before accepting.");
+    await expect(visitReview.getByRole("button", { name: "Accept finding", exact: true })).toBeDisabled();
+    expect((await verifier.request.get(`/api/v1/auth/finding-reviews/${parent.id}`)).status()).toBe(403);
+    await adminPage.goto(`/account/visit-photo-review/${parent.id}`);
+    await adminPage.getByRole("button", { name: "View image 1 (page 1)", exact: true }).click();
+    await expect(adminPage.getByAltText("Private review image", { exact: true })).toBeVisible();
+    await adminPage.goto(`/account/finding-reviews/${parent.id}`);
+    await expect(visitReview).toContainText("You reviewed this source in this session.");
+    await visitReview.getByRole("button", { name: "Accept finding", exact: true }).click();
+    await expect(adminPage.getByText("Finding accepted. The listing is still not published.", { exact: true })).toBeVisible();
+    await expect(adminPage.getByTestId("review-property_visit")).toContainText("Check passed");
+    await verifierPage.reload();
+    await verifierPage.getByLabel("Independent check", { exact: true }).selectOption("property_visit");
+    await expect(verifierPage.getByTestId("finding-status")).toContainText("Accepted by administrator");
+    await expect(verifierPage.getByText("Check passed while this accepted finding stays current.", { exact: false })).toBeVisible();
     await verifierPage.goto(`/account/visit-photo-review/${parent.id}`);
     await page.bringToFront();
     await page.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();
