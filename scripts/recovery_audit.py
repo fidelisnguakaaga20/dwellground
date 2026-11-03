@@ -80,6 +80,7 @@ INVARIANT_NAMES = (
     "field_visit_history_mismatch",
     "verification_finding_history_mismatch",
     "verification_compensation_history_mismatch",
+    "listing_publication_history_mismatch",
     "visit_photo_history_mismatch",
     "visit_photo_scan_history_mismatch",
     "visit_photo_render_history_mismatch",
@@ -271,6 +272,11 @@ async def audit(settings, engine):
         result[
             "verification_compensation_history_mismatch"
         ] = await compensation_history(database)
+        from app.services.publication import recovery_findings as publication_history
+
+        result["listing_publication_history_mismatch"] = await publication_history(
+            database
+        )
         from app.services.visit_photo import recovery_findings as visit_photo_findings
 
         result["visit_photo_history_mismatch"] = await visit_photo_findings(database)

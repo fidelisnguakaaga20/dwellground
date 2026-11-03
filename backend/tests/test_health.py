@@ -115,6 +115,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/finding-reviews/{property_id}/{category}/decide",
         "/api/v1/auth/verification-compensation/{property_id}",
         "/api/v1/auth/verification-compensation/{property_id}/{assignment_version}/act",
+        "/api/v1/auth/publication-decisions/{property_id}",
+        "/api/v1/auth/publication-decisions/{property_id}/decide",
+        "/api/v1/landlord/properties/{property_id}/publication",
         "/api/v1/landlord/properties/{property_id}/field-visit",
         "/api/v1/auth/verification-assignments/verifiers",
         "/api/v1/auth/verification-assignments/{property_id}",
@@ -200,6 +203,11 @@ async def test_api_exposes_only_authorized_operations() -> None:
     compensation = "/api/v1/auth/verification-compensation/{property_id}"
     assert set(schema["paths"][compensation]) == {"get"}
     assert set(schema["paths"][compensation + "/{assignment_version}/act"]) == {"post"}
+    decisions = "/api/v1/auth/publication-decisions/{property_id}"
+    assert set(schema["paths"][decisions]) == {"get"}
+    assert set(schema["paths"][decisions + "/decide"]) == {"post"}
+    owner_publication = "/api/v1/landlord/properties/{property_id}/publication"
+    assert set(schema["paths"][owner_publication]) == {"get"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
         "post"
     }

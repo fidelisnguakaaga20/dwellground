@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountError, propertyMutation, propertyQuery } from "@/lib/auth-api";
+import { PublicationStatusPanel } from "@/features/property/publication-status";
 
 type Check = { key: string; label: string; status: "complete" | "missing" | "pending" | "blocked"; issues: string[] };
 type Review = {
@@ -84,7 +85,7 @@ export function OwnerReviewView({ propertyId }: { propertyId: string }) {
   return <>
     <h1 className="text-2xl font-semibold">Review checklist</h1>
     <p className="mt-4 text-sm leading-relaxed">Prepare your private rental draft for preliminary review. Submission records the current version; it does not verify the property, approve it or publish it.</p>
-    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm font-medium text-amber-950">Not published. Verification and administrator approval are still required.</p>
+    <PublicationStatusPanel propertyId={propertyId} />
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={() => void load()} className="mt-5 text-sm text-emerald-900 underline disabled:opacity-50">Reload review checklist</button>

@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
     privatePages.push("/account/verification-findings/:propertyId");
     privatePages.push("/account/finding-reviews/:propertyId");
     privatePages.push("/account/verification-compensation/:propertyId");
+    privatePages.push("/account/publication-decisions/:propertyId");
     privatePages.push("/account/visit-photos/:propertyId");
     privatePages.push("/landlord/properties/:propertyId/visit-photos");
     privatePages.push("/landlord/properties/:propertyId/field-visit");

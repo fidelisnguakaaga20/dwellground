@@ -1894,6 +1894,15 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await adminPage.reload();
     await expect(adminPage.getByText("Reviewed checks: 1 of 4", { exact: true })).toBeVisible();
     await expect(adminPage.getByRole("button", { name: "Approve for payment", exact: true })).toBeDisabled();
+    const decisionShell = await adminPage.goto(`/account/publication-decisions/${parent.id}`);
+    expect(decisionShell?.headers()["cache-control"]).toContain("no-store");
+    await expect(adminPage.getByTestId("publication-state")).toHaveText("Not approved");
+    await expect(adminPage.getByText("Identity, authority, photo/location and visit checks must all be passed and current.", { exact: true }).first()).toBeVisible();
+    await expect(adminPage.getByRole("button", { name: "Approve for publication", exact: true })).toBeDisabled();
+    expect((await page.request.get(`/api/v1/auth/publication-decisions/${parent.id}`)).status()).toBe(403);
+    const ownerStatus = await page.request.get(`/api/v1/landlord/properties/${parent.id}/publication`);
+    expect(ownerStatus.status()).toBe(200);
+    expect((await ownerStatus.json()).state).toBe("not_approved");
     await verifierPage.goto(`/account/visit-photo-review/${parent.id}`);
     await page.bringToFront();
     await page.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();

@@ -2,6 +2,20 @@
 
 Last updated: 3 November 2026 (Africa/Lagos).
 
+## F22 first delivery complete — exact-version approval with read-time eligibility
+
+Status: **This bounded delivery is locally complete and verified on 3 November 2026.** See [the contract](F22_APPROVAL.md). F22 stays unfinished: the minimal public listing page is the second delivery. Nothing is public yet. Started under decision 131.
+
+- **Delivered:** only the administrator who assigned the verification duty can approve, and only the exact submitted review version and context they saw. Approval is blocked unless the owner is active with email and phone confirmed, the review is current, the listing and offer are unchanged, every photograph is processed, all four checks have current accepted "Supports further review" findings under that duty, the area is in approved pilot coverage and availability was confirmed within 7 days. Eligibility is recomputed on every read, so edits, expired checks, stale availability, rented/withdrawn units, suspended owners or an administrator suspension (structured reason) remove the listing automatically; availability reconfirmation alone keeps an approved listing published. Hash-linked decision history; migration 0036 adds two tables and refuses downgrade with retained history; recovery audit gains `listing_publication_history_mismatch`. Permission `listings:approve` is sole-role administrator only. New private page `/account/publication-decisions/{property}`; the owner review page now shows the real publication status and reasons without staff identities.
+- **New tests:** 8 publication cases (permissions, blocked approval, exact-version lifecycle, deactivated owner, tamper, concurrent approvals, normal mode 503, downgrade) all passed. **Caveat:** the positive four-check approval path stubs the finding-outcome check (`publication.supports`) because producing four real positive findings through the document and visit pipelines in one test is impractical; the blocked path uses real data, and F21's own tests cover positive findings.
+- **Full backend suite: 1122 passed in 8466.24s (2:21:06) in one single run,** `.cache/f22a-full-backend.log`.
+- **Browser journeys:** the first run had 1 failure: in the preliminary rejection journey the owner checklist read returned an error with no detail. A targeted concurrent-read backend probe did not reproduce it; the rerun passed **all 32 journeys** in 5.3 minutes (`.cache/f22a-browser-controller.log`). The first failure is kept in `.cache/f22a-browser-first-failure/` and remains **unexplained**.
+- Ruff check and format, frontend lint, types and build passed. All 370 working-tree file hashes matched.
+- **Development migrated from 0035 to 0036**; drift check passed; registries stay empty.
+- **Recovery:** snapshot `20261103T155119Z-ca9d3762` restored 73 tables/36 rows into a fresh guarded recovery database; 369 archived files matched; 14 offline artifact checks passed (not extra restores). Normal preview restored at http://127.0.0.1:3000 with 102 paths/115 operations.
+- **Known limitation (from F13's design):** the review context includes the availability version, so approving a new submission, or re-approving after a suspension, works only while the owner's last availability confirmation is within 7 days and unchanged since the verifier's findings; otherwise the owner must resubmit and checks must be redone. Already-approved listings are unaffected. A bounded follow-up that separates availability from the reviewed content is recommended.
+- Unchanged: synthetic data only; no real collection, provider, publication, push or deployment.
+
 ## F21 ninth delivery complete — verifier compensation and payment-status metadata
 
 Status: **This bounded delivery is locally complete and verified on 3 November 2026; F21's planned M1 local software scope is now complete.** See [the contract](F21_COMPENSATION.md). Real verifiers, rates, visits and payments still need founder approval. F32 stays the endpoint. Started under decision 129.

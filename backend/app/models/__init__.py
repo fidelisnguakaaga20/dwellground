@@ -42,6 +42,7 @@ from app.models.media import MediaJob
 from app.models.photo import PhotoEvent, PropertyPhoto
 from app.models.pilot import PilotHead, PilotRevision
 from app.models.property import LandlordActivation, Property, PropertyEvent
+from app.models.publication import ListingPublication, ListingPublicationEvent
 from app.models.rejection import ReviewRejection
 from app.models.rental import RentalCharge, RentalEvent, RentalOffer
 from app.models.review import ListingReview, ReviewEvent
@@ -80,6 +81,8 @@ __all__ = [
     "VisitPhotoConsentEvent",
     "VisitPhotoEvent",
     "Base",
+    "ListingPublication",
+    "ListingPublicationEvent",
     "VerificationCompensation",
     "VerificationCompensationEvent",
     "VerificationFinding",
