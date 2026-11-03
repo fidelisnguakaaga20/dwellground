@@ -2,6 +2,20 @@
 
 Last updated: 3 November 2026 (Africa/Lagos).
 
+## F21 ninth delivery complete — verifier compensation and payment-status metadata
+
+Status: **This bounded delivery is locally complete and verified on 3 November 2026; F21's planned M1 local software scope is now complete.** See [the contract](F21_COMPENSATION.md). Real verifiers, rates, visits and payments still need founder approval. F32 stays the endpoint. Started under decision 129.
+
+- **Delivered:** each accepted verification duty can carry one hash-linked compensation record. The assigning administrator records an agreed amount (whole naira, stored as integer kobo, NGN, ₦1–₦1,000,000) while the duty is current; the verifier acknowledges; the administrator approves only after all four checks have an administrator-accepted finding under that duty, whatever the outcome; payment made outside the app is recorded with a 6–40 character transfer reference; withholding needs one structured reason and is final. Owners and other staff cannot see the record. Compensation never changes findings, reviews or publication; no money moves and no rate is defined. Migration 0035 adds two tables and refuses downgrade when records exist; recovery audit gains `verification_compensation_history_mismatch`. New private page `/account/verification-compensation/{property}` linked from assignments.
+- **New tests:** 9 compensation cases plus updated API inventory (15 passed in the first focused run); the 165-case related regression run passed (`.cache/f21i-regression.log`).
+- **Full backend suite: 1106 passed, 8 failed in 6862.25s (1:54:22),** `.cache/f21i-full-backend.log`. All 8 failures were restore drills asserting the old hard-coded table count (69); the restores themselves returned the correct new count, 71. The test constants were updated and those 8 tests passed in a separate rerun (`.cache/f21i-restore-rerun.log`). So all 1114 cases have passing results, but **not in one single run**; only test constants changed between the runs.
+- **All 32 browser journeys passed** in 3.9 minutes, `.cache/f21i-browser-controller.log`; the visit journey now records a ₦15,000 agreement, the verifier acknowledges it and approval stays disabled with 1 of 4 checks reviewed. The owner's request is refused.
+- Ruff check and format, frontend lint, types and build passed. All 361 working-tree file hashes matched after the count fix.
+- **Development migrated from 0034 to 0035**; drift check passed and registries stayed empty.
+- **Recovery:** snapshot `20261103T124906Z-c0456e81` restored 71 tables and 36 rows into a fresh disposable database with matching fingerprints; 13 offline artifact checks passed. **Correction:** earlier tracker entries and decisions describing "ten offline artifact checks" understated the count; the helper actually verified 12 snapshots in the eighth delivery. The helper now reports the actual number.
+- **Normal preview restored** with findings, scheduling, readers and compensation disabled, scanner unconfigured and no real provider.
+- **Next:** F22 approval, publication and expiry.
+
 ## F21 eighth delivery complete — independent administrator review of findings
 
 Status: **This bounded delivery is locally complete and verified on 3 November 2026; F21 as a whole remains in progress.** See [the contract](F21_FINDING_REVIEW.md). F32 stays the endpoint. Started under the founder's instruction to continue to the next best batch (decision 127).

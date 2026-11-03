@@ -33,6 +33,7 @@ def permissions_for(roles: list[str]) -> set[str]:
     if set(roles) in ({"administrator"}, {"property_verifier"}):
         result.update({"photo_review:read", "evidence:read"})
         result.add("visit_photos:read")
+        result.add("verification_compensation:access")
     if set(roles) == {"administrator"}:
         result.add("area_observations:review")
         result.add("verification_findings:review")

@@ -25,6 +25,7 @@ from app.models.auth import (
 )
 from app.models.availability import AvailabilityEvent, RentalAvailability
 from app.models.base import Base
+from app.models.compensation import VerificationCompensation, VerificationCompensationEvent
 from app.models.evidence import EvidenceDocument, EvidenceEvent
 from app.models.evidence_access import EvidenceAccessEvent, EvidenceAccessGrant
 from app.models.evidence_policy import EvidencePolicyHead, EvidencePolicyRevision
@@ -79,6 +80,8 @@ __all__ = [
     "VisitPhotoConsentEvent",
     "VisitPhotoEvent",
     "Base",
+    "VerificationCompensation",
+    "VerificationCompensationEvent",
     "VerificationFinding",
     "VerificationFindingEvent",
     "FieldVisitEvent",

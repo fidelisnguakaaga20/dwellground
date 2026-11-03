@@ -41,6 +41,7 @@ from app.models.auth import (
     UserRole,
 )
 from app.models.availability import AvailabilityEvent, RentalAvailability
+from app.models.compensation import VerificationCompensation, VerificationCompensationEvent
 from app.models.evidence import EvidenceDocument, EvidenceEvent
 from app.models.evidence_access import EvidenceAccessEvent, EvidenceAccessGrant
 from app.models.evidence_policy import EvidencePolicyHead, EvidencePolicyRevision
@@ -134,6 +135,8 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             AreaObservationEvent,
             AreaObservation,
             AreaAssignment,
+            VerificationCompensationEvent,
+            VerificationCompensation,
             VerificationFindingEvent,
             VerificationFinding,
             VisitPhotoAccessEvent,

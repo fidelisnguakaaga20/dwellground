@@ -114,6 +114,7 @@ export function VerificationAssignmentsView() {
     {detail?.effective_state === "accepted" && <Link href={`/account/visit-photo-review/${encodeURIComponent(detail.property_id)}`} className="mt-6 block text-emerald-900 underline">Request temporary visit-photo review</Link>}
     {!queue?.can_assign && detail?.effective_state === "accepted" && <Link href={`/account/field-visits/${encodeURIComponent(detail.property_id)}`} className="mt-6 block text-emerald-900 underline">Verification visit appointment</Link>}
     {queue?.can_assign && detail?.effective_state === "accepted" && <Link href={`/account/finding-reviews/${encodeURIComponent(detail.property_id)}`} className="mt-6 block text-emerald-900 underline">Review verifier findings</Link>}
+    {detail && ["accepted", "cancelled"].includes(detail.effective_state) && <Link href={`/account/verification-compensation/${encodeURIComponent(detail.property_id)}`} className="mt-6 block text-emerald-900 underline">Compensation</Link>}
     {!queue?.can_assign && detail?.effective_state === "accepted" && <Link href={`/account/verification-findings/${encodeURIComponent(detail.property_id)}`} className="mt-6 block text-emerald-900 underline">Independent verification findings</Link>}
     <Link href="/account/security" className="mt-8 inline-block text-sm text-emerald-900 underline">Account security</Link>
   </div>;

@@ -113,6 +113,8 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/verification-findings/{property_id}/{category}/withdraw",
         "/api/v1/auth/finding-reviews/{property_id}",
         "/api/v1/auth/finding-reviews/{property_id}/{category}/decide",
+        "/api/v1/auth/verification-compensation/{property_id}",
+        "/api/v1/auth/verification-compensation/{property_id}/{assignment_version}/act",
         "/api/v1/landlord/properties/{property_id}/field-visit",
         "/api/v1/auth/verification-assignments/verifiers",
         "/api/v1/auth/verification-assignments/{property_id}",
@@ -195,6 +197,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
         assert set(schema["paths"]["/api/v1/auth/visit-photos/{property_id}" + suffix]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/verification-findings/{property_id}"]) == {"get"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}"]) == {"get"}
+    compensation = "/api/v1/auth/verification-compensation/{property_id}"
+    assert set(schema["paths"][compensation]) == {"get"}
+    assert set(schema["paths"][compensation + "/{assignment_version}/act"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
         "post"
     }
