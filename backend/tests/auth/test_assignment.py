@@ -207,7 +207,7 @@ async def test_wrong_verifier_staff_role_and_mfa_cannot_read_or_act(auth_env):
 
 
 @pytest.mark.parametrize(
-    "change", ["property", "costs", "availability", "details", "location", "correction", "expiry"]
+    "change", ["property", "costs", "details", "location", "correction", "expiry"]
 )
 async def test_changed_context_and_deadlines_block_verifier_responses(
     change, auth_env, monkeypatch
@@ -231,8 +231,6 @@ async def test_changed_context_and_deadlines_block_verifier_responses(
             assert (
                 await save(owner, parent, version=1, rent_amount_kobo=300_000_001)
             ).status_code == 200
-        elif change == "availability":
-            assert (await declare(owner, parent, version=1)).status_code == 200
         elif change == "details":
             assert (await save_details(owner, parent)).status_code == 200
         elif change == "location":
@@ -247,6 +245,21 @@ async def test_changed_context_and_deadlines_block_verifier_responses(
         assert current["effective_state"] == "stale" and not current["can_respond"]
         assert not current["publication_eligible"]
         assert (await cancel(admin, parent)).status_code == 200
+
+
+async def test_availability_reconfirmation_keeps_the_assignment_bound(auth_env):
+    async with (
+        auth_env.client() as owner,
+        auth_env.client() as admin,
+        auth_env.client() as verifier,
+    ):
+        parent, verifier_id = await prepare(auth_env, owner, admin, verifier)
+        task = (await assign(admin, parent, verifier_id)).json()
+        assert (await declare(owner, parent, version=1)).status_code == 200
+        current = await read(verifier, parent)
+        assert current["context_digest"] == task["context_digest"]
+        assert current["effective_state"] == "assigned" and current["can_respond"]
+        assert (await respond(verifier, parent, task)).status_code == 200
 
 
 @pytest.mark.parametrize("operation", ["withdraw", "archive", "closure"])

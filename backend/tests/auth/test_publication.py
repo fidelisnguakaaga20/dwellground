@@ -174,6 +174,8 @@ async def test_exact_version_approval_and_read_time_eligibility(auth_env, monkey
             auth_env.client(**options(port)) as other,
         ):
             parent = await prepare(auth_env, owner, admin, verifier)
+            # Reconfirming availability before approval no longer invalidates the checks.
+            assert (await availability(owner, parent)).status_code == 200
             opened = await view(admin, parent)
             assert opened["approval_blockers"] == [] and opened["can_approve"]
             stale = {**opened, "context_digest": "0" * 64}

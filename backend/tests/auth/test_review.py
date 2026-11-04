@@ -108,7 +108,6 @@ async def test_submit_withdraw_resubmit_are_versioned_and_never_approve(auth_env
     [
         "property",
         "costs",
-        "availability",
         "contacts",
         "photo_add",
         "photo_add_remove",
@@ -137,8 +136,6 @@ async def test_exact_context_changes_invalidate_request_and_reject_stale_post(ta
             assert (
                 await save(client, parent, 1, available_from="2026-10-01", rent_amount_kobo=1)
             ).status_code == 200
-        elif target == "availability":
-            assert (await declare(client, parent, "rented", 1)).status_code == 200
         elif target == "contacts":
             async with auth_env.engine.begin() as db:
                 await db.execute(
@@ -175,22 +172,35 @@ async def test_exact_context_changes_invalidate_request_and_reject_stale_post(ta
             and view["context_digest"] != original["context_digest"]
         )
         assert (await act(client, parent, original)).status_code == 409
-        if target not in {"property", "costs", "availability"}:
+        if target not in {"property", "costs"}:
             assert (await act(client, parent, view)).json()["reason"] == "current"
 
 
-async def test_exact_availability_expiry_blocks_current_review_without_a_worker(
+async def test_availability_lapse_and_reconfirmation_keep_a_submitted_request_current(
     auth_env, monkeypatch
 ):
+    """Availability is re-checked for submission and publication, not reviewed content."""
     async with auth_env.client() as client:
         _, parent = await prepare_review(auth_env, client)
         original = (await act(client, parent)).json()
-        deadline = datetime.fromisoformat(original["availability_expires_at"])
+        assert original["reason"] == "current"
+        # Reconfirming or marking rented keeps the reviewed context unchanged.
+        assert (await declare(client, parent, "available", 1)).status_code == 200
+        assert (await declare(client, parent, "rented", 2)).status_code == 200
+        rented = await read_review(client, parent)
+        assert rented["context_digest"] == original["context_digest"]
+        assert rented["reason"] == "current" and rented["effective_state"] == "submitted"
+        assert not rented["ready_for_submission"] and not rented["can_submit"]
+        assert (await declare(client, parent, "available", 3)).status_code == 200
+        current = await read_review(client, parent)
+        assert current["reason"] == "current" and current["ready_for_submission"]
+        # Expiry is enforced on reads; the request stays current but cannot be resubmitted.
+        deadline = datetime.fromisoformat(current["availability_expires_at"])
         monkeypatch.setattr("app.services.review.utc_now", lambda: deadline)
         view = await read_review(client, parent)
         assert view["context_digest"] == original["context_digest"]
-        assert view["reason"] == "not_ready" and not view["ready_for_submission"]
-        assert view["effective_state"] == "draft" and not view["can_submit"]
+        assert view["reason"] == "current" and view["effective_state"] == "submitted"
+        assert not view["ready_for_submission"] and not view["can_submit"]
         assert (await act(client, parent, view)).status_code == 409
         assert (await act(client, parent, view, "withdraw")).status_code == 200
 

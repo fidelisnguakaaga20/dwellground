@@ -133,15 +133,16 @@ async def load(database: AsyncSession, user: User, parent: Property, scanner: st
             else ["Confirm that the unit is available after saving its current details and costs."],
         ),
     ]
+    # Format 2 leaves availability out: weekly reconfirmation is not a content change.
+    # Submission still needs fresh availability; publication re-checks it on every read.
     context = digest_context(
         {
-            "format": 1,
+            "format": 2,
             "pilot_revision": pilot_record.version if pilot_record else 0,
             "property_id": str(parent.id),
             "property_version": parent.version,
             "offer_id": str(offer.id) if offer is not None else None,
             "offer_version": offer.version if offer is not None else None,
-            "availability_version": declaration.version if declaration is not None else 0,
             "owner_id": str(user.id),
             "owner_lifecycle_version": user.lifecycle_version,
             "email_verified_at": user.email_verified_at.isoformat()
@@ -166,6 +167,10 @@ async def load(database: AsyncSession, user: User, parent: Property, scanner: st
     )
     active = parent.state == "draft" and offer is not None and offer.state == "draft"
     ready = active and all(item.status == "complete" for item in requirements)
+    # A submitted request stays current while availability lapses or is reconfirmed.
+    still_ready = active and all(
+        item.status == "complete" for item in requirements if item.key != "availability"
+    )
     state = record.state if record is not None else "draft"
     effective, reason = state, "not_submitted"
     if parent.state == "archived" or state == "archived":
@@ -177,7 +182,7 @@ async def load(database: AsyncSession, user: User, parent: Property, scanner: st
             reason = "rejected"
         elif record.context_digest != context:
             effective, reason = "draft", "changed"
-        elif not ready:
+        elif not still_ready:
             effective, reason = "draft", "not_ready"
         elif feedback is not None and feedback.is_latest_request:
             effective, reason = "changes_requested", "changes_requested"
