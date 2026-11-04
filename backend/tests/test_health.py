@@ -128,7 +128,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/areas",
         "/api/v1/areas/{area_id}",
         "/api/v1/listings",
+        "/api/v1/listings/saved",
         "/api/v1/listings/{property_id}",
+        "/api/v1/listings/{property_id}/saved",
         "/api/v1/listings/{property_id}/photos/{photo_id}",
         "/api/v1/auth/area-observations",
         "/api/v1/auth/area-observations/places",
@@ -211,8 +213,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
     assert set(schema["paths"][decisions + "/decide"]) == {"post"}
     owner_publication = "/api/v1/landlord/properties/{property_id}/publication"
     assert set(schema["paths"][owner_publication]) == {"get"}
-    for path in ("", "/{property_id}", "/{property_id}/photos/{photo_id}"):
+    for path in ("", "/saved", "/{property_id}", "/{property_id}/photos/{photo_id}"):
         assert set(schema["paths"]["/api/v1/listings" + path]) == {"get"}
+    assert set(schema["paths"]["/api/v1/listings/{property_id}/saved"]) == {"put", "delete"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
         "post"
     }

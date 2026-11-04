@@ -1,15 +1,29 @@
-"""Anonymous reads of currently published listings only."""
+"""Anonymous search and reads of currently published listings; tenants' saved listings."""
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from app.schemas.public_listing import PublicListing, PublicListingPage
+from app.schemas.public_listing import (
+    PublicListing,
+    PublicListingPage,
+    SavedListingList,
+    SearchFilters,
+)
 from app.services import public_listing as listings
-from app.services.auth import enforce_limits, session_factory, source_address
+from app.services.auth import (
+    enforce_limits,
+    lookup_session,
+    require_csrf,
+    session_factory,
+    source_address,
+)
 from app.services.media import read_derivative
+from app.services.mfa import require_permission
 
 router = APIRouter(prefix="/listings", tags=["public listings"])
+SAVE = "listings:save"
 
 
 async def public_quota(request):
@@ -27,10 +41,56 @@ async def public_quota(request):
 
 
 @router.get("", response_model=PublicListingPage)
-async def public_listings(request: Request, page: int = Query(1, ge=1, le=10)):
+async def public_listings(
+    request: Request,
+    filters: Annotated[SearchFilters, Query()],
+    page: int = Query(1, ge=1, le=10),
+):
     await public_quota(request)
     async with session_factory(request)() as database, database.begin():
-        return await listings.listing_page(database, page)
+        return await listings.search(database, filters, page)
+
+
+async def save_quota(request):
+    async with session_factory(request)() as database, database.begin():
+        context = require_permission(await require_csrf(request, database), SAVE)
+        user_id = context.user.id
+    await enforce_limits(
+        session_factory(request),
+        [
+            (
+                "saved-listing-write",
+                str(user_id),
+                request.app.state.settings.saved_listing_write_limit,
+                900,
+            )
+        ],
+    )
+
+
+@router.get("/saved", response_model=SavedListingList)
+async def saved_listings(request: Request):
+    async with session_factory(request)() as database, database.begin():
+        context = require_permission(await lookup_session(request, database), SAVE)
+        return await listings.saved(database, context.user)
+
+
+@router.put("/{property_id}/saved", status_code=204)
+async def save_listing(property_id: uuid.UUID, request: Request):
+    await save_quota(request)
+    async with session_factory(request)() as database, database.begin():
+        context = require_permission(await require_csrf(request, database), SAVE)
+        await listings.save(database, context.user, property_id)
+    return Response(status_code=204)
+
+
+@router.delete("/{property_id}/saved", status_code=204)
+async def remove_saved_listing(property_id: uuid.UUID, request: Request):
+    await save_quota(request)
+    async with session_factory(request)() as database, database.begin():
+        context = require_permission(await require_csrf(request, database), SAVE)
+        await listings.unsave(database, context.user, property_id)
+    return Response(status_code=204)
 
 
 @router.get("/{property_id}", response_model=PublicListing)

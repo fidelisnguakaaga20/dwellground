@@ -646,7 +646,7 @@ async def test_nonempty_observation_history_restores_into_a_fresh_database(auth_
         )
         media_recovery.seal_snapshot(destination)
         media_recovery.verify_snapshot(destination)
-        assert result["restored_tables"] == 73 and result["row_fingerprints_match"]
+        assert result["restored_tables"] == 74 and result["row_fingerprints_match"]
         assert result["restored_rows"] > 0
         assert await script.fingerprint(auth_env.engine) == before
         assert await history(auth_env) == 0

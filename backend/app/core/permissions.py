@@ -40,6 +40,7 @@ def permissions_for(roles: list[str]) -> set[str]:
         result.add("listings:approve")
     if "tenant" in roles and not is_staff(roles):
         result.add("area_corrections:submit")
+        result.add("listings:save")
     if set(roles) == {"field_reporter"}:
         result.add("area_observations:submit")
     if "privileged_administrator" in roles:

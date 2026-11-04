@@ -2,6 +2,20 @@
 
 Last updated: 4 November 2026 (Africa/Lagos).
 
+## F23 first delivery complete - rental search and saved listings
+
+Status: **This bounded delivery is locally complete and verified on 4 November 2026.** See [the contract](F23_SEARCH.md). It covers SRS 18's M1 search and saved items; commute, map and advanced filters stay M2. Started under decision 137.
+
+- **Delivered:** `GET /api/v1/listings` now takes optional filters (approved pilot area, property type, minimum bedrooms, furnishing, maximum annual-equivalent rent and maximum move-in total in whole naira, available-by date) and sorting (newest or lowest move-in total). Only listings published under read-time eligibility appear, and budget filters use the same backend cost calculation as the detail page; a missing figure never matches a budget. An area outside the current approved pilot returns no items with `area_supported: false`, never substitutes. Results show rent and period, annual-equivalent rent, move-in total, furnishing, available-from date, last availability confirmation and the month of each accepted check. The scan is bounded at 500 candidates after database prefiltering, with `complete: false` and a visible notice if more exist. Tenants (tenant role, no staff role) can save, remove and list saved listings (`PUT`/`DELETE /api/v1/listings/{id}/saved`, `GET /api/v1/listings/saved`) with CSRF, a write rate limit (`saved_listing_write_limit`, default 60 per 15 minutes) and a 200-item cap; saving an unpublished listing returns the public 404, and a saved listing that stops being published shows only "no longer available". Migration 0037 adds `saved_listings` (account, listing, time only; downgrade refuses while rows exist). Pages: `/listings` gains a no-JavaScript GET filter form, honest empty/unsupported-area messages, richer cards and pagination; listing detail has Save/Remove for tenants and a sign-in prompt for guests; new private `/account/saved-listings`, linked from the account security page.
+- **New tests:** 5 backend cases (filter matching and exclusion for each filter, area non-substitution, 422 for invalid filters, eligibility loss, incomplete-scan flag, save/remove/list lifecycle with guest/CSRF/staff/404 parity/cap, write rate limit, permissions); API inventory (107 paths/121 operations); restore drills now expect 74 tables. The browser journey now uses the filter form, checks the empty filtered and uncovered-area messages and the private saved page.
+- **Full backend suite: all 1129 cases passed in three parts with no failures and no reruns** (part 1: 408, part 2: 416, part 3: 305; `.cache/f23-backend-part1/2/3.log`). Not one single run.
+- **All 32 browser journeys passed** on the first run in 3.5 minutes (`.cache/f23-browser-controller.log`).
+- Ruff check and format, frontend lint, types and build passed. All 382 working-tree file hashes matched.
+- **Development migrated from 0036 to 0037**; drift check passed; registries stay empty. A first helper attempt stopped before changing anything because its pre-migration version check was wrong; it was corrected and rerun.
+- **Recovery:** snapshot `20261104T195012Z-ffc8ec7d` restored 74 tables/37 rows into a fresh guarded recovery database; 381 archived files matched; 17 offline artifact checks passed (not extra restores). Normal preview restored at http://127.0.0.1:3000 with 107 paths/121 operations.
+- **Known limits:** the bounded scan is enough for the pilot but needs an indexed search table at larger volume; account closure does not yet delete saved items (privacy fulfilment remains separately scoped).
+- Unchanged: synthetic data only; no real listing, collection, provider, publication, push or deployment. Next: F24 enquiries and controlled contact sharing.
+
 ## F22 third delivery complete - weekly availability no longer invalidates reviewed content
 
 Status: **This bounded delivery is locally complete and verified on 4 November 2026.** See [the contract](F22_AVAILABILITY_CONTEXT.md). It closes the availability/review-context limitation recorded after the first F22 delivery. F22's M1 local scope is now complete. Started under decision 135.

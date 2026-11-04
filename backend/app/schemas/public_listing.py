@@ -1,8 +1,10 @@
 """Public listing fields: structured and reviewed only; never owner free text or contacts."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from app.schemas.auth import EmptyInput
 from app.schemas.listing_details import Amenity
@@ -55,9 +57,14 @@ class PublicListingSummary(EmptyInput):
     neighbourhood: str
     property_type: Literal["self_contained", "flat", "house"]
     bedrooms: int | None
+    furnishing: Literal["unfurnished", "semi_furnished", "furnished"] | None
     rent_amount_kobo: int | None
     rent_period: Literal["month", "year"] | None
+    annual_equivalent_rent_kobo: int | None
     total_mandatory_move_in_kobo: int | None
+    available_from: date | None
+    availability_confirmed_on: date
+    checks: list[PublicCheck]
     photo_id: uuid.UUID | None
 
 
@@ -65,3 +72,29 @@ class PublicListingPage(EmptyInput):
     items: list[PublicListingSummary]
     page: int
     has_more: bool
+    complete: bool  # false when more candidates existed than one search scans
+    area_supported: bool  # false for an area outside the current approved pilot
+
+
+class SearchFilters(BaseModel):
+    """Query filters; money is whole naira. Unknown parameters are ignored by FastAPI."""
+
+    area: uuid.UUID | None = None
+    property_type: Literal["self_contained", "flat", "house"] | None = None
+    min_bedrooms: int | None = Field(None, ge=0, le=20)
+    furnishing: Literal["unfurnished", "semi_furnished", "furnished"] | None = None
+    max_annual_rent: int | None = Field(None, ge=1, le=10_000_000_000)
+    max_move_in: int | None = Field(None, ge=1, le=10_000_000_000)
+    available_by: date | None = None
+    sort: Literal["newest", "move_in"] = "newest"
+
+
+class SavedListingItem(EmptyInput):
+    property_id: uuid.UUID
+    saved_at: datetime
+    listing: PublicListingSummary | None  # None once the listing is no longer published
+
+
+class SavedListingList(EmptyInput):
+    items: list[SavedListingItem]
+    limit: int

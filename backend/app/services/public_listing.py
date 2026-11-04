@@ -1,8 +1,14 @@
-"""Public reads of published listings; eligibility is recomputed on every request."""
+"""Public search and reads of published listings, and tenants' saved listings.
+
+Eligibility is recomputed on every request.
+"""
+
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, func, or_, select
 
+from app.models.auth import User
 from app.models.availability import RentalAvailability
 from app.models.geography import GeographyNode, PropertyLocation
 from app.models.listing_details import AMENITIES, ListingDetails
@@ -11,6 +17,7 @@ from app.models.photo import PropertyPhoto
 from app.models.property import Property
 from app.models.publication import ListingPublication
 from app.models.rental import RentalOffer
+from app.models.saved_listing import SavedListing
 from app.models.verification_finding import VerificationFinding
 from app.schemas.public_listing import (
     PublicCharge,
@@ -18,14 +25,25 @@ from app.schemas.public_listing import (
     PublicListing,
     PublicListingPage,
     PublicListingSummary,
+    SavedListingItem,
+    SavedListingList,
+    SearchFilters,
 )
+from app.services import area_observation as areas
 from app.services import publication
 from app.services import verification_finding as findings
 from app.services.rental import detail as rental_detail
 
 PAGE_SIZE = 50
 MAX_SCANNED = 500
+MAX_SAVED = 200
 NOT_FOUND = "Listing not found."
+
+
+def utc_now():
+    return datetime.now(UTC)
+
+
 CHARGE_FIELDS = {
     "category",
     "amount_kobo",
@@ -118,38 +136,129 @@ async def detail(database, property_id):
     return await build(database, parent, event)
 
 
-async def listing_page(database, page):
-    """Published listings, newest approval first. A simple stand-in until F23 search."""
+def summary(listing, saved_at=None):
+    return PublicListingSummary(
+        id=listing.id,
+        neighbourhood=listing.neighbourhood,
+        property_type=listing.property_type,
+        bedrooms=listing.bedrooms,
+        furnishing=listing.furnishing,
+        rent_amount_kobo=listing.rent_amount_kobo,
+        rent_period=listing.rent_period,
+        annual_equivalent_rent_kobo=listing.costs.annual_equivalent_rent_kobo,
+        total_mandatory_move_in_kobo=listing.costs.total_mandatory_move_in_kobo,
+        available_from=listing.available_from,
+        availability_confirmed_on=listing.availability_confirmed_on,
+        checks=listing.checks,
+        photo_id=listing.photo_ids[0] if listing.photo_ids else None,
+    )
+
+
+def within(value, limit):
+    """A missing figure never matches a budget; it is not treated as zero."""
+    return limit is None or (value is not None and value <= limit)
+
+
+async def search(database, filters: SearchFilters, page):
+    """Published listings matching the filters. Eligibility is recomputed for every candidate."""
     timestamp = publication.now()
-    heads = (
+    if filters.area is not None:
+        decision = await areas.public_decision(database)
+        if decision is None or filters.area not in decision.neighborhood_ids:
+            # Never substitute another area for one outside the approved pilot.
+            return PublicListingPage(
+                items=[], page=page, has_more=False, complete=True, area_supported=False
+            )
+    query = select(Property).join(ListingPublication, ListingPublication.property_id == Property.id)
+    if filters.area is not None:
+        query = (
+            query.join(PropertyLocation, PropertyLocation.property_id == Property.id)
+            .join(GeographyNode, GeographyNode.id == PropertyLocation.node_id)
+            .where(or_(GeographyNode.id == filters.area, GeographyNode.parent_id == filters.area))
+        )
+    if filters.property_type is not None:
+        query = query.where(Property.property_type == filters.property_type)
+    if filters.min_bedrooms is not None:
+        query = query.where(Property.bedrooms >= filters.min_bedrooms)
+    if filters.furnishing is not None:
+        query = query.where(Property.furnishing == filters.furnishing)
+    candidates = (await database.scalars(query.order_by(Property.id).limit(MAX_SCANNED + 1))).all()
+    complete = len(candidates) <= MAX_SCANNED
+    rent_limit = filters.max_annual_rent * 100 if filters.max_annual_rent is not None else None
+    move_in_limit = filters.max_move_in * 100 if filters.max_move_in is not None else None
+    found = []
+    for parent in candidates[:MAX_SCANNED]:
+        state, _, event = await publication.current_status(database, parent, timestamp)
+        if state != "published":
+            continue
+        terms = await rental_detail(database, await database.get(RentalOffer, event.offer_id))
+        if not (
+            within(terms.costs.annual_equivalent_rent_kobo, rent_limit)
+            and within(terms.costs.total_mandatory_move_in_kobo, move_in_limit)
+            and within(terms.available_from, filters.available_by)
+        ):
+            continue
+        found.append((event, parent, terms))
+    if filters.sort == "move_in":
+        found.sort(key=lambda item: (item[2].costs.total_mandatory_move_in_kobo, item[1].id))
+    else:
+        found.sort(key=lambda item: (item[0].created_at, item[1].id), reverse=True)
+    start = (page - 1) * PAGE_SIZE
+    items = [
+        summary(await build(database, parent, event))
+        for event, parent, _ in found[start : start + PAGE_SIZE]
+    ]
+    return PublicListingPage(
+        items=items,
+        page=page,
+        has_more=len(found) > start + PAGE_SIZE,
+        complete=complete,
+        area_supported=True,
+    )
+
+
+async def save(database, user, property_id):
+    """Save a currently published listing; unpublished ones get the same 404 as unknown ones."""
+    await published(database, property_id, publication.now())
+    # Locking the account row serializes concurrent saves against the per-account cap.
+    await database.get(User, user.id, with_for_update=True)
+    if await database.get(SavedListing, (user.id, property_id)) is not None:
+        return
+    count = await database.scalar(
+        select(func.count()).select_from(SavedListing).where(SavedListing.user_id == user.id)
+    )
+    if count >= MAX_SAVED:
+        raise HTTPException(409, f"You can save up to {MAX_SAVED} listings. Remove some first.")
+    database.add(SavedListing(user_id=user.id, property_id=property_id, created_at=utc_now()))
+
+
+async def unsave(database, user, property_id):
+    await database.execute(
+        delete(SavedListing).where(
+            SavedListing.user_id == user.id, SavedListing.property_id == property_id
+        )
+    )
+
+
+async def saved(database, user):
+    """Saved listings; ones no longer published show only that they are unavailable."""
+    timestamp = publication.now()
+    rows = (
         await database.scalars(
-            select(ListingPublication).order_by(ListingPublication.property_id).limit(MAX_SCANNED)
+            select(SavedListing)
+            .where(SavedListing.user_id == user.id)
+            .order_by(SavedListing.created_at.desc(), SavedListing.property_id)
         )
     ).all()
-    found = []
-    for head in heads:
-        parent = await database.get(Property, head.property_id)
-        state, _, event = await publication.current_status(database, parent, timestamp)
-        if state == "published":
-            found.append((event, parent))
-    found.sort(key=lambda pair: (pair[0].created_at, pair[1].id), reverse=True)
-    start = (page - 1) * PAGE_SIZE
     items = []
-    for event, parent in found[start : start + PAGE_SIZE]:
-        listing = await build(database, parent, event)
+    for row in rows:
+        parent = await database.get(Property, row.property_id)
+        state, _, event = await publication.current_status(database, parent, timestamp)
+        listing = summary(await build(database, parent, event)) if state == "published" else None
         items.append(
-            PublicListingSummary(
-                id=listing.id,
-                neighbourhood=listing.neighbourhood,
-                property_type=listing.property_type,
-                bedrooms=listing.bedrooms,
-                rent_amount_kobo=listing.rent_amount_kobo,
-                rent_period=listing.rent_period,
-                total_mandatory_move_in_kobo=listing.costs.total_mandatory_move_in_kobo,
-                photo_id=listing.photo_ids[0] if listing.photo_ids else None,
-            )
+            SavedListingItem(property_id=row.property_id, saved_at=row.created_at, listing=listing)
         )
-    return PublicListingPage(items=items, page=page, has_more=len(found) > start + PAGE_SIZE)
+    return SavedListingList(items=items, limit=MAX_SAVED)
 
 
 async def photo(database, property_id, photo_id):

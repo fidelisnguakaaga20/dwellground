@@ -46,6 +46,7 @@ from app.models.publication import ListingPublication, ListingPublicationEvent
 from app.models.rejection import ReviewRejection
 from app.models.rental import RentalCharge, RentalEvent, RentalOffer
 from app.models.review import ListingReview, ReviewEvent
+from app.models.saved_listing import SavedListing
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.visit_photo import (
@@ -83,6 +84,7 @@ __all__ = [
     "Base",
     "ListingPublication",
     "ListingPublicationEvent",
+    "SavedListing",
     "VerificationCompensation",
     "VerificationCompensationEvent",
     "VerificationFinding",

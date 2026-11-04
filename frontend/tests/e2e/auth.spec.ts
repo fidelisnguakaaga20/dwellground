@@ -1912,6 +1912,20 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await visitor.getByRole("link", { name: "Browse rentals", exact: true }).click();
     await expect(visitor.getByRole("heading", { name: "Rentals", exact: true })).toBeVisible();
     await expect(visitor.getByText("No rentals are published yet.", { exact: false })).toBeVisible();
+    // Filters are a plain GET form; an empty filtered search says so honestly.
+    const searchForm = visitor.getByRole("form", { name: "Search rentals" });
+    await searchForm.getByLabel("Bedrooms at least").selectOption("2");
+    await searchForm.getByLabel("Total move-in budget (₦)").fill("3000000");
+    await searchForm.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(visitor).toHaveURL(/min_bedrooms=2.*max_move_in=3000000/);
+    await expect(visitor.getByText("No published rentals match these filters.", { exact: false })).toBeVisible();
+    await visitor.goto("/listings?area=00000000-0000-4000-8000-000000000000");
+    await expect(visitor.getByText("DWELLGROUND does not cover this area yet", { exact: false })).toBeVisible();
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const savedShell = await visitor.goto("/account/saved-listings");
+    expect(savedShell?.headers()["cache-control"]).toContain("no-store");
+    await expect(visitor.getByRole("heading", { name: "Saved rentals", exact: true })).toBeVisible();
+    await expect(visitor.getByText("You have not saved any rentals.", { exact: false })).toBeVisible();
     await visitor.goto(`/listings/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This listing is not available.");
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

@@ -2,18 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { currentAccount } from "@/lib/auth-api";
 import { formatNaira } from "@/lib/money";
+import { FILTERS, type Query } from "./filters";
 
 type Amenity = "present" | "absent" | "unknown";
 type PropertyType = "self_contained" | "flat" | "house";
+type Furnishing = keyof typeof furnishings;
 type Charge = { category: keyof typeof charges; amount_kobo: number | null; mandatory: boolean; refundability: "non_refundable" | "refundable" | null; frequency: "once" | "monthly" | "yearly" | null; due_before_move_in_kobo: number | null };
 type Check = { category: keyof typeof checks; checked_month: string };
 type Costs = { annual_equivalent_rent_kobo: number | null; required_upfront_rent_kobo: number | null; mandatory_non_rent_upfront_kobo: number | null; required_refundable_deposits_kobo: number | null; optional_upfront_kobo: number | null; total_mandatory_move_in_kobo: number | null; complete: boolean };
-type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: keyof typeof furnishings | null;
+type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: Furnishing | null;
   water_supply: Amenity; electricity_connection: Amenity; parking: Amenity; fenced_compound: Amenity; security_presence: Amenity; internet_connection: Amenity;
   rent_amount_kobo: number | null; rent_period: "month" | "year" | null; upfront_periods: number | null; available_from: string | null;
   charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string };
-type Summary = Pick<Listing, "id" | "neighbourhood" | "property_type" | "bedrooms" | "rent_amount_kobo" | "rent_period"> & { total_mandatory_move_in_kobo: number | null; photo_id: string | null };
+export type Summary = Pick<Listing, "id" | "neighbourhood" | "property_type" | "bedrooms" | "furnishing" | "rent_amount_kobo" | "rent_period" | "available_from" | "checks" | "availability_confirmed_on"> & {
+  annual_equivalent_rent_kobo: number | null; total_mandatory_move_in_kobo: number | null; photo_id: string | null };
+type Page = { items: Summary[]; page: number; has_more: boolean; complete: boolean; area_supported: boolean };
+type Area = { id: string; label: string };
 
 const types: Record<PropertyType, string> = { self_contained: "Self-contained", flat: "Flat", house: "House" };
 const furnishings = { unfurnished: "Unfurnished", semi_furnished: "Semi-furnished", furnished: "Furnished" };
@@ -27,6 +33,8 @@ function month(value: string) { const [year, number] = value.split("-"); return 
 function day(value: string) { return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
 function rooms(bedrooms: number | null) { return bedrooms === null ? "" : bedrooms === 0 ? "Studio" : `${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}`; }
 function rent(kobo: number | null, period: "month" | "year" | null) { return kobo === null ? "Rent not stated" : `${formatNaira(kobo)} per ${period ?? "period"}`; }
+function title(item: Pick<Listing, "property_type" | "bedrooms" | "neighbourhood">) { return `${[types[item.property_type], rooms(item.bedrooms)].filter(Boolean).join(" · ")} in ${item.neighbourhood}`; }
+function latest(items: Check[]) { return items.map(check => check.checked_month).sort().at(-1); }
 
 // Plain <img>: the Next optimiser would cache photos that must vanish when a listing loses eligibility.
 function Photo({ src, alt, className }: { src: string; alt: string; className: string }) {
@@ -49,41 +57,176 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function ListingList() {
-  const [items, setItems] = useState<Summary[] | null>(null);
-  const [failed, setFailed] = useState(false);
+export function ListingCard({ item }: { item: Summary }) {
+  const checked = latest(item.checks);
+  return (
+    <Link href={`/listings/${item.id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-4">
+      {item.photo_id && <Photo src={`/api/v1/listings/${item.id}/photos/${item.photo_id}`} alt="" className="aspect-[4/3] w-full bg-stone-100 object-cover" />}
+      <div className="space-y-1 p-4 text-sm">
+        <p className="text-base font-semibold text-emerald-900">{title(item)}</p>
+        <p>{rent(item.rent_amount_kobo, item.rent_period)}{item.rent_period === "month" && item.annual_equivalent_rent_kobo !== null && <span className="text-stone-600"> ({formatNaira(item.annual_equivalent_rent_kobo)} a year)</span>}</p>
+        <p className="text-stone-600">Move-in total {item.total_mandatory_move_in_kobo === null ? "not complete" : formatNaira(item.total_mandatory_move_in_kobo)}</p>
+        <p className="text-stone-600">{[item.furnishing && furnishings[item.furnishing], item.available_from && `Available from ${day(item.available_from)}`].filter(Boolean).join(" · ")}</p>
+        <p className="text-stone-600">{item.checks.length} of 4 checks complete{checked ? `, latest ${month(checked)}` : ""} · Availability confirmed {day(item.availability_confirmed_on)}</p>
+      </div>
+    </Link>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="block text-sm"><span className="font-medium">{label}</span>{children}</label>;
+}
+
+const input = "mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
+
+// A plain GET form: filters work without JavaScript and every search has a shareable address.
+function Filters({ query, areas }: { query: Query; areas: Area[] | null }) {
+  return (
+    <form method="get" action="/listings" aria-label="Search rentals" className="mt-6 grid gap-4 rounded-2xl border border-stone-200 bg-white p-4 sm:grid-cols-2">
+      <Field label="Area">
+        <select name="area" defaultValue={query.area ?? ""} className={input}>
+          <option value="">Any covered area</option>
+          {areas?.map(area => <option key={area.id} value={area.id}>{area.label}</option>)}
+          {query.area && areas && !areas.some(area => area.id === query.area) && <option value={query.area}>Area not covered</option>}
+        </select>
+      </Field>
+      <Field label="Property type">
+        <select name="property_type" defaultValue={query.property_type ?? ""} className={input}>
+          <option value="">Any type</option>
+          {(Object.keys(types) as PropertyType[]).map(value => <option key={value} value={value}>{types[value]}</option>)}
+        </select>
+      </Field>
+      <Field label="Bedrooms at least">
+        <select name="min_bedrooms" defaultValue={query.min_bedrooms ?? ""} className={input}>
+          <option value="">Any</option>
+          <option value="0">Studio or more</option>
+          {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </Field>
+      <Field label="Furnishing">
+        <select name="furnishing" defaultValue={query.furnishing ?? ""} className={input}>
+          <option value="">Any</option>
+          {(Object.keys(furnishings) as Furnishing[]).map(value => <option key={value} value={value}>{furnishings[value]}</option>)}
+        </select>
+      </Field>
+      <Field label="Yearly rent up to (₦)">
+        <input name="max_annual_rent" type="number" inputMode="numeric" min={1} step={1} defaultValue={query.max_annual_rent ?? ""} className={input} />
+      </Field>
+      <Field label="Total move-in budget (₦)">
+        <input name="max_move_in" type="number" inputMode="numeric" min={1} step={1} defaultValue={query.max_move_in ?? ""} className={input} />
+      </Field>
+      <Field label="Available by">
+        <input name="available_by" type="date" defaultValue={query.available_by ?? ""} className={input} />
+      </Field>
+      <Field label="Sort by">
+        <select name="sort" defaultValue={query.sort ?? "newest"} className={input}>
+          <option value="newest">Newest</option>
+          <option value="move_in">Lowest move-in total</option>
+        </select>
+      </Field>
+      <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+        <button type="submit" className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-4">Search</button>
+        <Link href="/listings" className="text-sm text-emerald-900 underline underline-offset-4">Clear filters</Link>
+      </div>
+    </form>
+  );
+}
+
+function address(query: Query, page?: number) {
+  const params = new URLSearchParams();
+  for (const name of FILTERS) if (query[name]) params.set(name, query[name]);
+  if (page && page > 1) params.set("page", String(page));
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function ListingList({ query }: { query: Query }) {
+  const [result, setResult] = useState<Page | null>(null);
+  const [areas, setAreas] = useState<Area[] | null>(null);
+  const [problem, setProblem] = useState("");
+  const search = address(query, Number(query.page) || 1);
+  const filtered = FILTERS.some(name => name !== "sort" && query[name]);
   useEffect(() => {
     const controller = new AbortController();
-    read<{ items: Summary[] }>("/api/v1/listings", controller.signal).then(view => setItems(view.items)).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    read<Page>(`/api/v1/listings${search}`, controller.signal).then(setResult).catch((failure: Error) => {
+      if (!controller.signal.aborted) setProblem(failure.message === "422" ? "Some filters are not valid. Check the numbers and dates, then search again." : "Listings are unavailable right now. Please try again shortly.");
+    });
+    read<{ items: Area[] }>("/api/v1/areas", controller.signal).then(view => setAreas(view.items)).catch(() => { if (!controller.signal.aborted) setAreas([]); });
     return () => controller.abort();
-  }, []);
+  }, [search]);
+  const page = result?.page ?? 1;
   return (
     <Frame>
       <h1 className="mt-8 text-3xl font-semibold tracking-tight">Rentals</h1>
       <p className="mt-3 text-stone-600">Each listing appears only while its owner checks, visit and availability are current. {DISCLAIMER}</p>
-      {failed && <p role="alert" className="mt-6 text-sm text-red-900">Listings are unavailable right now. Please try again shortly.</p>}
-      {!failed && items === null && <p role="status" className="mt-6">Loading listings…</p>}
-      {items?.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">No rentals are published yet. Listings appear here only after every check is complete.</p>}
+      <Filters key={search} query={query} areas={areas} />
+      {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
+      {!problem && result === null && <p role="status" className="mt-6">Loading listings…</p>}
+      {result && !result.area_supported && <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">DWELLGROUND does not cover this area yet, so it has no checked rentals there. We do not show other areas in its place.</p>}
+      {result?.area_supported && result.items.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">{filtered ? "No published rentals match these filters. Try a higher budget or fewer filters." : "No rentals are published yet. Listings appear here only after every check is complete."}</p>}
+      {result && !result.complete && <p role="status" className="mt-6 text-sm text-stone-600">Results may be incomplete. Choose an area or add filters to narrow the search.</p>}
       <ul className="mt-6 grid gap-4 sm:grid-cols-2">
-        {items?.map(item => (
-          <li key={item.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <Link href={`/listings/${item.id}`} className="block focus-visible:outline-2 focus-visible:outline-offset-4">
-              {item.photo_id && <Photo src={`/api/v1/listings/${item.id}/photos/${item.photo_id}`} alt="" className="aspect-[4/3] w-full bg-stone-100 object-cover" />}
-              <div className="space-y-1 p-4 text-sm">
-                <p className="text-base font-semibold text-emerald-900">{[types[item.property_type], rooms(item.bedrooms)].filter(Boolean).join(" · ")} in {item.neighbourhood}</p>
-                <p>{rent(item.rent_amount_kobo, item.rent_period)}</p>
-                {item.total_mandatory_move_in_kobo !== null && <p className="text-stone-600">Move-in total {formatNaira(item.total_mandatory_move_in_kobo)}</p>}
-              </div>
-            </Link>
-          </li>
-        ))}
+        {result?.items.map(item => <li key={item.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><ListingCard item={item} /></li>)}
       </ul>
+      {result && (page > 1 || result.has_more) && <nav aria-label="Pages" className="mt-6 flex gap-4 text-sm">
+        {page > 1 && <Link href={`/listings${address(query, page - 1)}`} className="text-emerald-900 underline underline-offset-4">Previous page</Link>}
+        {result.has_more && <Link href={`/listings${address(query, page + 1)}`} className="text-emerald-900 underline underline-offset-4">Next page</Link>}
+      </nav>}
     </Frame>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return <div className="flex flex-wrap justify-between gap-2 border-b border-stone-100 py-2"><dt className="text-stone-600">{label}</dt><dd className="font-medium">{value}</dd></div>;
+}
+
+export async function changeSaved(listingId: string, save: boolean) {
+  // A fresh session-bound token per change, kept only in memory.
+  const token = await fetch("/api/v1/auth/csrf", { credentials: "same-origin", cache: "no-store" });
+  if (!token.ok) throw new Error(String(token.status));
+  const { csrf_token } = await token.json() as { csrf_token: string };
+  const response = await fetch(`/api/v1/listings/${encodeURIComponent(listingId)}/saved`, {
+    method: save ? "PUT" : "DELETE", credentials: "same-origin", cache: "no-store", headers: { "X-CSRF-Token": csrf_token },
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({})) as { detail?: string };
+    throw new Error(body.detail ?? "Please try again shortly.");
+  }
+}
+
+function SaveButton({ listingId }: { listingId: string }) {
+  const [state, setState] = useState<"loading" | "guest" | "hidden" | "saved" | "unsaved">("loading");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    currentAccount(controller.signal).then(async account => {
+      if (!account.roles.includes("tenant") || account.roles.some(role => !["tenant", "landlord"].includes(role))) { setState("hidden"); return; }
+      const response = await fetch("/api/v1/listings/saved", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
+      if (!response.ok) { setState("hidden"); return; }
+      const saved = await response.json() as { items: { property_id: string }[] };
+      setState(saved.items.some(item => item.property_id === listingId) ? "saved" : "unsaved");
+    }).catch(() => { if (!controller.signal.aborted) setState("guest"); });
+    return () => controller.abort();
+  }, [listingId]);
+  async function toggle() {
+    setBusy(true); setMessage("");
+    try {
+      await changeSaved(listingId, state !== "saved");
+      setState(state === "saved" ? "unsaved" : "saved");
+    } catch (failure) {
+      setMessage(failure instanceof Error ? failure.message : "Please try again shortly.");
+    } finally { setBusy(false); }
+  }
+  if (state === "loading" || state === "hidden") return null;
+  if (state === "guest") return <p className="mt-3 text-sm"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> to save this rental.</p>;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+      <button type="button" onClick={toggle} disabled={busy} aria-pressed={state === "saved"} className="rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">{state === "saved" ? "Saved · Remove" : "Save rental"}</button>
+      <Link href="/account/saved-listings" className="text-emerald-900 underline underline-offset-4">Saved rentals</Link>
+      {message && <span role="alert" className="text-red-900">{message}</span>}
+    </div>
+  );
 }
 
 export function ListingDetail({ listingId }: { listingId: string }) {
@@ -104,9 +247,10 @@ export function ListingDetail({ listingId }: { listingId: string }) {
       {!problem && !listing && <p role="status" className="mt-6">Loading listing…</p>}
       {listing && <article className="mt-6 space-y-8">
         <header>
-          <h1 className="text-3xl font-semibold tracking-tight">{[types[listing.property_type], rooms(listing.bedrooms)].filter(Boolean).join(" · ")} in {listing.neighbourhood}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{title(listing)}</h1>
           <p className="mt-2 text-lg">{rent(listing.rent_amount_kobo, listing.rent_period)}</p>
           <p className="mt-1 text-sm text-stone-600">The exact address is never shown on this page.</p>
+          <SaveButton listingId={listing.id} />
         </header>
         {listing.photo_ids.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{listing.photo_ids.map((photo, index) => <Photo key={photo} src={`/api/v1/listings/${listing.id}/photos/${photo}`} alt={`Photo ${index + 1} of ${listing.photo_ids.length}`} className="aspect-[4/3] w-full rounded-xl bg-stone-100 object-cover" />)}</div>}
         <section aria-labelledby="checks-heading" className="rounded-2xl bg-emerald-50 p-5 text-sm">
