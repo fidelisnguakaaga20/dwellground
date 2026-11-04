@@ -1,6 +1,6 @@
 # F24 first delivery: enquiries and controlled phone contact
 
-Status: implementation in progress (decision 139, founder-approved 4 November 2026).
+Status: first delivery locally complete and verified on 5 November 2026 (decisions 139 and 141). See the progress tracker for test evidence.
 
 Follows SRS 19 (free enquiries by phone-verified tenants; question, response, timestamps, notifications, open/closed status; contact disclosure only with owner opt-in, eligible tenant, eligible listing, rate limits and logging; no implication that copied details can be recalled) and the M1 plan row F24. Real-time chat, real email/SMS delivery and viewing requests (F25) are not included.
 

@@ -1,6 +1,19 @@
 # DWELLGROUND progress tracker
 
-Last updated: 4 November 2026 (Africa/Lagos).
+Last updated: 5 November 2026 (Africa/Lagos).
+
+## F24 first delivery complete - enquiries and controlled phone contact
+
+Status: **This bounded delivery is locally complete and verified on 5 November 2026.** See [the contract](F24_ENQUIRIES.md). It covers SRS 19's M1 enquiries and opt-in contact sharing; viewing requests and address release stay F25. Founder-approved under decision 139.
+
+- **Delivered:** phone- and email-verified tenants (tenant role, no staff role) can start one open enquiry per published listing that is not their own, exchange numbered immutable messages (2-1000 characters, at most 50 per enquiry) with request-id retries and an expected-count check, mark threads read and close them. Message text that contains phone numbers, emails, handles or links is refused. Each side sees only a first name or "Owner". Limits: 5 new enquiries per 24 hours and `enquiry_write_limit` (default 30 per 15 minutes). The public listing shows `contact_options` only for channels the owner opted into with a confirmed phone; an eligible tenant can reveal the number while the listing is published, each reveal logged, at most 10 different listings per 24 hours (repeat reveals logged without using the allowance). Owners see who revealed, which channel and when. Migration 0038 adds `listing_enquiries`, `enquiry_messages` and `contact_reveals`; downgrade refuses while rows exist. Pages: contact panel on the listing page, private `/account/enquiries` (with "Who viewed your number") and thread pages, linked from the account security page. Notices are in-app unread counts only; no email or SMS is sent.
+- **New tests:** 7 backend cases (thread privacy and closing, phone/publication requirements, opt-in reveal logging and cap, refusal without opt-in, concurrent replies, write rate limit); API inventory (114 paths/129 operations); restore drills now expect 77 tables; test cleanup removes the new tables first. The browser journey checks the enquiries page.
+- **Full backend suite: all 1136 cases passed across runs** (part 1: 408, part 2: 416, part 3: 306 of 312; `.cache/f24-backend-part1/2/3.log`). In part 3 the 6 enquiry tests that use the database fixture errored with "fixture 'auth_env' not found" and did not run, apparently because the enquiry file was listed after files from another folder; all 7 enquiry tests then passed on their own (`.cache/f24-backend-part3-enquiry.log`). No test failed; this is not one single run.
+- **All 32 browser journeys passed** on the first run in 4.3 minutes (`.cache/f24-browser-controller.log`).
+- Ruff check and format, frontend lint, types and build passed. All 392 working-tree file hashes matched.
+- **Development migrated from 0037 to 0038**; drift check passed; registries stay empty.
+- **Recovery:** snapshot `20261104T234349Z-b8ace704` restored 77 tables/37 rows into a fresh guarded recovery database; 391 archived files matched; 18 offline artifact checks passed (not extra restores). Normal preview restored at http://127.0.0.1:3000 with 114 paths/129 operations.
+- **Known limits:** closing an account does not yet delete enquiry text (privacy fulfilment stays separately scoped); no real notifications, moderation or abuse reports. Synthetic data only; nothing is deployed.
 
 ## F23 first delivery complete - rental search and saved listings
 
