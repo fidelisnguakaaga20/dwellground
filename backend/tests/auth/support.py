@@ -42,6 +42,7 @@ from app.models.auth import (
 )
 from app.models.availability import AvailabilityEvent, RentalAvailability
 from app.models.compensation import VerificationCompensation, VerificationCompensationEvent
+from app.models.enquiry import ContactReveal, EnquiryMessage, ListingEnquiry
 from app.models.evidence import EvidenceDocument, EvidenceEvent
 from app.models.evidence_access import EvidenceAccessEvent, EvidenceAccessGrant
 from app.models.evidence_policy import EvidencePolicyHead, EvidencePolicyRevision
@@ -62,6 +63,7 @@ from app.models.publication import ListingPublication, ListingPublicationEvent
 from app.models.rejection import ReviewRejection
 from app.models.rental import RentalCharge, RentalEvent, RentalOffer
 from app.models.review import ListingReview, ReviewEvent
+from app.models.saved_listing import SavedListing
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.visit_photo import (
@@ -130,6 +132,10 @@ async def migrate(database_url: SecretStr, *arguments: str) -> None:
 async def clear_auth_records(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         for model in (
+            ContactReveal,
+            EnquiryMessage,
+            ListingEnquiry,
+            SavedListing,
             AreaCorrectionEvent,
             AreaCorrection,
             AreaAssignmentEvent,

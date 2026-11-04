@@ -16,6 +16,7 @@ from app.api.assignment import router as assignment_router
 from app.api.auth import router as auth_router
 from app.api.availability import router as availability_router
 from app.api.compensation import router as compensation_router
+from app.api.enquiry import router as enquiry_router
 from app.api.evidence import router as evidence_router
 from app.api.evidence_access import router as evidence_access_router
 from app.api.evidence_policy import router as evidence_policy_router
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(compensation_router, prefix="/api/v1")
     application.include_router(publication_router, prefix="/api/v1")
     application.include_router(public_listing_router, prefix="/api/v1")
+    application.include_router(enquiry_router, prefix="/api/v1")
     application.include_router(visit_photo_router, prefix="/api/v1")
     application.include_router(visit_photo_access_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")

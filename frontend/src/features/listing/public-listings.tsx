@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { currentAccount } from "@/lib/auth-api";
 import { formatNaira } from "@/lib/money";
+import { ContactPanel } from "./contact-panel";
 import { FILTERS, type Query } from "./filters";
 
 type Amenity = "present" | "absent" | "unknown";
@@ -15,7 +16,7 @@ type Costs = { annual_equivalent_rent_kobo: number | null; required_upfront_rent
 type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: Furnishing | null;
   water_supply: Amenity; electricity_connection: Amenity; parking: Amenity; fenced_compound: Amenity; security_presence: Amenity; internet_connection: Amenity;
   rent_amount_kobo: number | null; rent_period: "month" | "year" | null; upfront_periods: number | null; available_from: string | null;
-  charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string };
+  charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string; contact_options: ("phone" | "whatsapp")[] };
 export type Summary = Pick<Listing, "id" | "neighbourhood" | "property_type" | "bedrooms" | "furnishing" | "rent_amount_kobo" | "rent_period" | "available_from" | "checks" | "availability_confirmed_on"> & {
   annual_equivalent_rent_kobo: number | null; total_mandatory_move_in_kobo: number | null; photo_id: string | null };
 type Page = { items: Summary[]; page: number; has_more: boolean; complete: boolean; area_supported: boolean };
@@ -259,6 +260,7 @@ export function ListingDetail({ listingId }: { listingId: string }) {
             <li>Availability confirmed: {day(listing.availability_confirmed_on)}</li></ul>
           <p className="mt-3 text-stone-700">{DISCLAIMER}</p>
         </section>
+        <ContactPanel listingId={listing.id} options={listing.contact_options} />
         <section aria-labelledby="costs-heading">
           <h2 id="costs-heading" className="text-lg font-semibold">Move-in costs</h2>
           <dl className="mt-3 text-sm">

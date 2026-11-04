@@ -57,6 +57,7 @@ PUBLIC_FIELDS = {
     "photo_ids",
     "checks",
     "availability_confirmed_on",
+    "contact_options",
 }
 
 

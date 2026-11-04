@@ -1,0 +1,84 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { accountMutation, currentAccount } from "@/lib/auth-api";
+
+type Channel = "phone" | "whatsapp";
+type Reader = "loading" | "guest" | "hidden" | "unconfirmed" | "ready";
+
+const labels: Record<Channel, string> = { phone: "Show phone number", whatsapp: "Show WhatsApp number" };
+
+async function revealContact(listingId: string, channel: Channel) {
+  // A fresh session-bound token per reveal, kept only in memory.
+  const token = await fetch("/api/v1/auth/csrf", { credentials: "same-origin", cache: "no-store" });
+  if (!token.ok) throw new Error("Please try again shortly.");
+  const { csrf_token } = await token.json() as { csrf_token: string };
+  const response = await fetch(`/api/v1/listings/${encodeURIComponent(listingId)}/contact`, {
+    method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf_token }, body: JSON.stringify({ channel }),
+  });
+  const body = await response.json().catch(() => ({})) as { detail?: string; phone?: string };
+  if (!response.ok || !body.phone) throw new Error(body.detail ?? "Please try again shortly.");
+  return body.phone;
+}
+
+export function ContactPanel({ listingId, options }: { listingId: string; options: Channel[] }) {
+  const router = useRouter();
+  const [reader, setReader] = useState<Reader>("loading");
+  const [question, setQuestion] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [shown, setShown] = useState<{ channel: Channel; phone: string } | null>(null);
+  // One id per question, so a retried send after a lost response never creates a duplicate.
+  const reference = useRef<string>("");
+  useEffect(() => {
+    const controller = new AbortController();
+    currentAccount(controller.signal).then(account => {
+      if (!account.roles.includes("tenant") || account.roles.some(role => !["tenant", "landlord"].includes(role))) setReader("hidden");
+      else setReader(account.email_verified && account.phone_verified ? "ready" : "unconfirmed");
+    }).catch(() => { if (!controller.signal.aborted) setReader("guest"); });
+    return () => controller.abort();
+  }, []);
+  async function ask(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setProblem("");
+    reference.current ||= crypto.randomUUID();
+    try {
+      const created = await accountMutation<{ id: string }>("enquiries", { request_id: reference.current, property_id: listingId, body: question });
+      router.push(`/account/enquiries/${created.id}`);
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : "Please try again shortly.");
+      setBusy(false);
+    }
+  }
+  async function reveal(channel: Channel) {
+    setBusy(true); setProblem("");
+    try { setShown({ channel, phone: await revealContact(listingId, channel) }); }
+    catch (failure) { setProblem(failure instanceof Error ? failure.message : "Please try again shortly."); }
+    finally { setBusy(false); }
+  }
+  if (reader === "loading" || reader === "hidden") return null;
+  return (
+    <section aria-labelledby="contact-heading" className="rounded-2xl border border-stone-200 p-5 text-sm">
+      <h2 id="contact-heading" className="text-lg font-semibold">Contact the owner</h2>
+      {reader === "guest" && <p className="mt-3"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> as a tenant to ask a question. Enquiries are free.</p>}
+      {reader === "unconfirmed" && <p className="mt-3">Confirm your email address and <Link href="/verify-phone" className="text-emerald-900 underline underline-offset-4">phone number</Link> to ask questions or see contact details.</p>}
+      {reader === "ready" && <>
+        <form onSubmit={ask} className="mt-3 space-y-2">
+          <label htmlFor="enquiry-question" className="block font-medium">Ask a question</label>
+          <textarea id="enquiry-question" value={question} onChange={event => { setQuestion(event.target.value); reference.current = ""; }} maxLength={1000} rows={3} required className="block w-full rounded-lg border border-stone-300 px-3 py-2" />
+          <p className="text-stone-600">Do not include phone numbers, emails or links. The owner sees only your first name.</p>
+          <button type="submit" disabled={busy || question.trim().length < 2} className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-60">Send question</button>
+        </form>
+        {options.length > 0 && <div className="mt-5 space-y-2">
+          <p>The owner has chosen to share a phone number. Each time you view it, the owner can see your first name and when.</p>
+          <div className="flex flex-wrap gap-3">{options.map(channel => <button key={channel} type="button" onClick={() => reveal(channel)} disabled={busy} className="rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">{labels[channel]}</button>)}</div>
+          {shown && <p role="status" className="rounded-lg bg-emerald-50 p-3"><span className="font-semibold">{shown.phone}</span>{shown.channel === "whatsapp" ? " (WhatsApp)" : ""}. Once seen, a number cannot be taken back; the owner can only stop future views.</p>}
+        </div>}
+      </>}
+      {problem && <p role="alert" className="mt-3 text-red-900">{problem}</p>}
+    </section>
+  );
+}

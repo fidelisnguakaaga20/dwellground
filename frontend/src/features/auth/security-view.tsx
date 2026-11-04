@@ -55,7 +55,8 @@ export function SecurityView() {
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area observation review</Link>}
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-assignments" className="mt-5 block text-sm text-emerald-900 underline">Reporter assignments</Link>}
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-correction-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area correction requests</Link>}
-      {security.permissions.includes("listings:save") && <Link href="/account/saved-listings" className="mt-5 block text-sm text-emerald-900 underline">Saved rentals</Link>}
+      {(security.permissions.includes("enquiries:ask") || security.permissions.includes("properties:own")) && <Link href="/account/enquiries" className="mt-5 block text-sm text-emerald-900 underline">Enquiries</Link>}
+      {security.permissions.includes("listings:save") &&<Link href="/account/saved-listings" className="mt-5 block text-sm text-emerald-900 underline">Saved rentals</Link>}
       {security.permissions.includes("area_corrections:submit") &&<Link href="/account/area-corrections" className="mt-5 block text-sm text-emerald-900 underline">Your correction requests</Link>}
       {security.permissions.includes("pilot:manage") && <Link href="/account/pilot" className="mt-5 block text-sm text-emerald-900 underline">Pilot operating decisions</Link>}
       {security.permissions.includes("evidence_policy:manage") && <Link href="/account/evidence-policy" className="mt-5 block text-sm text-emerald-900 underline">Evidence access and retention policy</Link>}

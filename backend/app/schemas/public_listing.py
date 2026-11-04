@@ -50,6 +50,7 @@ class PublicListing(EmptyInput):
     photo_ids: list[uuid.UUID]
     checks: list[PublicCheck]
     availability_confirmed_on: date
+    contact_options: list[Literal["phone", "whatsapp"]]
 
 
 class PublicListingSummary(EmptyInput):

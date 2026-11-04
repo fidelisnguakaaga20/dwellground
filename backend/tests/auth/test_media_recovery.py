@@ -171,7 +171,7 @@ async def test_real_database_dump_and_media_drill_preserve_removed_state_and_orp
                 assert result["restored_media_references_match"]
                 assert result["restored_media_files"] == 3
                 assert result["preserved_orphan_files"] == 1
-                assert result["restored_tables"] == 74
+                assert result["restored_tables"] == 77
                 assert await script.fingerprint(auth_env.engine) == before
                 # Authenticated reads update session last_seen_at; verify the
                 # untouched snapshot first, then check effective review status.

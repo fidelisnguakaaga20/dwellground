@@ -98,6 +98,8 @@ async def photo_ids(database, parent):
 
 
 async def build(database, parent, event):
+    from app.services.enquiry import contact_options
+
     offer = await database.get(RentalOffer, event.offer_id)
     terms = await rental_detail(database, offer)
     details = await database.get(ListingDetails, parent.id)
@@ -128,6 +130,7 @@ async def build(database, parent, event):
         photo_ids=await photo_ids(database, parent),
         checks=checks,
         availability_confirmed_on=declaration.declared_at.date(),
+        contact_options=await contact_options(database, parent),
     )
 
 
