@@ -78,6 +78,28 @@ def derivative_directory(settings: Settings) -> Path:
     return path
 
 
+async def read_derivative(settings: Settings, job: MediaJob) -> bytes | None:
+    """The ready derivative's exact recorded bytes, or None if missing or altered."""
+    try:
+        path = derivative_directory(settings) / f"{job.derivative_key.hex}.webp"
+    except MediaFailure:
+        return None
+
+    def read():
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open("rb") as source:
+            content = source.read(MAX_DERIVATIVE_BYTES + 1)
+        if (
+            len(content) != job.derivative_bytes
+            or hashlib.sha256(content).hexdigest() != job.derivative_digest
+        ):
+            return None
+        return content
+
+    return await to_thread.run_sync(read)
+
+
 def clear_lease(job):
     job.lease_token = job.lease_until = None
 

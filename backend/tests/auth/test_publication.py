@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import permissions_for
 from app.models.auth import User
+from app.models.listing_details import ListingDetails
 from app.models.publication import ListingPublicationEvent
 from app.services import media
 from app.services import publication as publication_service
@@ -20,6 +21,7 @@ from tests.auth.test_finding_review import decide as decide_finding
 from tests.auth.test_finding_review import submitted
 from tests.auth.test_geography import choose
 from tests.auth.test_lifecycle import administrator
+from tests.auth.test_listing_details import save_details
 from tests.auth.test_media import runtime
 from tests.auth.test_photo import upload as upload_photo
 from tests.auth.test_pilot import approved_payload, setup_registry
@@ -63,6 +65,7 @@ async def prepare(auth_env, owner, admin, verifier):
     assert (await choose(owner, parent, area)).status_code == 200
     assert (await upload_photo(owner, parent)).status_code == 200
     assert await media.run_one(*runtime(owner))
+    assert (await save_details(owner, parent)).status_code == 200
     async with auth_env.engine.begin() as db:
         await db.execute(
             update(User)
@@ -151,6 +154,14 @@ async def test_unestablished_checks_block_approval(auth_env):
             mine = await status(owner, parent)
             assert mine["state"] == "not_approved" and mine["reasons"] == ["not_approved"]
             assert "admin" not in str(mine) and "verifier" not in str(mine)
+            # An unanswered amenity blocks approval even though submission allowed it.
+            async with auth_env.engine.begin() as db:
+                await db.execute(
+                    update(ListingDetails)
+                    .where(ListingDetails.property_id == uuid.UUID(parent))
+                    .values(water_supply="unknown")
+                )
+            assert (await view(admin, parent))["approval_blockers"] == ["details", "checks"]
 
 
 async def test_exact_version_approval_and_read_time_eligibility(auth_env, monkeypatch):

@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models.auth import User
 from app.models.availability import RentalAvailability
 from app.models.geography import PropertyLocation
+from app.models.listing_details import ListingDetails
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
 from app.models.property import Property
@@ -22,6 +23,7 @@ from app.services import pilot
 from app.services import verification_finding as findings
 from app.services.availability import detail as availability_detail
 from app.services.compensation import enabled
+from app.services.listing_details import issues as details_issues
 
 CHECKS = {
     "identity": "identity_version",
@@ -132,6 +134,9 @@ async def eligibility(database, parent, snapshot, timestamp):
         and offer.version == snapshot["offer_version"]
     ):
         reasons.append("changed")
+    # SRS 15 requires listing details; F13 submission never did, so check them here.
+    if details_issues(await database.get(ListingDetails, parent.id)):
+        reasons.append("details")
     selected, processed = await photos(database, parent.id)
     if not processed or selected != snapshot["photo_digest"]:
         reasons.append("photos")

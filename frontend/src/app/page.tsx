@@ -16,13 +16,14 @@ export default function HomePage() {
       </h1>
       <p className="mt-6 max-w-lg text-lg leading-relaxed text-stone-600">
         A clearer way to explore Abuja neighborhoods and connect with property owners.
-        Rental listings are not available yet.
+        Rentals appear only after their checks are complete.
       </p>
       <nav aria-label="Account" className="mt-8 flex flex-wrap gap-4">
         <Link href="/register" className="rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">Create account</Link>
         <Link href="/login" className="rounded-lg border border-stone-300 px-5 py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-4">Sign in</Link>
       </nav>
-      <Link href="/areas" className="mt-6 w-fit font-medium text-emerald-900 underline underline-offset-4">Explore areas</Link>
+      <Link href="/listings" className="mt-6 w-fit font-medium text-emerald-900 underline underline-offset-4">Browse rentals</Link>
+      <Link href="/areas" className="mt-3 w-fit font-medium text-emerald-900 underline underline-offset-4">Explore areas</Link>
       <Link href="/install" className="mt-3 w-fit font-medium text-emerald-900 underline underline-offset-4">Install DWELLGROUND</Link>
       <p className="mt-14 text-sm text-stone-500">Abuja, Nigeria</p>
     </main>

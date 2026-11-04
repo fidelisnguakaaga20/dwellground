@@ -1,6 +1,5 @@
 """Owner metadata and quarantine intake. No original/thumbnail download endpoint."""
 
-import hashlib
 import uuid
 from datetime import UTC, datetime
 
@@ -9,17 +8,15 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import func, select
 from starlette.requests import ClientDisconnect
 
-from app.integrations.media_scanner import MediaFailure
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
 from app.schemas.photo import PhotoDetail, PhotoList, PhotoRemove
 from app.services.auth import enforce_limits, lookup_session, require_csrf, session_factory
 from app.services.media import (
     MAX_ATTEMPTS,
-    MAX_DERIVATIVE_BYTES,
     cancel_photo_job,
-    derivative_directory,
     photo_detail,
+    read_derivative,
     retained_bytes,
 )
 from app.services.mfa import require_permission
@@ -260,26 +257,9 @@ async def private_preview(property_id: uuid.UUID, photo_id: uuid.UUID, request: 
             or job.status != "ready"
         ):
             raise HTTPException(404, "A private preview is not available.")
-        try:
-            path = (
-                derivative_directory(request.app.state.settings) / f"{job.derivative_key.hex}.webp"
-            )
-        except MediaFailure:
-            raise HTTPException(503, "The private preview is temporarily unavailable.") from None
-
-        def read():
-            if path.is_symlink() or not path.is_file():
-                raise HTTPException(503, "The private preview is temporarily unavailable.")
-            with path.open("rb") as source:
-                content = source.read(MAX_DERIVATIVE_BYTES + 1)
-            if (
-                len(content) != job.derivative_bytes
-                or hashlib.sha256(content).hexdigest() != job.derivative_digest
-            ):
-                raise HTTPException(503, "The private preview is temporarily unavailable.")
-            return content
-
-        content = await to_thread.run_sync(read)
+        content = await read_derivative(request.app.state.settings, job)
+        if content is None:
+            raise HTTPException(503, "The private preview is temporarily unavailable.")
         return Response(
             content,
             media_type="image/webp",

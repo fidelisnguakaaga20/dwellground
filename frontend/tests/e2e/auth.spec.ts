@@ -1903,6 +1903,19 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     const ownerStatus = await page.request.get(`/api/v1/landlord/properties/${parent.id}/publication`);
     expect(ownerStatus.status()).toBe(200);
     expect((await ownerStatus.json()).state).toBe("not_approved");
+    // An unapproved listing looks exactly like an unknown one to the public.
+    const publicListing = await page.request.get(`/api/v1/listings/${parent.id}`);
+    expect(publicListing.status()).toBe(404);
+    expect(publicListing.headers()["cache-control"]).toContain("no-store");
+    const visitor = await page.context().newPage();
+    await visitor.goto("/");
+    await visitor.getByRole("link", { name: "Browse rentals", exact: true }).click();
+    await expect(visitor.getByRole("heading", { name: "Rentals", exact: true })).toBeVisible();
+    await expect(visitor.getByText("No rentals are published yet.", { exact: false })).toBeVisible();
+    await visitor.goto(`/listings/${parent.id}`);
+    await expect(visitor.locator("main").getByRole("alert")).toHaveText("This listing is not available.");
+    expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await visitor.close();
     await verifierPage.goto(`/account/visit-photo-review/${parent.id}`);
     await page.bringToFront();
     await page.getByRole("button", { name: "Reload visit-photo details", exact: true }).click();

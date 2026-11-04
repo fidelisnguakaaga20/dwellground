@@ -74,6 +74,7 @@ class Settings(BaseSettings):
     visit_photo_synthetic_access: bool = False
     area_observations_synthetic: bool = False
     area_public_read_ip_limit: int = Field(default=120, ge=1, le=1000)
+    listing_public_read_ip_limit: int = Field(default=300, ge=1, le=2000)
     area_correction_limit: int = Field(default=10, ge=1, le=1000)
     local_evidence_quarantine: str = ".local/evidence-quarantine"
     local_evidence_derivatives: str = ".local/evidence-derivatives"

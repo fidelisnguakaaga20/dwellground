@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { propertyQuery } from "@/lib/auth-api";
 
-export type PublicationReason = "not_approved" | "suspended" | "owner" | "review" | "changed" | "photos" | "checks" | "coverage" | "availability" | "decision_unavailable";
+export type PublicationReason = "not_approved" | "suspended" | "owner" | "review" | "changed" | "details" | "photos" | "checks" | "coverage" | "availability" | "decision_unavailable";
 type Status = { state: "not_approved" | "published" | "not_published" | "suspended"; reasons: PublicationReason[]; approved_at: string | null };
 
 export const reasonText: Record<PublicationReason, string> = {
@@ -12,6 +12,7 @@ export const reasonText: Record<PublicationReason, string> = {
   owner: "The owner account must be active with email and phone confirmed.",
   review: "The submitted review request is no longer current.",
   changed: "The listing changed after approval and needs a new approval.",
+  details: "Every amenity and sharing choice must be answered in listing details.",
   photos: "The photographs changed or are not all processed.",
   checks: "Identity, authority, photo/location and visit checks must all be passed and current.",
   coverage: "This area is not in approved pilot coverage.",

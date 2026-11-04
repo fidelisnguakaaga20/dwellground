@@ -14,6 +14,7 @@ Reason = Literal[
     "owner",
     "review",
     "changed",
+    "details",
     "photos",
     "checks",
     "coverage",
