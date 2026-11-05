@@ -56,6 +56,7 @@ from app.models.field_visit import FieldVisitEvent, FieldVisitSchedule
 from app.models.geography import GeographyNode, PropertyLocation, PropertyLocationEvent
 from app.models.listing_details import ListingDetails, ListingDetailsEvent
 from app.models.media import MediaJob
+from app.models.notice import Notice, NoticeDelivery, NotificationPreference
 from app.models.photo import PhotoEvent, PropertyPhoto
 from app.models.pilot import PilotHead, PilotRevision
 from app.models.property import LandlordActivation, Property, PropertyEvent
@@ -140,6 +141,9 @@ async def migrate(database_url: SecretStr, *arguments: str) -> None:
 async def clear_auth_records(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         for model in (
+            NoticeDelivery,
+            Notice,
+            NotificationPreference,
             UserReportEvent,
             UserReport,
             RentalOutcomeEvent,

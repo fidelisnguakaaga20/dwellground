@@ -17,7 +17,7 @@ from app.schemas.viewing import (
     ViewingList,
     ViewingSummary,
 )
-from app.services import public_listing, publication
+from app.services import notice, public_listing, publication
 from app.services.enquiry import first_name, require_contactable
 
 LAGOS = timezone(timedelta(hours=1))  # West Africa Time has no daylight saving
@@ -249,6 +249,7 @@ async def start(database, user: User, payload) -> ViewingDetail:
     await database.flush()
     record(database, row, "tenant", "request", moment)
     await database.flush()
+    await notice.notify(database, row.owner_id, "viewing_requested", f"/account/viewings/{row.id}")
     return await detail(database, row, user)
 
 
@@ -280,6 +281,13 @@ async def change(database, user: User, viewing_id, action: str, payload) -> View
     row.updated_at = moment
     record(database, row, actor, action, moment)
     await database.flush()
+    if action in ("propose", "confirm", "decline", "cancel"):
+        await notice.notify(
+            database,
+            row.owner_id if actor == "tenant" else row.tenant_id,
+            "viewing_updated",
+            f"/account/viewings/{row.id}",
+        )
     return await detail(database, row, user)
 
 

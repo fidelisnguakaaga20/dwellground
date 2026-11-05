@@ -158,6 +158,11 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/moderation/outcomes",
         "/api/v1/auth/moderation/outcomes/{outcome_id}/review",
         "/api/v1/auth/moderation/feedback",
+        "/api/v1/auth/notices",
+        "/api/v1/auth/notices/read",
+        "/api/v1/auth/notice-settings",
+        "/api/v1/auth/notice-deliveries",
+        "/api/v1/auth/notice-deliveries/{delivery_id}/retry",
         "/api/v1/listings/{property_id}/photos/{photo_id}",
         "/api/v1/auth/area-observations",
         "/api/v1/auth/area-observations/places",
@@ -264,6 +269,11 @@ async def test_api_exposes_only_authorized_operations() -> None:
             "post"
         }
     assert set(schema["paths"]["/api/v1/auth/reports/{report_id}/withdraw"]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/notices"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/notices/read"]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/notice-settings"]) == {"get", "post"}
+    assert set(schema["paths"]["/api/v1/auth/notice-deliveries"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/notice-deliveries/{delivery_id}/retry"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/moderation/outcomes/{outcome_id}/review"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
         "post"

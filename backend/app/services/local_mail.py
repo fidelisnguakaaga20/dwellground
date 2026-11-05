@@ -42,6 +42,20 @@ class LocalMailbox:
         }
         await to_thread.run_sync(self._write, message)
 
+    async def deliver_notice(self, email: str, text: str, link: str) -> None:
+        if not synthetic_recipient(email):
+            raise ValueError(
+                "Only reserved synthetic email domains are supported by the test sink."
+            )
+        message = {
+            "recipient": email,
+            "purpose": "notice",
+            "created_at": datetime.now(UTC).isoformat(),
+            "link": f"{self.origin}{link}",
+            "message": f"{text} Local test message only. No real email was sent.",
+        }
+        await to_thread.run_sync(self._write, message)
+
     def _write(self, message: dict) -> None:
         self.directory.mkdir(parents=True, exist_ok=True)
         destination = self.directory / f"{uuid.uuid4()}.json"

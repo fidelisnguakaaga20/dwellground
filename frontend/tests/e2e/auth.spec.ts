@@ -1951,7 +1951,17 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(moderation.getByText("No reports here.", { exact: true })).toBeVisible();
     await moderation.getByRole("tab", { name: "Rental outcomes", exact: true }).click();
     await expect(moderation.getByText("No rental outcomes are waiting for review.", { exact: true })).toBeVisible();
+    const deliveriesShell = await moderation.goto("/account/notice-deliveries");
+    expect(deliveriesShell?.headers()["cache-control"]).toContain("no-store");
+    await expect(moderation.getByRole("heading", { name: "Notice deliveries", exact: true })).toBeVisible();
+    await expect(moderation.getByText("No failed deliveries.", { exact: true })).toBeVisible();
     await moderation.close();
+    expect((await visitor.request.get("/api/v1/auth/notice-deliveries")).status()).toBe(403);
+    const noticesShell = await visitor.goto("/account/notifications");
+    expect(noticesShell?.headers()["cache-control"]).toContain("no-store");
+    await expect(visitor.getByRole("heading", { name: "Notifications", exact: true })).toBeVisible();
+    await expect(visitor.getByText("You have no notifications yet.", { exact: true })).toBeVisible();
+    await expect(visitor.getByRole("heading", { name: "How we tell you", exact: true })).toBeVisible();
     await visitor.goto(`/listings/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This listing is not available.");
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

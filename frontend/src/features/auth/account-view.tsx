@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NoticeLink } from "@/features/notice/notices";
 import { useCallback, useEffect, useState } from "react";
 
 import { AccountError, accountMutation, currentAccount, type Account } from "@/lib/auth-api";
@@ -90,6 +91,7 @@ export function AccountView() {
           </dl>
           {!staff && !account.email_verified && <Link href="/verify-email" className="mt-5 inline-block text-sm text-emerald-900 underline">Verify your email</Link>}
           {!staff && <Link href="/verify-phone" className="mt-5 block text-sm text-emerald-900 underline">{account.phone_verified ? "View verified phone" : "Verify your phone"}</Link>}
+          {!staff && <NoticeLink />}
           <Link href="/account/security" className="mt-4 block text-sm text-emerald-900 underline">Account security</Link>
           {!staff && <Link href={account.roles.includes("landlord") ? "/landlord/properties" : "/account/landlord"} className="mt-4 block text-sm text-emerald-900 underline">{account.roles.includes("landlord") ? "My property drafts" : "Enable landlord capability"}</Link>}
           {!staff && <Link href="/account/closure" className="mt-4 block text-sm text-red-900 underline">Request account closure</Link>}

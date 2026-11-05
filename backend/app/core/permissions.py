@@ -39,6 +39,7 @@ def permissions_for(roles: list[str]) -> set[str]:
         result.add("verification_findings:review")
         result.add("listings:approve")
         result.add("reports:moderate")
+        result.add("notifications:operate")
     if "tenant" in roles and not is_staff(roles):
         result.add("area_corrections:submit")
         result.add("listings:save")

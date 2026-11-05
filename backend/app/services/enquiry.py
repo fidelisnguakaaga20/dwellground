@@ -21,7 +21,7 @@ from app.schemas.enquiry import (
     RevealList,
     RevealView,
 )
-from app.services import public_listing, publication
+from app.services import notice, public_listing, publication
 from app.services.area_observation import CONTACT
 
 MIN_BODY = 2
@@ -230,6 +230,9 @@ async def start(database, user: User, payload) -> EnquiryDetail:
         )
     )
     await database.flush()
+    await notice.notify(
+        database, row.owner_id, "enquiry_message", f"/account/enquiries/{row.id}", collapse=True
+    )
     return await detail(database, row, user)
 
 
@@ -257,6 +260,13 @@ async def reply(database, user: User, enquiry_id, payload) -> EnquiryDetail:
     add_message(database, row, author, payload.request_id, body, utc_now())
     row.version += 1
     await database.flush()
+    await notice.notify(
+        database,
+        row.owner_id if author == "tenant" else row.tenant_id,
+        "enquiry_message",
+        f"/account/enquiries/{row.id}",
+        collapse=True,
+    )
     return await detail(database, row, user)
 
 

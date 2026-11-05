@@ -35,7 +35,7 @@ from app.schemas.report import (
     StaffOutcome,
     StaffOutcomeList,
 )
-from app.services import publication
+from app.services import notice, publication
 from app.services.area_observation import CONTACT
 from app.services.enquiry import first_name
 
@@ -346,6 +346,14 @@ async def suspend_listing(database, actor: User, report_id, payload, settings) -
     await publication.suspend(database, actor.id, row.property_id, payload.reason, settings)
     report_event(database, row, actor.id, "suspended_listing", moment, detail=payload.reason)
     await database.flush()
+    parent = await database.get(Property, row.property_id)
+    await notice.notify(
+        database,
+        parent.owner_id,
+        "listing_suspended",
+        f"/landlord/properties/{parent.id}/review",
+        dedupe_key=f"listing_suspended:{row.id}",
+    )
     return await case_view(database, row, actor)
 
 
@@ -358,6 +366,7 @@ async def resolve(database, actor: User, report_id, payload) -> CaseView:
     row.state, row.resolution = "resolved", payload.resolution
     report_event(database, row, actor.id, "resolved", moment, detail=payload.resolution, note=note)
     await database.flush()
+    await notice.notify(database, row.reporter_id, "report_closed", "/account/reports")
     return await case_view(database, row, actor)
 
 
