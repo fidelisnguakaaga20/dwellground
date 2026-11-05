@@ -1,6 +1,6 @@
 # F27 first delivery - reports, rental outcomes and private feedback
 
-Status: implementation in progress (decision 144; the founder approved the recommended rules on 5 November 2026 by saying "continue").
+Status: first delivery locally complete and verified on 5 November 2026 (decisions 144 and 145). See the progress tracker for test evidence.
 
 This delivery covers SRS 21 for M1: user reports that create private moderation cases, prompt listing suspension, separately labelled rental outcomes and private viewing feedback. Synthetic data only; no email, SMS or other provider is used.
 
