@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { accountMutation, currentAccount } from "@/lib/auth-api";
+import { ViewingRequest } from "./viewings";
 
 type Channel = "phone" | "whatsapp";
 type Reader = "loading" | "guest" | "hidden" | "unconfirmed" | "ready";
@@ -24,7 +25,7 @@ async function revealContact(listingId: string, channel: Channel) {
   return body.phone;
 }
 
-export function ContactPanel({ listingId, options }: { listingId: string; options: Channel[] }) {
+export function ContactPanel({ listingId, options, addressShared }: { listingId: string; options: Channel[]; addressShared: boolean }) {
   const router = useRouter();
   const [reader, setReader] = useState<Reader>("loading");
   const [question, setQuestion] = useState("");
@@ -62,9 +63,9 @@ export function ContactPanel({ listingId, options }: { listingId: string; option
   if (reader === "loading" || reader === "hidden") return null;
   return (
     <section aria-labelledby="contact-heading" className="rounded-2xl border border-stone-200 p-5 text-sm">
-      <h2 id="contact-heading" className="text-lg font-semibold">Contact the owner</h2>
-      {reader === "guest" && <p className="mt-3"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> as a tenant to ask a question. Enquiries are free.</p>}
-      {reader === "unconfirmed" && <p className="mt-3">Confirm your email address and <Link href="/verify-phone" className="text-emerald-900 underline underline-offset-4">phone number</Link> to ask questions or see contact details.</p>}
+      <h2 id="contact-heading" className="text-lg font-semibold">Contact the owner or arrange a viewing</h2>
+      {reader === "guest" && <p className="mt-3"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> as a tenant to ask a question or request a viewing. Both are free.</p>}
+      {reader === "unconfirmed" && <p className="mt-3">Confirm your email address and <Link href="/verify-phone" className="text-emerald-900 underline underline-offset-4">phone number</Link> to ask questions, see contact details or request a viewing.</p>}
       {reader === "ready" && <>
         <form onSubmit={ask} className="mt-3 space-y-2">
           <label htmlFor="enquiry-question" className="block font-medium">Ask a question</label>
@@ -77,6 +78,7 @@ export function ContactPanel({ listingId, options }: { listingId: string; option
           <div className="flex flex-wrap gap-3">{options.map(channel => <button key={channel} type="button" onClick={() => reveal(channel)} disabled={busy} className="rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">{labels[channel]}</button>)}</div>
           {shown && <p role="status" className="rounded-lg bg-emerald-50 p-3"><span className="font-semibold">{shown.phone}</span>{shown.channel === "whatsapp" ? " (WhatsApp)" : ""}. Once seen, a number cannot be taken back; the owner can only stop future views.</p>}
         </div>}
+        <ViewingRequest listingId={listingId} addressShared={addressShared} />
       </>}
       {problem && <p role="alert" className="mt-3 text-red-900">{problem}</p>}
     </section>

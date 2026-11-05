@@ -58,6 +58,7 @@ PUBLIC_FIELDS = {
     "checks",
     "availability_confirmed_on",
     "contact_options",
+    "viewing_address_shared",
 }
 
 

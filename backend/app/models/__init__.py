@@ -50,6 +50,7 @@ from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
+from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
 from app.models.visit_photo import (
     VisitPhoto,
     VisitPhotoConsent,
@@ -89,6 +90,9 @@ __all__ = [
     "ListingEnquiry",
     "EnquiryMessage",
     "ContactReveal",
+    "Viewing",
+    "ViewingEvent",
+    "ViewingAddressReveal",
     "VerificationCompensation",
     "VerificationCompensationEvent",
     "VerificationFinding",

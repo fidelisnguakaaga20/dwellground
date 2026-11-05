@@ -1932,6 +1932,12 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(visitor.getByText("You have no enquiries yet.", { exact: false })).toBeVisible();
     await visitor.goto(`/account/enquiries/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This enquiry is not available.");
+    const viewingsShell = await visitor.goto("/account/viewings");
+    expect(viewingsShell?.headers()["cache-control"]).toContain("no-store");
+    await expect(visitor.getByRole("heading", { name: "Viewings", exact: true })).toBeVisible();
+    await expect(visitor.getByText("You have no viewings yet.", { exact: false })).toBeVisible();
+    await visitor.goto(`/account/viewings/${parent.id}`);
+    await expect(visitor.locator("main").getByRole("alert")).toHaveText("This viewing is not available.");
     await visitor.goto(`/listings/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This listing is not available.");
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

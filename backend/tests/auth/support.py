@@ -43,6 +43,7 @@ from app.models.auth import (
 from app.models.availability import AvailabilityEvent, RentalAvailability
 from app.models.compensation import VerificationCompensation, VerificationCompensationEvent
 from app.models.enquiry import ContactReveal, EnquiryMessage, ListingEnquiry
+from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
 from app.models.evidence import EvidenceDocument, EvidenceEvent
 from app.models.evidence_access import EvidenceAccessEvent, EvidenceAccessGrant
 from app.models.evidence_policy import EvidencePolicyHead, EvidencePolicyRevision
@@ -132,6 +133,9 @@ async def migrate(database_url: SecretStr, *arguments: str) -> None:
 async def clear_auth_records(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         for model in (
+            ViewingAddressReveal,
+            ViewingEvent,
+            Viewing,
             ContactReveal,
             EnquiryMessage,
             ListingEnquiry,

@@ -42,6 +42,7 @@ def permissions_for(roles: list[str]) -> set[str]:
         result.add("area_corrections:submit")
         result.add("listings:save")
         result.add("enquiries:ask")
+        result.add("viewings:request")
     if set(roles) == {"field_reporter"}:
         result.add("area_observations:submit")
     if "privileged_administrator" in roles:

@@ -39,6 +39,7 @@ from app.api.rental import router as rental_router
 from app.api.review import router as review_router
 from app.api.triage import router as triage_router
 from app.api.verification_finding import router as finding_router
+from app.api.viewing import router as viewing_router
 from app.api.visit_photo import router as visit_photo_router
 from app.api.visit_photo_access import router as visit_photo_access_router
 from app.core.auth_middleware import AuthSecurityMiddleware
@@ -107,6 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(publication_router, prefix="/api/v1")
     application.include_router(public_listing_router, prefix="/api/v1")
     application.include_router(enquiry_router, prefix="/api/v1")
+    application.include_router(viewing_router, prefix="/api/v1")
     application.include_router(visit_photo_router, prefix="/api/v1")
     application.include_router(visit_photo_access_router, prefix="/api/v1")
     application.include_router(auth_router, prefix="/api/v1")

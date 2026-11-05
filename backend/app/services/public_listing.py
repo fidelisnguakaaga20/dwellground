@@ -131,6 +131,7 @@ async def build(database, parent, event):
         checks=checks,
         availability_confirmed_on=declaration.declared_at.date(),
         contact_options=await contact_options(database, parent),
+        viewing_address_shared=details.share_viewing_address is True,
     )
 
 

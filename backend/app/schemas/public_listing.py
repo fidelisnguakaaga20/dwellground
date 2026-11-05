@@ -51,6 +51,7 @@ class PublicListing(EmptyInput):
     checks: list[PublicCheck]
     availability_confirmed_on: date
     contact_options: list[Literal["phone", "whatsapp"]]
+    viewing_address_shared: bool  # the owner shares the exact address for confirmed viewings
 
 
 class PublicListingSummary(EmptyInput):
