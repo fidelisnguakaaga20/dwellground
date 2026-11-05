@@ -1,6 +1,6 @@
 # F25 first delivery: viewing requests and guarded address release
 
-Status: implementation in progress (decision 142; the founder delegated the rules on 5 November 2026: "do what you think is the best option").
+Status: first delivery locally complete and verified on 5 November 2026 (decisions 142 and 143). See the progress tracker for test evidence.
 
 Follows SRS 20 (requested, alternative proposed, confirmed, declined, cancelled, completed and no-show states; propose, confirm, reschedule, decline or cancel within permissions; actors and timestamps; notices of material changes; no new requests for ineligible listings; request distinct from confirmed appointment; viewing distinct from reservation; protected address and appointment information; tenant viewings separate from verification visits), SRS 19 (exact addresses stay restricted until viewing-sharing conditions are met), BR-01 (viewing requests are free), BR-15 and the M1 plan row F25. Real notifications, reservations, payments and verification visits are not included.
 

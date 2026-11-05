@@ -2,6 +2,19 @@
 
 Last updated: 5 November 2026 (Africa/Lagos).
 
+## F25 first delivery complete - viewing requests and guarded address release
+
+Status: **This bounded delivery is locally complete and verified on 5 November 2026.** See [the contract](F25_VIEWINGS.md). It covers SRS 19's M1 viewing requests, scheduling, dated outcomes and guarded address release. The founder delegated the rules under decision 142.
+
+- **Delivered:** phone- and email-verified tenants (tenant role, no staff role) can request a viewing of a published listing that is not their own, for a quarter-hour slot between 08:00 and 17:00 Lagos time, 24 hours to 30 days ahead, with request-id retries. The other side confirms; either side may suggest another time or cancel before the start; only the owner declines. Every change carries the expected version and is kept as a numbered event. Unconfirmed times that pass show as "expired" on read. After a confirmed viewing either side records attended or not attended within 14 days; this never counts as a rental. Limits: one active viewing per tenant and listing, 3 active and 5 requests per 24 hours per tenant, and `viewing_write_limit` (default 30 per 15 minutes). The exact address goes only to the tenant of a confirmed viewing, only if the owner opted in with `share_viewing_address`, only while the listing is published and until one day after the start; each view is logged and shown to the owner. The public listing shows `viewing_address_shared`. Migration 0039 adds `viewings`, `viewing_events` and `viewing_address_reveals`; downgrade refuses while rows exist. Pages: viewing request form in the listing contact panel, private `/account/viewings` and detail pages with history, linked from the account security page. Notices are in-app only; no email or SMS is sent.
+- **New tests:** 7 backend cases (full lifecycle with address release, address withheld without opt-in and after expiry, owner decline and unpublished listings, caps and concurrent changes, write rate limit, permissions, slot validation); API inventory (122 paths/138 operations); restore drills now expect 80 tables; test cleanup removes the new tables first. The browser journey checks the viewings pages.
+- **Full backend suite: all 1143 cases passed** in three parts with no failures or reruns (part 1: 408, part 2: 416, part 3: 319; `.cache/f25-backend-part1/2/3.log`). An earlier attempt was cut off by a laptop/session restart and was restarted from the beginning (`.cache/f25-interrupted/`).
+- **All 32 browser journeys passed** on the first run in 4.6 minutes (`.cache/f25-browser-controller.log`).
+- Frontend lint, types and build passed. Ruff first flagged one unsorted import in `tests/auth/support.py`; after the automatic reorder, Ruff check and format passed and the 14 viewing and enquiry tests passed again. All 401 working-tree file hashes matched before that reorder.
+- **Development migrated from 0038 to 0039**; drift check passed; registries stay empty.
+- **Recovery:** snapshot `20261105T144600Z-dcca3d26` restored 80 tables/37 rows into a fresh guarded recovery database; 400 archived files matched; 19 offline artifact checks passed (not extra restores). Normal preview restored at http://127.0.0.1:3000 with 122 paths/138 operations.
+- **Known limits:** no real reminders or notifications, no reports or moderation (F27), and closing an account does not yet delete viewing history (privacy fulfilment stays F29). Synthetic data only; nothing is deployed.
+
 ## F24 first delivery complete - enquiries and controlled phone contact
 
 Status: **This bounded delivery is locally complete and verified on 5 November 2026.** See [the contract](F24_ENQUIRIES.md). It covers SRS 19's M1 enquiries and opt-in contact sharing; viewing requests and address release stay F25. Founder-approved under decision 139.

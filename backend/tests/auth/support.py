@@ -43,7 +43,6 @@ from app.models.auth import (
 from app.models.availability import AvailabilityEvent, RentalAvailability
 from app.models.compensation import VerificationCompensation, VerificationCompensationEvent
 from app.models.enquiry import ContactReveal, EnquiryMessage, ListingEnquiry
-from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
 from app.models.evidence import EvidenceDocument, EvidenceEvent
 from app.models.evidence_access import EvidenceAccessEvent, EvidenceAccessGrant
 from app.models.evidence_policy import EvidencePolicyHead, EvidencePolicyRevision
@@ -67,6 +66,7 @@ from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
+from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
 from app.models.visit_photo import (
     VisitPhoto,
     VisitPhotoConsent,
