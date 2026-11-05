@@ -62,6 +62,13 @@ from app.models.property import LandlordActivation, Property, PropertyEvent
 from app.models.publication import ListingPublication, ListingPublicationEvent
 from app.models.rejection import ReviewRejection
 from app.models.rental import RentalCharge, RentalEvent, RentalOffer
+from app.models.report import (
+    RentalOutcome,
+    RentalOutcomeEvent,
+    UserReport,
+    UserReportEvent,
+    ViewingFeedback,
+)
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.triage import ReviewChangeRequest
@@ -133,6 +140,11 @@ async def migrate(database_url: SecretStr, *arguments: str) -> None:
 async def clear_auth_records(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         for model in (
+            UserReportEvent,
+            UserReport,
+            RentalOutcomeEvent,
+            RentalOutcome,
+            ViewingFeedback,
             ViewingAddressReveal,
             ViewingEvent,
             Viewing,

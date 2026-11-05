@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { accountMutation } from "@/lib/auth-api";
+import { OutcomePanel, ReportForm } from "@/features/moderation/reports";
 
 type Summary = { id: string; property_id: string; listing_label: string | null; counterpart: string; role: "tenant" | "owner"; state: "open" | "closed"; version: number; message_count: number; unread: number; updated_at: string };
 type Message = { sequence: number; author: "tenant" | "owner"; body: string; created_at: string };
@@ -127,6 +128,8 @@ export function EnquiryThread({ enquiryId }: { enquiryId: string }) {
             </div>
           </form>
         </> : <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">This enquiry is closed. {item.role === "tenant" ? "You can start a new one from the rental page." : ""}</p>}
+        <OutcomePanel context="enquiry" contextId={item.id} />
+        <ReportForm subject="enquiry" subjectId={item.id} prompt={item.role === "tenant" ? "Report a problem with this owner" : `Report a problem with ${item.counterpart}`} />
       </>}
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
     </>

@@ -349,6 +349,31 @@ async def decide(database, actor, property_id, payload, settings):
     return await administrator_view(database, actor, property_id, settings)
 
 
+async def suspend(database, actor_id, property_id, reason, settings):
+    """Appends a suspension to an approved listing; used by report moderation (F27)."""
+    await enabled(database, settings)
+    head, last = await latest(database, property_id, lock=True)
+    if not (last and last.action == "approved"):
+        raise HTTPException(409, "Only an approved listing can be suspended.")
+    event = ListingPublicationEvent(
+        property_id=property_id,
+        version=head.version + 1,
+        action="suspended",
+        suspend_reason=reason,
+        actor_id=actor_id,
+        created_at=now(),
+        previous_digest=head.digest,
+        **{key: getattr(last, key) for key in SNAPSHOT},
+    )
+    if event.version > 1000:
+        raise HTTPException(409, "Publication history is full.")
+    event.digest = digest(event)
+    head.version, head.digest = event.version, event.digest
+    await database.flush()
+    database.add(event)
+    await database.flush()
+
+
 async def recovery_findings(database):
     count = 0
     for head in (await database.scalars(select(ListingPublication))).all():

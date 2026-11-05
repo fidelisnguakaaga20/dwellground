@@ -298,7 +298,7 @@ async def test_nonempty_visit_consent_photo_history_and_orphans_restore_exactly(
         media_recovery.seal_snapshot(destination)
         media_recovery.verify_snapshot(destination)
         assert (
-            result["restored_tables"] == 80
+            result["restored_tables"] == 85
             and result["restored_media_files"] == 2
             and result["preserved_orphan_files"] == 1
         )

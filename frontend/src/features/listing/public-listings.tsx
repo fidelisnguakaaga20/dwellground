@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { currentAccount } from "@/lib/auth-api";
 import { formatNaira } from "@/lib/money";
+import { ListingReport } from "@/features/moderation/reports";
 import { ContactPanel } from "./contact-panel";
 import { FILTERS, type Query } from "./filters";
 
@@ -261,6 +262,7 @@ export function ListingDetail({ listingId }: { listingId: string }) {
           <p className="mt-3 text-stone-700">{DISCLAIMER}</p>
         </section>
         <ContactPanel listingId={listing.id} options={listing.contact_options} addressShared={listing.viewing_address_shared} />
+        <ListingReport listingId={listing.id} />
         <section aria-labelledby="costs-heading">
           <h2 id="costs-heading" className="text-lg font-semibold">Move-in costs</h2>
           <dl className="mt-3 text-sm">

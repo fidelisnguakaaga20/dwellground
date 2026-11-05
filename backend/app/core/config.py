@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     saved_listing_write_limit: int = Field(default=60, ge=1, le=1000)
     enquiry_write_limit: int = Field(default=30, ge=1, le=1000)
     viewing_write_limit: int = Field(default=30, ge=1, le=1000)
+    report_write_limit: int = Field(default=20, ge=1, le=1000)
     area_correction_limit: int = Field(default=10, ge=1, le=1000)
     local_evidence_quarantine: str = ".local/evidence-quarantine"
     local_evidence_derivatives: str = ".local/evidence-derivatives"

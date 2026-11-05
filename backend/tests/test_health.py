@@ -146,6 +146,18 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/viewings/{viewing_id}/cancel",
         "/api/v1/auth/viewings/{viewing_id}/outcome",
         "/api/v1/auth/viewings/{viewing_id}/address",
+        "/api/v1/auth/viewings/{viewing_id}/feedback",
+        "/api/v1/auth/reports",
+        "/api/v1/auth/reports/{report_id}/withdraw",
+        "/api/v1/auth/outcomes",
+        "/api/v1/auth/outcomes/{context}/{context_id}",
+        "/api/v1/auth/moderation/reports",
+        "/api/v1/auth/moderation/reports/{report_id}/claim",
+        "/api/v1/auth/moderation/reports/{report_id}/suspend-listing",
+        "/api/v1/auth/moderation/reports/{report_id}/resolve",
+        "/api/v1/auth/moderation/outcomes",
+        "/api/v1/auth/moderation/outcomes/{outcome_id}/review",
+        "/api/v1/auth/moderation/feedback",
         "/api/v1/listings/{property_id}/photos/{photo_id}",
         "/api/v1/auth/area-observations",
         "/api/v1/auth/area-observations/places",
@@ -241,6 +253,18 @@ async def test_api_exposes_only_authorized_operations() -> None:
     assert set(schema["paths"]["/api/v1/auth/viewings/{viewing_id}"]) == {"get"}
     for action in ("confirm", "propose", "decline", "cancel", "outcome", "address"):
         assert set(schema["paths"][f"/api/v1/auth/viewings/{{viewing_id}}/{action}"]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/viewings/{viewing_id}/feedback"]) == {"get", "post"}
+    assert set(schema["paths"]["/api/v1/auth/reports"]) == {"get", "post"}
+    assert set(schema["paths"]["/api/v1/auth/outcomes"]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/outcomes/{context}/{context_id}"]) == {"get"}
+    for path in ("reports", "outcomes", "feedback"):
+        assert set(schema["paths"][f"/api/v1/auth/moderation/{path}"]) == {"get"}
+    for action in ("claim", "suspend-listing", "resolve"):
+        assert set(schema["paths"][f"/api/v1/auth/moderation/reports/{{report_id}}/{action}"]) == {
+            "post"
+        }
+    assert set(schema["paths"]["/api/v1/auth/reports/{report_id}/withdraw"]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/moderation/outcomes/{outcome_id}/review"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
         "post"
     }

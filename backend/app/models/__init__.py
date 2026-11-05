@@ -46,6 +46,13 @@ from app.models.property import LandlordActivation, Property, PropertyEvent
 from app.models.publication import ListingPublication, ListingPublicationEvent
 from app.models.rejection import ReviewRejection
 from app.models.rental import RentalCharge, RentalEvent, RentalOffer
+from app.models.report import (
+    RentalOutcome,
+    RentalOutcomeEvent,
+    UserReport,
+    UserReportEvent,
+    ViewingFeedback,
+)
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.triage import ReviewChangeRequest
@@ -93,6 +100,11 @@ __all__ = [
     "Viewing",
     "ViewingEvent",
     "ViewingAddressReveal",
+    "UserReport",
+    "UserReportEvent",
+    "RentalOutcome",
+    "RentalOutcomeEvent",
+    "ViewingFeedback",
     "VerificationCompensation",
     "VerificationCompensationEvent",
     "VerificationFinding",
