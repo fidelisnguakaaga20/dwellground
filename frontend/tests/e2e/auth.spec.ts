@@ -231,6 +231,39 @@ test("pilot decisions require privileged MFA, recover lost receipts and never pu
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     await expect(page.locator("main")).not.toContainText("Hidden pilot address");
+    // F28: the privileged administrator invites a staff member, who chooses their own password.
+    await page.goto("/account/staff");
+    await expect(page.getByRole("heading", { name: "Staff accounts", exact: true })).toBeVisible();
+    const staffEmail = `browser-staff-${Date.now()}@example.com`;
+    await page.getByLabel("Full name", { exact: true }).fill("Synthetic Browser Reporter");
+    await page.getByLabel("Work email", { exact: true }).fill(staffEmail);
+    await page.getByLabel("Role", { exact: true }).selectOption("field_reporter");
+    await page.getByRole("button", { name: "Send invitation", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText(`Invitation emailed to ${staffEmail}`);
+    const staffCard = page.getByRole("article", { name: "Synthetic Browser Reporter" });
+    await expect(staffCard).toContainText("Invitation sent");
+    const inviteeContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
+    try {
+      const invitee = await inviteeContext.newPage();
+      await invitee.goto(await testMailLink(staffEmail, "staff_invite"));
+      await expect(invitee.getByText("Your invitation link is filled in.", { exact: false })).toBeVisible();
+      expect(invitee.url()).not.toContain("token");
+      await invitee.getByLabel("Staff email").fill(staffEmail);
+      await invitee.getByLabel("Password", { exact: true }).fill("Synthetic invited staff passphrase 2026!");
+      await invitee.getByRole("button", { name: "Start authenticator setup" }).click();
+      const inviteeKey = await invitee.getByLabel("Authenticator setup key").textContent();
+      await invitee.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(inviteeKey!));
+      await invitee.getByRole("button", { name: "Confirm authenticator" }).click();
+      await expect(invitee.getByRole("list", { name: "Backup codes" })).toBeVisible();
+    } finally { await inviteeContext.close(); }
+    await page.reload();
+    await expect(staffCard).toContainText("Set up");
+    page.once("dialog", dialog => dialog.accept());
+    await staffCard.getByRole("button", { name: "Suspend", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText("suspended and signed out everywhere");
+    await staffCard.getByRole("button", { name: "Show history", exact: true }).click();
+    await expect(staffCard).toContainText("New staff member");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect((await mutate(context.request, "/api/v1/auth/logout", {})).status()).toBe(200);
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page).toHaveURL(/\/login$/);

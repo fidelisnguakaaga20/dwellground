@@ -56,6 +56,7 @@ from app.models.report import (
 )
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
+from app.models.staff import StaffEvent
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
@@ -108,6 +109,7 @@ __all__ = [
     "ViewingFeedback",
     "Notice",
     "NoticeDelivery",
+    "StaffEvent",
     "NotificationPreference",
     "VerificationCompensation",
     "VerificationCompensationEvent",

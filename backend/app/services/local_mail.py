@@ -24,7 +24,9 @@ class LocalMailbox:
             raise ValueError(
                 "Only reserved synthetic email domains are supported by the test sink."
             )
-        path = "/verify-email" if purpose == "verify_email" else "/reset-password"
+        path = {"verify_email": "/verify-email", "staff_invite": "/staff-setup"}.get(
+            purpose, "/staff-setup" if purpose == "staff_mfa_reset" else "/reset-password"
+        )
         # Fragment is never sent in HTTP requests, server access logs, or Referer.
         message = {
             "recipient": email,
@@ -36,6 +38,12 @@ class LocalMailbox:
                 if purpose == "password_changed"
                 else "Confirm your email within 24 hours. "
                 if purpose == "verify_email"
+                else "You have been invited to DWELLGROUND staff. Choose a password and set up "
+                "your authenticator within 24 hours. "
+                if purpose == "staff_invite"
+                else "Your authenticator was reset. Set up a new one with your password within "
+                "24 hours. If you did not ask for this, tell your administrator. "
+                if purpose == "staff_mfa_reset"
                 else "Reset your password within 15 minutes. "
             )
             + "Local test message only. No real email was sent.",

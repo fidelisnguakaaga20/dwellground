@@ -16,6 +16,16 @@ export function StaffSetupView() {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [linkToken, setLinkToken] = useState("");
+  useEffect(() => {
+    // The emailed link carries the token in the fragment, which is never sent to servers.
+    const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    if (token) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL fragment
+      setLinkToken(token);
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
   useEffect(() => {
     const clearSecrets = () => { setSetup(null); setCodes(null); };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) clearSecrets(); };
@@ -84,11 +94,11 @@ export function StaffSetupView() {
         </div>
       ) : (
         <>
-          <p className="mt-4 text-sm leading-relaxed text-stone-600">Use your local staff invitation and password. This page cannot create staff accounts or assign roles. Sign out first if you already have a session.</p>
+          <p className="mt-4 text-sm leading-relaxed text-stone-600">{linkToken ? "Your invitation link is filled in. " : "Use your staff invitation. "}New staff choose their password here (at least 15 characters). If your authenticator was reset, use your existing password. This page cannot create staff accounts or assign roles. Sign out first if you already have a session.</p>
           <form onSubmit={start} className="mt-6 space-y-4" aria-busy={busy}>
             <label className="block text-sm font-medium">Staff email<input name="email" type="email" autoComplete="username" required maxLength={254} disabled={busy} className={inputStyle} /></label>
-            <div><label htmlFor="staff-password" className="block text-sm font-medium">Password</label><PasswordInput id="staff-password" name="password" autoComplete="current-password" required maxLength={128} disabled={busy} className={inputStyle} /></div>
-            <div><label htmlFor="staff-activation" className="block text-sm font-medium">Activation token</label><PasswordInput id="staff-activation" name="bootstrap_token" autoComplete="off" required minLength={43} maxLength={43} disabled={busy} revealLabel="activation token" className={inputStyle} /></div>
+            <div><label htmlFor="staff-password" className="block text-sm font-medium">Password</label><PasswordInput id="staff-password" name="password" autoComplete={linkToken ? "new-password" : "current-password"} required maxLength={128} disabled={busy} className={inputStyle} /></div>
+            <div><label htmlFor="staff-activation" className="block text-sm font-medium">Activation token</label><PasswordInput id="staff-activation" name="bootstrap_token" key={linkToken} defaultValue={linkToken} autoComplete="off" required minLength={43} maxLength={43} disabled={busy} revealLabel="activation token" className={inputStyle} /></div>
             <button type="submit" disabled={busy} className={buttonStyle}>{busy ? "Please wait…" : "Start authenticator setup"}</button>
           </form>
         </>

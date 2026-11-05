@@ -52,6 +52,7 @@ def permissions_for(roles: list[str]) -> set[str]:
     if set(roles) == {"privileged_administrator"}:
         result.add("pilot:manage")
         result.add("evidence_policy:manage")
+        result.add("staff:manage")
     # Founder-private is an explicit capability, never implied by admin rank.
     if "founder_private" in roles:
         result.add("founder:private")

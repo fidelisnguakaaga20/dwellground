@@ -8,10 +8,11 @@ from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import exists, select, update
 
-from app.core.auth_security import password_matches, secret_hash
+from app.core.auth_security import PASSWORD_HASHER, password_matches, secret_hash
 from app.core.mfa_security import accepted_counter, cipher, decrypt_secret
 from app.core.permissions import is_staff, permissions_for
 from app.models.auth import AuthAuditLog, AuthSession, StaffInvite, StaffMfa, User, UserRole
+from app.schemas.auth import RegistrationInput
 from app.schemas.mfa import (
     AuditItem,
     AuditPage,
@@ -57,15 +58,33 @@ async def start_setup(payload: EnrollmentStart, request: Request) -> EnrollmentS
         user = await database.scalar(
             select(User).where(User.email == payload.email).with_for_update()
         )
-        encoded = user.password_hash if user is not None else request.app.state.dummy_password_hash
-        matches = await to_thread.run_sync(
-            password_matches,
-            encoded,
-            payload.password.get_secret_value(),
-            limiter=request.app.state.password_limiter,
-        )
-        roles = await roles_for(database, user) if user is not None else []
         invite = await database.get(StaffInvite, user.id) if user is not None else None
+        # An in-app invitation (F28) has no password yet: the invitee chooses it here,
+        # proven by the emailed single-use token checked below.
+        choosing = invite is not None and invite.choose_password
+        weak = None
+        if choosing:
+            try:
+                RegistrationInput.registration_password(payload.password)
+            except ValueError as error:
+                weak = str(error)  # reported only after the token proves the invitation
+            chosen = await to_thread.run_sync(
+                PASSWORD_HASHER.hash,
+                payload.password.get_secret_value(),
+                limiter=request.app.state.password_limiter,
+            )
+            matches = True
+        else:
+            encoded = (
+                user.password_hash if user is not None else request.app.state.dummy_password_hash
+            )
+            matches = await to_thread.run_sync(
+                password_matches,
+                encoded,
+                payload.password.get_secret_value(),
+                limiter=request.app.state.password_limiter,
+            )
+        roles = await roles_for(database, user) if user is not None else []
         factor = await database.get(StaffMfa, user.id) if user is not None else None
         now = datetime.now(UTC)
         if (
@@ -80,6 +99,13 @@ async def start_setup(payload: EnrollmentStart, request: Request) -> EnrollmentS
             or (factor is not None and factor.confirmed_at is not None)
         ):
             raise HTTPException(401, SETUP_ERROR)
+        if weak is not None:
+            raise HTTPException(422, weak)
+        if choosing:
+            user.password_hash = chosen
+            user.email_verified_at = user.email_verified_at or now
+            user.updated_at = now
+            invite.choose_password = False
         secret = pyotp.random_base32()
         enrollment_id = uuid.uuid4()
         if factor is None:

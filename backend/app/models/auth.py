@@ -115,7 +115,8 @@ class AuthAuditLog(Base):
         CheckConstraint(
             "action IN ('registered', 'login', 'logout', 'logout_all', "
             "'email_verified', 'password_reset', 'phone_verified', 'staff_provisioned', "
-            "'mfa_setup_started', 'mfa_enrolled', 'mfa_backup_used')",
+            "'mfa_setup_started', 'mfa_enrolled', 'mfa_backup_used', "
+            "'staff_invited', 'staff_role_changed', 'mfa_reset')",
             name="valid_action",
         ),
     )
@@ -180,6 +181,8 @@ class StaffInvite(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Invited through the app: the person chooses their password during setup (F28).
+    choose_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class StaffMfa(Base):

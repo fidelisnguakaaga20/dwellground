@@ -50,6 +50,7 @@ export function SecurityView() {
       {security.staff_mfa && <p className="mt-3 text-sm text-stone-600">Use your authenticator at sign-in. If it is unavailable, use one saved backup code. Factor replacement and new backup-code sets are not available yet.</p>}
       {security.permissions.includes("ordinary_accounts:manage") && <Link href="/account/administration" className="mt-5 block text-sm text-emerald-900 underline">Manage ordinary accounts</Link>}
       {security.permissions.includes("listing_review:triage") && <Link href="/account/listing-reviews" className="mt-5 block text-sm text-emerald-900 underline">Preliminary listing triage</Link>}
+      {security.permissions.includes("staff:manage") && <Link href="/account/staff" className="mt-5 block text-sm text-emerald-900 underline">Staff accounts</Link>}
       {security.permissions.includes("geography:manage") && <Link href="/account/geography" className="mt-5 block text-sm text-emerald-900 underline">Provisional location catalog</Link>}
       {security.permissions.includes("area_observations:submit") && <Link href="/account/area-observations" className="mt-5 block text-sm text-emerald-900 underline">Area observations</Link>}
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area observation review</Link>}

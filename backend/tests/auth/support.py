@@ -72,6 +72,7 @@ from app.models.report import (
 )
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
+from app.models.staff import StaffEvent
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
@@ -141,6 +142,7 @@ async def migrate(database_url: SecretStr, *arguments: str) -> None:
 async def clear_auth_records(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         for model in (
+            StaffEvent,
             NoticeDelivery,
             Notice,
             NotificationPreference,
