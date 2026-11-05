@@ -1,6 +1,6 @@
 # F28 first delivery - notices, reminders and delivery visibility
 
-Status: implementation in progress (decision 146; the founder approved the recommended rules on 5 November 2026 and asked for the most user-friendly choices within the SRS).
+Status: **locally complete and verified on 5 November 2026** (decisions 146-147): all 1153 backend cases in three parts, all 32 browser journeys first time, migration 0041/drift, recovery snapshot `20261105T205627Z-006bdaef` and normal preview passed.
 
 This delivery covers the M1 delivery part of F28: reliable in-app notices plus queued email and SMS deliveries with retries and failure visibility. Email and SMS go only to the existing local test sinks (`.local/mail`, `.local/sms`). No real provider is chosen, configured or paid for.
 

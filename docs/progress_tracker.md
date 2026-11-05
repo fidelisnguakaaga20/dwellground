@@ -2,6 +2,17 @@
 
 Last updated: 5 November 2026 (Africa/Lagos).
 
+## F28 first delivery complete - notices, reminders and delivery visibility
+
+Status: **This bounded delivery is locally complete and verified on 5 November 2026.** See [the contract](F28_NOTICES.md). It covers the M1 delivery part of F28 (SRS reminders, retries and failure visibility). The founder approved the plan under decision 146.
+
+- **Delivered:** enquiry messages, viewing requests and changes, viewing reminders (once per confirmed time, within a day), report closure and listing suspension create in-app notices in the same transaction. Notices hold a fixed sentence and an in-app link only: no names, message text, phone numbers or addresses. Repeat messages in one thread collapse behind an unread notice. Email is on by default once confirmed; text messages are opt-in and need a confirmed phone. A listing suspension always goes by email. Email/SMS deliveries are queued separately with two-minute leases, five attempts with growing gaps, stale-worker rejection and cancellation when the account is inactive or the channel is switched off. Sole-role MFA administrators see deliveries without contents or contact details and may retry a failed one up to three times. `scripts/notification_worker.py` writes only to the local test sinks; no real email or SMS is sent.
+- **New tests:** 4 backend cases (private collapsed notices and reminder dedupe; worker sending, retries, admin retry and stale lease; settings cancelling optional but not required notices; permissions); API inventory (139 paths/158 operations); restore drills now expect 88 tables. The browser journey checks the notifications and delivery pages.
+- **Full backend suite: all 1153 cases passed** in three parts with no failures or reruns (part 1: 408, part 2: 416, part 3: 329; `.cache/f28-backend-part1/2/3.log`).
+- **All 32 browser journeys passed** on the first run in 5.6 minutes (`.cache/f28-browser-final.log`).
+- **Other checks:** migration 0041 and drift on development; notification worker target check; frontend lint/types/build; Ruff check and format; snapshot `20261105T205627Z-006bdaef` restored 88 tables/37 rows with all 420 working-tree hashes matching; normal preview restored.
+- **Not included:** real providers, push, digests, staff account administration/recovery (next F28 delivery) and deletion on closure (F29).
+
 ## F27 first delivery complete - reports, moderation cases, rental outcomes and private feedback
 
 Status: **This bounded delivery is locally complete and verified on 5 November 2026.** See [the contract](F27_REPORTS.md). It covers SRS 21's M1 reports, prompt suspension, labelled rental outcomes and private feedback. The founder approved the rules under decision 144.
