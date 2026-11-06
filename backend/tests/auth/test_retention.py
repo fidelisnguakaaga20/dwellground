@@ -105,7 +105,7 @@ async def test_bare_drafts_untouched_for_a_year_are_deleted_and_recent_ones_kept
         assert (await due(auth_env))["drafts"] == 0
         await age_property(auth_env, stale, 400)
         counts = await due(auth_env)
-        assert counts["drafts"] == 1 and counts["drafts_held"] == 0
+        assert counts["drafts"] == 1 and counts["drafts_retired"] == 0
         assert await retention.delete_stale_drafts(factory(auth_env)) == 1
         assert await retention.delete_stale_drafts(factory(auth_env)) == 0
         assert await leftovers(auth_env, stale) == 0
@@ -148,7 +148,7 @@ async def test_linked_listings_are_held_and_old_report_notes_are_cleared(auth_en
                     .values(updated_at=datetime.now(UTC) - timedelta(days=729))
                 )
             counts = await due(auth_env)
-            assert counts["drafts"] == 0 and counts["drafts_held"] == 1
+            assert counts["drafts"] == 0 and counts["listings"] == 0
             assert counts["reports"] == 0  # one day short of two years
             assert await retention.delete_stale_drafts(factory(auth_env)) == 0
             assert await leftovers(auth_env, parent) > 0
@@ -193,9 +193,16 @@ async def test_retention_job_runs_every_category_and_is_idempotent(auth_env):
     async with auth_env.client() as owner:
         _, stale = await property_record(auth_env, owner)
         await age_property(auth_env, stale, 400)
-    first = await retention.run_once(factory(auth_env))
-    assert first == {"anonymised": 0, "drafts": 1, "reports": 0, "sign_in_logs": 0}
-    second = await retention.run_once(factory(auth_env))
+    first = await retention.run_once(factory(auth_env), settings=auth_env.settings())
+    assert first == {
+        "anonymised": 0,
+        "drafts": 1,
+        "retired": 0,
+        "evidence": 0,
+        "reports": 0,
+        "sign_in_logs": 0,
+    }
+    second = await retention.run_once(factory(auth_env), settings=auth_env.settings())
     assert set(second.values()) == {0}
     async with factory(auth_env)() as database:
         assert set((await retention.due(database)).values()) == {0}

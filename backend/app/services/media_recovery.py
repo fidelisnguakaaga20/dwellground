@@ -17,6 +17,7 @@ from app.models.evidence import EvidenceDocument
 from app.models.evidence_render import EvidenceDerivativePage
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
+from app.models.retention import MediaErasure
 from app.models.visit_photo import VisitPhoto
 from app.models.visit_photo_render import VisitPhotoDerivative
 from app.services.evidence import quarantine_directory as evidence_directory
@@ -201,7 +202,20 @@ async def media_references(connection):
         result[f"derivatives/{row.derivative_key.hex}.webp"] = FileRecord(
             size=row.derivative_bytes, sha256=row.derivative_digest
         )
-    return result
+    return await without_erasures(connection, result)
+
+
+async def without_erasures(connection, references):
+    """Drops files deleted under the retention schedule; their records must match."""
+    for row in await connection.execute(
+        select(MediaErasure.path, MediaErasure.byte_size, MediaErasure.content_digest)
+    ):
+        expected = references.pop(row.path, None)
+        if expected is None or expected != FileRecord(
+            size=row.byte_size, sha256=row.content_digest
+        ):
+            raise ValueError("A scheduled deletion record does not match its file record.")
+    return references
 
 
 def media_directories(settings):

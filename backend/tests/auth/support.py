@@ -70,6 +70,7 @@ from app.models.report import (
     UserReportEvent,
     ViewingFeedback,
 )
+from app.models.retention import MediaErasure, PropertyRetirement
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.staff import StaffEvent
@@ -214,6 +215,8 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             RentalEvent,
             RentalCharge,
             RentalOffer,
+            MediaErasure,
+            PropertyRetirement,
             PropertyEvent,
             Property,
             LandlordActivation,
@@ -285,8 +288,7 @@ class AuthEnvironment:
         default_factory=lambda: SecretStr(Fernet.generate_key().decode("ascii")), repr=False
     )
 
-    @asynccontextmanager
-    async def client(self, **overrides):
+    def settings(self, **overrides):
         values = dict(
             environment="test",
             database_url=self.database_url,
@@ -314,7 +316,11 @@ class AuthEnvironment:
             auth_phone_confirm_ip_limit=1000,
         )
         values.update(overrides)
-        settings = Settings(_env_file=None, **values)
+        return Settings(_env_file=None, **values)
+
+    @asynccontextmanager
+    async def client(self, **overrides):
+        settings = self.settings(**overrides)
         application = create_app(settings)
         origin = settings.auth_allowed_origins[0]
         async with LifespanManager(application):

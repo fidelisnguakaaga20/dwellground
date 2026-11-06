@@ -1,10 +1,14 @@
 """Apply the proposed retention schedule to a guarded DWELLGROUND local database.
 
 Anonymises accounts whose 30-day closure grace has ended, deletes bare drafts untouched
-for 12 months, clears private notes from reports closed for 2 years and deletes sign-in
-logs older than 12 months. --report only counts what is due. Runs only against the
-project's own local database (or the guarded synthetic test database with
---test-database). Idempotent: running it twice changes nothing more. Periods are proposed, not legally approved (decision 150).
+for 12 months, retires linked stale drafts, rejected applications (12 months) and ended
+listings (2 years), deletes identity/authority document and visit-photo files 90 days
+after the review decision, clears private notes from reports closed for 2 years and
+deletes sign-in logs older than 12 months. Every file deletion is recorded before the
+file is removed. --report only counts what is due. Runs only against the project's own
+local database (or the guarded synthetic test database with --test-database).
+Idempotent: running it twice changes nothing more. Periods are proposed, not legally
+approved (decision 150).
 """
 
 import argparse
@@ -68,16 +72,18 @@ async def run(arguments):
             return
         totals: dict[str, int] = {}
         while True:
-            counts = await retention.run_once(factory)
+            counts = await retention.run_once(factory, settings=settings)
             for name, value in counts.items():
                 totals[name] = totals.get(name, 0) + value
-            batched = (counts["anonymised"], counts["drafts"], counts["reports"])
+            batched = [value for name, value in counts.items() if name != "sign_in_logs"]
             if max(batched) < retention.BATCH:
                 break
         print(
             f"Retention job completed; {totals['anonymised']} closed accounts anonymised, "
-            f"{totals['drafts']} stale drafts deleted, {totals['reports']} closed reports "
-            f"cleared of private notes, {totals['sign_in_logs']} old sign-in log entries deleted."
+            f"{totals['drafts']} stale drafts deleted, {totals['retired']} listings retired, "
+            f"{totals['evidence']} documents/visit photos had their files deleted, "
+            f"{totals['reports']} closed reports cleared of private notes, "
+            f"{totals['sign_in_logs']} old sign-in log entries deleted."
         )
     finally:
         await engine.dispose()

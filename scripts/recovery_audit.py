@@ -25,6 +25,7 @@ from app.core.config import Settings
 from app.models import Base
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
+from app.models.retention import MediaErasure
 from app.services.area_observation import history_findings as area_findings
 from app.services.evidence import history_findings as evidence_history_findings
 from app.services.evidence_policy import (
@@ -400,11 +401,15 @@ async def audit(settings, engine):
                 ).where(MediaJob.derivative_key.is_not(None))
             )
         ).all()
+        # Files deleted under the retention schedule are expected to be absent (decision 155).
+        erased = set((await connection.execute(select(MediaErasure.path))).scalars())
     directory = quarantine_directory(settings)
     expected_names = set()
     missing = changed = 0
     for record in records:
         path = directory / f"{record.id.hex}.quarantine"
+        if f"originals/{path.name}" in erased:
+            continue
         expected_names.add(path.name)
         if not path.is_file() or path.is_symlink():
             missing += 1
@@ -430,6 +435,8 @@ async def audit(settings, engine):
     missing_derivatives = changed_derivatives = 0
     for record in derivatives:
         path = directory / f"{record.derivative_key.hex}.webp"
+        if f"derivatives/{path.name}" in erased:
+            continue
         expected_derivatives.add(path.name)
         if not path.is_file() or path.is_symlink():
             missing_derivatives += 1

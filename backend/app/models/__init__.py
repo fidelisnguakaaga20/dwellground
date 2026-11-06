@@ -54,6 +54,7 @@ from app.models.report import (
     UserReportEvent,
     ViewingFeedback,
 )
+from app.models.retention import MediaErasure, PropertyRetirement
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.staff import StaffEvent
@@ -75,6 +76,8 @@ from app.models.visit_photo_render import (
 from app.models.visit_photo_scan import VisitPhotoScanAttempt, VisitPhotoScanJob
 
 __all__ = [
+    "MediaErasure",
+    "PropertyRetirement",
     "AreaAssignment",
     "AreaAssignmentEvent",
     "AreaCorrection",
