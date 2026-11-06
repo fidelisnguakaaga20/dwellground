@@ -96,7 +96,7 @@ export function ManagedAccountsView() {
       {accounts.items.length === 0 && <p className="mt-5 text-sm">No ordinary accounts on this page.</p>}
       <ul className="mt-5 space-y-4" aria-label="Ordinary accounts">{accounts.items.map((account) => <li key={account.id} className="rounded-lg border border-stone-200 p-4">
         <p className="break-words font-medium">{account.full_name}</p><p className="mt-1 break-all text-sm">{account.email}</p><p className="mt-2 text-sm">Status: {account.status} · Version: {account.version}</p>
-        {account.closure_requested_at && <p className="mt-2 text-sm">Closure requested; data review pending. Records have not been erased.</p>}
+        {account.closure_requested_at && <p className="mt-2 text-sm">Closure requested. The person can reopen it for 30 days; after that the retention job anonymises it.</p>}
         <div className="mt-4 flex flex-wrap gap-4 text-sm">{account.status !== "closed" && <button disabled={busy} onClick={() => void change(account)} className="rounded-lg border border-stone-300 px-4 py-2 disabled:opacity-40">{account.status === "active" ? "Suspend account" : "Reactivate account"}</button>}<button disabled={busy} onClick={() => void events(account.id, 1)} className="underline disabled:opacity-40">View status history</button></div>
         {history?.userId === account.id && <div className="mt-4 text-sm" aria-label="Account status history">
           {history.data.items.length === 0 ? <p>No status changes recorded.</p> : <ul className="space-y-2">{history.data.items.map((item) => <li key={item.id} className="break-words">{item.action.replaceAll("_", " ")} · {item.reason.replaceAll("_", " ")} · {new Date(item.created_at).toLocaleString()}</li>)}</ul>}

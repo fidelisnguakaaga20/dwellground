@@ -87,7 +87,8 @@ async def request_closure(payload: ClosureInput, request: Request, response: Res
     clear_session_cookie(response, settings)
     return MessageResponse(
         message="Closure requested. Account access is closed and all sessions are revoked. "
-        "Data deletion is pending an approved privacy review; records have not been erased."
+        "You can reopen it within 30 days. After that, your name, contact details and "
+        "messages are removed; records have not been erased yet."
     )
 
 

@@ -94,6 +94,7 @@ export function AccountView() {
           {!staff && <NoticeLink />}
           <Link href="/account/security" className="mt-4 block text-sm text-emerald-900 underline">Account security</Link>
           {!staff && <Link href={account.roles.includes("landlord") ? "/landlord/properties" : "/account/landlord"} className="mt-4 block text-sm text-emerald-900 underline">{account.roles.includes("landlord") ? "My property drafts" : "Enable landlord capability"}</Link>}
+          <Link href="/account/privacy" className="mt-4 block text-sm text-emerald-900 underline">Your data and privacy</Link>
           {!staff && <Link href="/account/closure" className="mt-4 block text-sm text-red-900 underline">Request account closure</Link>}
           <p className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">Property listings are not available yet. <Link href="/areas" className="text-emerald-900 underline">Explore areas</Link></p>
           <div className="mt-6 flex flex-wrap gap-3" aria-busy={busy}>

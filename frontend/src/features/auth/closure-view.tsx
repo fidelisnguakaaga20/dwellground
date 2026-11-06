@@ -58,8 +58,8 @@ export function ClosureView() {
       <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed">{message}</p>
       <Link href="/login" className="mt-6 inline-block text-sm text-emerald-900 underline">Back to sign in</Link>
     </> : <>
-      <p className="mt-5 text-sm leading-relaxed">Requesting closure immediately closes account access and signs you out on every device. You cannot reopen the account here.</p>
-      <p className="mt-3 text-sm leading-relaxed">Your request is recorded for privacy review. Data deletion and retention handling are pending; submitting this request does not erase stored records.</p>
+      <p className="mt-5 text-sm leading-relaxed">Requesting closure immediately closes account access, signs you out on every device and archives your listing drafts.</p>
+      <p className="mt-3 text-sm leading-relaxed">Changed your mind? You can <Link href="/reopen" className="text-emerald-900 underline">reopen the account</Link> with your email and password for 30 days. After that, your name, contact details, messages and sign-in data are removed; records that other people or reviews depend on stay without them. Want a copy first? <Link href="/account/privacy" className="text-emerald-900 underline">Download your data</Link>. See the <Link href="/privacy" className="text-emerald-900 underline">retention schedule</Link>.</p>
       {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
       {eligible === null ? <p className="mt-6" role="status">{error ? "Account unavailable." : "Checking your account…"}</p> : !eligible ? <p className="mt-6 text-sm">Staff closure requires a separate approved process and is not available here.</p> : <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-5" aria-busy={busy}>
         <div><label htmlFor="closure-password" className="block text-sm font-medium">Current password</label><PasswordInput id="closure-password" autoComplete="current-password" required maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-lg border border-stone-300 px-3 py-3" /></div>

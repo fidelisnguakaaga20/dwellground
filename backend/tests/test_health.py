@@ -166,6 +166,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/staff",
         "/api/v1/auth/staff/{user_id}/change",
         "/api/v1/auth/staff/{user_id}/events",
+        "/api/v1/privacy/retention",
+        "/api/v1/auth/privacy/export",
+        "/api/v1/auth/closure-reopen",
         "/api/v1/listings/{property_id}/photos/{photo_id}",
         "/api/v1/auth/area-observations",
         "/api/v1/auth/area-observations/places",
@@ -280,6 +283,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
     assert set(schema["paths"]["/api/v1/auth/staff"]) == {"get", "post"}
     assert set(schema["paths"]["/api/v1/auth/staff/{user_id}/change"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/staff/{user_id}/events"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/privacy/retention"]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/privacy/export"]) == {"post"}
+    assert set(schema["paths"]["/api/v1/auth/closure-reopen"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/moderation/outcomes/{outcome_id}/review"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
         "post"

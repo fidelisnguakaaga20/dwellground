@@ -141,6 +141,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         </button>
       </form>
       {!registering && <Link href="/forgot-password" className="mt-4 inline-block text-sm text-emerald-900 underline">Forgot password?</Link>}
+      {!registering && <Link href="/reopen" className="mt-3 block text-sm text-emerald-900 underline">Closed your account? Reopen it within 30 days</Link>}
       {!registering && <p className="mt-3 text-xs text-stone-600">Staff must enter an authenticator or backup code. Remember Me applies to ordinary accounts. Invited staff can <Link href="/staff-setup" className="text-emerald-900 underline">set up an authenticator</Link>.</p>}
       <p className="mt-6 text-sm text-stone-600">
         {registering ? "Already have an account? " : "New to DWELLGROUND? "}

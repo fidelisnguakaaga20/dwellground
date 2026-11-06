@@ -116,7 +116,7 @@ class AuthAuditLog(Base):
             "action IN ('registered', 'login', 'logout', 'logout_all', "
             "'email_verified', 'password_reset', 'phone_verified', 'staff_provisioned', "
             "'mfa_setup_started', 'mfa_enrolled', 'mfa_backup_used', "
-            "'staff_invited', 'staff_role_changed', 'mfa_reset')",
+            "'staff_invited', 'staff_role_changed', 'mfa_reset', 'data_exported')",
             name="valid_action",
         ),
     )
@@ -220,16 +220,22 @@ class AccountClosureRequest(Base):
         ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set once the retention job anonymises the account; reopening is then impossible.
+    anonymised_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AccountLifecycleEvent(Base):
     __tablename__ = "account_lifecycle_events"
     __table_args__ = (
         CheckConstraint(
-            "action IN ('suspended', 'reactivated', 'closure_requested')", name="valid_action"
+            "action IN ('suspended', 'reactivated', 'closure_requested', "
+            "'closure_cancelled', 'anonymised')",
+            name="valid_action",
         ),
         CheckConstraint(
-            "(action = 'closure_requested' AND reason = 'user_requested') OR "
+            "(action IN ('closure_requested', 'closure_cancelled') "
+            "AND reason = 'user_requested') OR "
+            "(action = 'anonymised' AND reason = 'retention_schedule') OR "
             "(action IN ('suspended', 'reactivated') "
             "AND reason IN ('security_review', 'policy_review'))",
             name="valid_reason",

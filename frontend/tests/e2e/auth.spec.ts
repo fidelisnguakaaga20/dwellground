@@ -1517,7 +1517,7 @@ test("ordinary accounts cannot access staff authentication audit", async ({ page
   await expect(page.getByRole("button", { name: "View authentication audit" })).toHaveCount(0);
 });
 
-test("closure requires password confirmation, closes access on every device and explains pending data review", async ({ page, context, browser }) => {
+test("closure requires password confirmation, closes access on every device and can be reopened within 30 days", async ({ page, context, browser }) => {
   const email = `browser-closure-${Date.now()}@example.com`;
   await createViaApi(context.request, email, "Synthetic Closure Resident");
   await signIn(page, email);
@@ -1525,8 +1525,22 @@ test("closure requires password confirmation, closes access on every device and 
   try {
     const second = await other.newPage();
     await signIn(second, email, true);
+    // F29: download a copy of your own data first; the password is required.
+    await page.getByRole("link", { name: "Your data and privacy", exact: true }).click();
+    await page.getByLabel("Current password").fill(password);
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download my data", exact: true }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe("dwellground-my-data.json");
+    const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
+    expect(exported.account.email).toBe(email);
+    await expect(page.getByRole("status")).toContainText("Your data file has been downloaded");
+    await page.getByRole("link", { name: "how long we keep data", exact: true }).click();
+    await expect(page.getByRole("note")).toContainText("Proposed periods");
+    await expect(page.getByRole("list", { name: "Retention schedule" })).toContainText("Closed accounts");
+    await page.goto("/account");
     await page.getByRole("link", { name: "Request account closure", exact: true }).click();
-    await expect(page.getByText(/does not erase stored records/)).toBeVisible();
+    await expect(page.getByText(/reopen the account/)).toBeVisible();
     await page.getByLabel("Current password").fill("Incorrect synthetic password");
     await page.getByLabel("Type CLOSE to confirm").fill("CLOSE");
     await page.getByRole("button", { name: "Request closure and sign out" }).click();
@@ -1550,6 +1564,17 @@ test("closure requires password confirmation, closes access on every device and 
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+    // Changed their mind: reopening within 30 days needs the same email and password.
+    await page.getByRole("link", { name: "Closed your account? Reopen it within 30 days" }).click();
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill("Incorrect synthetic password");
+    await page.getByRole("button", { name: "Reopen my account" }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("could not reopen");
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Reopen my account" }).click();
+    await expect(page.getByRole("status")).toContainText("open again");
+    await signIn(page, email);
+    expect((await context.request.get("/api/v1/auth/me")).status()).toBe(200);
   } finally { await other.close(); }
 });
 

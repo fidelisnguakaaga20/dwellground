@@ -31,6 +31,7 @@ from app.api.notice import router as notice_router
 from app.api.phone import router as phone_router
 from app.api.photo import router as photo_router
 from app.api.pilot import router as pilot_router
+from app.api.privacy import router as privacy_router
 from app.api.property import enrollment_router
 from app.api.property import router as property_router
 from app.api.public_listing import router as public_listing_router
@@ -97,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.migration_heads = migration_heads()
     application.add_middleware(AuthSecurityMiddleware, settings=configured)
     application.include_router(health_router, prefix="/api/v1")
+    application.include_router(privacy_router, prefix="/api/v1")
     application.include_router(assignment_router, prefix="/api/v1")
     application.include_router(geography_router, prefix="/api/v1")
     application.include_router(pilot_router, prefix="/api/v1")
