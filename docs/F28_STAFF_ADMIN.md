@@ -1,6 +1,6 @@
 # F28 second delivery - staff administration and recovery
 
-Status: implementation in progress (decision 148). This is the remaining F28 M1 scope from SRS 10 ("Privileged administrator: manage staff permissions") and the launch plan's "least-privilege staff administration/recovery, operator handover and support procedures". Local stand-ins only: invitations go to the project's local mail folder, accept only example.com/net/org addresses, and no real staff account, provider or deployment is created.
+Status: locally complete and verified on 6 November 2026 (decisions 148-149). This is the remaining F28 M1 scope from SRS 10 ("Privileged administrator: manage staff permissions") and the launch plan's "least-privilege staff administration/recovery, operator handover and support procedures". Local stand-ins only: invitations go to the project's local mail folder, accept only example.com/net/org addresses, and no real staff account, provider or deployment is created.
 
 ## Who can do what
 

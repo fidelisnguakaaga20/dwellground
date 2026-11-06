@@ -1,6 +1,17 @@
 # DWELLGROUND progress tracker
 
-Last updated: 5 November 2026 (Africa/Lagos).
+Last updated: 6 November 2026 (Africa/Lagos).
+
+## F28 second delivery complete - staff administration and recovery
+
+Status: **This bounded delivery is locally complete and verified on 6 November 2026.** See [the contract](F28_STAFF_ADMIN.md) and [the runbook](STAFF_OPERATIONS.md) (decisions 148-149). F28's M1 local scope is now complete.
+
+- **Delivered:** a sole-role privileged administrator with MFA (`staff:manage`) can invite, change the role of, suspend, reactivate and reset the authenticator of operational staff (administrator, property verifier, field reporter), never their own account. Privileged, founder-private and mixed-role accounts stay with `scripts/provision_staff.py`. Invitees choose their own password during authenticator setup (24-hour single-use link, sent only to the local test mail folder); a weak password is reported only after the link is proven. Role changes are refused while open verification, area or report work exists; role changes, suspension and authenticator reset sign the person out everywhere. Every action needs a reason, the expected version and a request id, and leaves an append-only `staff_events` history. Migration 0042. Page `/account/staff`, linked from account security; it reloads on focus, goes to login once signed out and clears names on leaving.
+- **New tests:** 4 backend cases (invitation and chosen password; retries, duplicates and local-only addresses; permissions and self-protection; suspension, role change, authenticator reset and history); API inventory (142 paths/162 operations); restore drills expect 89 tables. The pilot browser journey now invites a field reporter, completes their setup in a separate browser, suspends them and checks the history.
+- **Full backend suite: all 1157 cases passed** in three parts with no failures or reruns (part 1: 408, part 2: 416, part 3: 333; `.cache/f28b-backend-part1/2/3.log`).
+- **All 32 browser journeys passed on the fourth run** in 6.4 minutes (`.cache/f28b-browser-controller.log`). Run 1: the staff page returned 404 because the web build predated it (fixed by rebuilding first). Run 2: a test selector for the Role dropdown matched no label (test fix). Run 3: after sign-out the staff page stayed visible (real bug, fixed in the page). The other 31 journeys passed every time.
+- **Other checks:** migration 0042 and drift on development; frontend lint/types/build; Ruff check and format; secret scan of 483 tracked files and history; snapshot `20261106T004821Z-4d96ede7` restored 89 tables/37 rows with all 428 working-tree hashes matching; normal preview restored.
+- **Not included:** real email provider or real staff onboarding, removal of a previous privileged administrator (F30), account deletion and retention (F29).
 
 ## F28 first delivery complete - notices, reminders and delivery visibility
 

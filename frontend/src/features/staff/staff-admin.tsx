@@ -30,9 +30,11 @@ function when(value: string) {
   return new Date(value).toLocaleString("en-NG", { timeZone: "Africa/Lagos", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
+class SignedOut extends Error {}
+
 async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal });
-  if (response.status === 401) throw new Error("Sign in with your authenticator to manage staff.");
+  if (response.status === 401) throw new SignedOut("Sign in with your authenticator to manage staff.");
   if (response.status === 403) throw new Error("Only the privileged administrator can manage staff.");
   if (!response.ok) throw new Error("Staff accounts are unavailable right now. Please try again shortly.");
   return response.json() as Promise<T>;
@@ -145,8 +147,20 @@ export function StaffPage() {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    read<{ items: Account[] }>("/api/v1/auth/staff", controller.signal).then(view => setItems(view.items)).catch((failure: Error) => { if (!controller.signal.aborted) setProblem(failure.message); });
-    return () => controller.abort();
+    // Reload on return to the tab so a sign-out elsewhere ends this view; hide names on leaving.
+    const refresh = () => {
+      if (document.hidden) return;
+      read<{ items: Account[] }>("/api/v1/auth/staff", controller.signal)
+        .then(view => { setItems(view.items); setProblem(""); })
+        .catch((failure: Error) => {
+          if (controller.signal.aborted) return;
+          if (failure instanceof SignedOut) { setItems(null); window.location.replace("/login"); return; }
+          setProblem(failure.message);
+        });
+    };
+    const clear = () => { setItems(null); setNotice(""); };
+    refresh(); window.addEventListener("focus", refresh); window.addEventListener("pagehide", clear);
+    return () => { controller.abort(); window.removeEventListener("focus", refresh); window.removeEventListener("pagehide", clear); };
   }, []);
   function replace(account: Account, message: string) {
     setItems(current => [...(current ?? []).filter(item => item.id !== account.id), account].sort((a, b) => a.full_name.localeCompare(b.full_name)));

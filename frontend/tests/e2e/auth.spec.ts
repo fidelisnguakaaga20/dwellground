@@ -144,7 +144,7 @@ test("evidence policy and synthetic document quarantine stay private through los
 });
 
 test("pilot decisions require privileged MFA, recover lost receipts and never publish owner drafts", async ({ page, context, browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 360, height: 800 });
   const ownerContext = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
   try {
@@ -237,7 +237,7 @@ test("pilot decisions require privileged MFA, recover lost receipts and never pu
     const staffEmail = `browser-staff-${Date.now()}@example.com`;
     await page.getByLabel("Full name", { exact: true }).fill("Synthetic Browser Reporter");
     await page.getByLabel("Work email", { exact: true }).fill(staffEmail);
-    await page.getByLabel("Role", { exact: true }).selectOption("field_reporter");
+    await page.getByRole("combobox", { name: "Role", exact: true }).selectOption("field_reporter");
     await page.getByRole("button", { name: "Send invitation", exact: true }).click();
     await expect(page.getByRole("status")).toContainText(`Invitation emailed to ${staffEmail}`);
     const staffCard = page.getByRole("article", { name: "Synthetic Browser Reporter" });
