@@ -8,10 +8,10 @@ The founder approved these starting periods on 6 November 2026 ("Continue", deci
 
 | Category | Period | What happens at the end |
 |---|---|---|
-| Unsubmitted drafts | 12 months after last edit | Deleted (second delivery, step 1) |
-| Rejected applications | 12 months | Deleted, minimal outcome kept (second delivery) |
-| Listing history | 2 years after the listing ends | Deleted or anonymised (second delivery) |
-| Raw photos and documents | 90 days after the review decision | Files deleted, review outcome kept (second delivery) |
+| Unsubmitted drafts | 12 months after last edit | Deleted (step 1); a draft with photos or other links is retired instead (step 2) |
+| Rejected applications | 12 months | Retired: details, address and files removed, decision kept (step 2) |
+| Listing history | 2 years after the listing ends | Retired: details, address, messages and photos removed, outcome kept (step 2) |
+| Identity documents and visit photos | 90 days after the review decision (sooner if the bound evidence policy says so) | Files deleted, review outcome kept (step 2) |
 | Reports and complaints | 2 years after resolution | Private notes deleted; reason and outcome kept (second delivery, step 1) |
 | Service payment records | 6 years | Kept for tax records, then deleted (second delivery) |
 | Sign-in and security logs | 12 months | Deleted (**this delivery**) |
@@ -35,8 +35,17 @@ Status: locally complete and verified on 6 November 2026 (see the progress track
 3. **Due report.** `scripts/retention_worker.py --report` counts what is due in each automated category (including drafts held by links) and changes nothing.
 4. Nothing changes the schema; the job keeps batches of 100 with `SKIP LOCKED`.
 
-Step 2, only after the founder has seen step 1: deleting raw evidence and visit-photo files 90 days after the review decision, listing history 2 years after the listing ends and rejected applications after 12 months. These touch retained files and hash-linked history that recovery checks depend on.
+## Second delivery, step 2 (decisions 155-156)
+
+Status: implementation in progress; see the progress tracker for verification. The founder approved this step on 6 November 2026 ("approve step2").
+
+1. **Identity documents and visit photos.** The files of an identity or letting-authority document or a visit photograph (the original and every safe page made from it) are deleted 90 days after the review decision, or sooner when the evidence policy the item was collected under sets a shorter raw-file period (a policy can never extend it). The clock starts when the owner removed or withdrew the item, otherwise at the latest decision on the listing made after the upload: approval, suspension, rejection or archive. The rows, digests, scan and review history and the review outcome stay, so a published listing stays published. An item is held while a report about the listing is open, while a newer review is in progress, while a scan or page job is still running, or while a temporary staff viewing grant is live.
+2. **Retired listings.** Three rules retire a listing: a draft whose owner has edited nothing for 12 months but which has photos or other links (step 1 deletes only bare drafts); a rejected application never approved, rejected at least 12 months ago and untouched for 12 months; and a listing that was approved once and ended 2 years ago (archived 2 years ago, or its availability lapsed 2 years ago with no edits or new decision since). Retiring archives it through the owner's own archive path if needed (offer, availability, photos, evidence, review and duties close as usual), replaces the title with "Removed under the retention schedule", clears the description, area text and exact address, the charge conditions and receiving party, replaces enquiry message text with "Message removed after the listing ended.", clears viewing feedback text, deletes saved-listing entries and deletes every listing photo, document and visit-photo file. The listing row, review and rejection decision, publication history, outcomes and reports stay as the minimal outcome. Anything under an open report, a running job or a live viewing grant is held.
+3. **Deletion records (migration 0044).** `media_erasures` keeps the path, size, digest, category and time of every deleted file; `property_retirements` keeps which rule retired a listing and when. A deletion is recorded and committed before the file is removed, so an interrupted run never leaves an unexplained missing file; the next run removes any file whose deletion already committed. Recovery checks drop recorded deletions from the expected files and refuse a record that does not match its file's size and digest. Downgrading is refused once either table has rows.
+4. **Due report.** `retention_worker.py --report` now also counts linked drafts to retire, rejected applications, ended listings, documents and visit photos.
+
+Not in this step: telling the owner by notice when a listing is retired (notices carry fixed sentences; a new kind needs a later change), and listing-photo originals of live listings (they are the owner's own public photos and go when the listing is retired).
 
 ## Not included
 
-Step 2 above; payment records (none exist yet; no real money moves); backup expiry (F30); correction requests beyond the existing profile settings; real data or providers.
+Payment records (none exist yet; no real money moves); backup expiry (F30); correction requests beyond the existing profile settings; real data or providers.
