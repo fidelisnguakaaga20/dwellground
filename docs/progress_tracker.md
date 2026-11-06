@@ -2,6 +2,17 @@
 
 Last updated: 6 November 2026 (Africa/Lagos).
 
+## F29 first delivery complete - data download, closure grace and anonymisation
+
+Status: **This bounded delivery is locally complete and verified on 6 November 2026.** See [the contract](F29_PRIVACY.md) (decisions 150-151). The founder approved the proposed retention periods; they stay labelled proposed until an NDPA 2023 review.
+
+- **Delivered:** a public retention schedule page (`/privacy`); a password-confirmed download of the person's own data (`/account/privacy`, three per hour, logged; never reports about them, other people's contact details or staff notes); self-service reopening within 30 days of closure (`/reopen`, generic errors, rate limited); a guarded, idempotent retention job (`scripts/retention_worker.py`) that anonymises accounts after the 30-day grace period (name, email, phone, password, sessions, notices, saved listings, private addresses and the person's own message/feedback text) and deletes sign-in logs older than 12 months. Migration 0043 adds no table.
+- **New tests:** 5 backend cases (public proposed schedule; download contents, privacy, audit and rate limit; reopen window, generic errors and refusal after 31 days; anonymisation after grace and idempotence; sign-in log pruning); API inventory (145 paths/165 operations). The closure browser journey now downloads the data file, checks the privacy page and reopens the account.
+- **Full backend suite: all 1162 cases passed** in three parts with no failures (part 1: 408; parts 2 and 3 rerun after an overnight pause with no code change: 416 and 338; `.cache/f29-backend-part1/2/3.log`).
+- **All 32 browser journeys passed first time** in 5.5 minutes after an automatic rebuild (`.cache/f29-browser-controller.log`).
+- **Other checks:** migration 0043 and drift on development; retention job target check; frontend lint/types/build; Ruff check and format; secret scan of 495 tracked files and history; snapshot `20261106T120004Z-8445834f` restored 89 tables/37 rows with all 439 working-tree hashes matching; normal preview restored.
+- **Not included:** deletion of drafts, rejected applications, listing history, evidence files, reports and payments (second F29 delivery); backup expiry (F30); real data or providers; legal confirmation of the periods.
+
 ## F28 second delivery complete - staff administration and recovery
 
 Status: **This bounded delivery is locally complete and verified on 6 November 2026.** See [the contract](F28_STAFF_ADMIN.md) and [the runbook](STAFF_OPERATIONS.md) (decisions 148-149). F28's M1 local scope is now complete.
