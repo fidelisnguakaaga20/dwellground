@@ -1,65 +1,29 @@
 """Bounded image inspection and non-web-accessible local quarantine, not scanning."""
 
-import hashlib
-import io
 import os
 import uuid
-import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import HTTPException
-from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import BACKEND_DIRECTORY, Settings
 from app.models.auth import User
 from app.models.photo import PhotoEvent, PropertyPhoto
+from app.services import image_check
+from app.services.image_check import MAX_PHOTO_BYTES, MAX_PHOTO_PIXELS  # noqa: F401
 
-MAX_PHOTO_BYTES = 10 * 1024 * 1024
-MAX_PHOTO_PIXELS = 24_000_000
 MAX_CURRENT_PHOTOS = 12
 MAX_LIFETIME_PHOTOS = 24
 
 
 def inspect_image(content: bytes) -> dict:
-    if not 0 < len(content) <= MAX_PHOTO_BYTES:
-        raise HTTPException(413, "Choose an image of at most 10 MiB.")
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(content), formats=("JPEG", "PNG", "WEBP")) as image:
-                width, height = image.size
-                image_format = image.format
-                if (
-                    not 1 <= width <= 12000
-                    or not 1 <= height <= 12000
-                    or width * height > MAX_PHOTO_PIXELS
-                    or getattr(image, "n_frames", 1) != 1
-                ):
-                    raise ValueError("Image dimensions or frame count exceed prototype bounds.")
-                image.verify()
-            with Image.open(io.BytesIO(content), formats=("JPEG", "PNG", "WEBP")) as image:
-                image.load()
-        return dict(
-            byte_size=len(content),
-            width=width,
-            height=height,
-            image_format=image_format,
-            content_digest=hashlib.sha256(content).hexdigest(),
-        )
-    except (
-        UnidentifiedImageError,
-        OSError,
-        ValueError,
-        SyntaxError,
-        Image.DecompressionBombError,
-        Image.DecompressionBombWarning,
-    ):
-        raise HTTPException(
-            422, "Choose a valid, single-frame JPEG, PNG or WebP within the image limits."
-        ) from None
+        return image_check.inspect_image(content)
+    except image_check.ImageRejected as rejection:
+        raise HTTPException(rejection.status, rejection.message) from None
 
 
 def quarantine_directory(settings: Settings) -> Path:

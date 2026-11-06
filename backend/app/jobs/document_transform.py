@@ -11,7 +11,7 @@ from importlib.metadata import version
 from PIL import Image, ImageOps
 
 from app.services.evidence_raster import MAX_PAGE_BYTES, MAX_PIXELS, MAX_TOTAL_BYTES
-from app.services.photo import MAX_PHOTO_BYTES, inspect_image
+from app.services.image_check import MAX_PHOTO_BYTES, inspect_image
 
 
 def encode(image):

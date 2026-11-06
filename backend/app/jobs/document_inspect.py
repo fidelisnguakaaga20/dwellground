@@ -7,7 +7,7 @@ import sys
 
 from pypdf import PdfReader
 
-from app.services.photo import MAX_PHOTO_BYTES, inspect_image
+from app.services.image_check import MAX_PHOTO_BYTES, inspect_image
 
 
 def inspect(content):
