@@ -26,9 +26,9 @@ The founder approved these starting periods on 6 November 2026 ("Continue", deci
 4. **Sign-in log retention.** The same job deletes sign-in and security log entries older than 12 months.
 5. **Retention job.** `scripts/retention_worker.py` runs only against a guarded project-owned database (the same guard as the notification worker), processes at most 100 accounts per run with `SKIP LOCKED`, and is idempotent.
 
-## Second delivery, step 1 (decision 152)
+## Second delivery, step 1 (decisions 152-154)
 
-Status: implementation in progress.
+Status: locally complete and verified on 6 November 2026 (see the progress tracker).
 
 1. **Stale bare drafts.** A draft (or archived draft) whose owner has edited nothing for 12 months, counting the draft itself, its rent and charges, availability, details and area, is deleted with those private rows and their histories. A draft linked to anything else (photos, evidence, review, approval, publication, enquiries, viewings, reports, saved listings, outcomes, visits) is **held** and never deleted. The link list is read from the database schema, so a table added later is held automatically; if a link appears between the check and the delete, the database refuses and the draft is kept.
 2. **Closed reports.** Two years after a report was resolved or withdrawn, the reporter's note and staff notes are cleared. The reason, state, resolution and event history stay, so moderation patterns and the reporter's own view of the outcome remain.

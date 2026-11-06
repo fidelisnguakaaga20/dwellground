@@ -2,6 +2,18 @@
 
 Last updated: 6 November 2026 (Africa/Lagos).
 
+## F29 second delivery, step 1 complete - stale drafts and closed-report notes
+
+Status: **Step 1 is locally complete and verified on 6 November 2026.** See [the contract](F29_PRIVACY.md) (decisions 152-154). Step 2 waits for the founder.
+
+- **Delivered:** the retention job now deletes bare drafts (and archived drafts) whose owner has edited nothing for 12 months, with their own private rent, charges, availability, details, area and histories. A draft linked to anything else (photos, evidence, review, publication, enquiries, viewings, reports, saved listings, outcomes, visits) is held, never deleted. The link list is read from the schema so later tables are held automatically, and database foreign keys refuse any link that appears mid-run. Reports closed for 2 years lose the reporter's and staff's private notes; reason, state, resolution and history stay. `scripts/retention_worker.py --report` counts what is due and changes nothing (development: all zero). No schema change; head stays 0043.
+- **Fix found during verification (decision 153):** the first full run (`.cache/f29b-backend-part1/2/3.log`: 408, 416 and 340 passed) had one failure: the real-PDF admission child timed out, and it also timed out alone. Upload child processes imported the whole application to reach the image check. The pure check moved to `app/services/image_check.py` (standard library and Pillow only); 57 targeted cases then passed.
+- **New tests:** 3 backend cases (bare stale drafts deleted with all own rows, recent ones kept, 364-day boundary; linked/published listings held and report notes cleared at 731 but not 729 days, reporter still sees the outcome; every category in one idempotent run).
+- **Full backend suite after the fix: all 1165 cases have a recorded pass, with no failures** (`.cache/f29b2-backend-part*.log`). Part 1 was paused overnight at the founder's request after 294 passes and resumed from `test_finding_review.py` (120 passed) with no code change; parts 2 and 3 ran in full (416 and 341). This is passes across runs, not one single run; every collected case id was matched to a pass.
+- **All 32 browser journeys passed first time** in 3.7 minutes after an automatic rebuild (`.cache/f29-browser-controller.log`).
+- **Other checks:** migration 0043 and drift on development; frontend lint/types/build; Ruff check and format; secret scan of 497 tracked files and history; snapshot `20261106T190241Z-22647917` restored 89 tables/37 rows with all 441 working-tree hashes matching and 24 offline snapshot checks passing; normal preview restored.
+- **Not included (step 2, needs the founder):** deleting raw evidence and visit-photo files 90 days after the review decision, listing history 2 years after a listing ends and rejected applications after 12 months. Recovery checks currently treat a missing retained file as damage, so step 2 needs a recorded "deleted under the schedule" marker first.
+
 ## F29 first delivery complete - data download, closure grace and anonymisation
 
 Status: **This bounded delivery is locally complete and verified on 6 November 2026.** See [the contract](F29_PRIVACY.md) (decisions 150-151). The founder approved the proposed retention periods; they stay labelled proposed until an NDPA 2023 review.
