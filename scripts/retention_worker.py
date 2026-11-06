@@ -1,9 +1,10 @@
 """Apply the proposed retention schedule to a guarded DWELLGROUND local database.
 
-Anonymises accounts whose 30-day closure grace has ended and deletes sign-in logs
-older than 12 months. Runs only against the project's own local database (or the
-guarded synthetic test database with --test-database). Idempotent: running it
-twice changes nothing more. Periods are proposed, not legally approved (decision 150).
+Anonymises accounts whose 30-day closure grace has ended, deletes bare drafts untouched
+for 12 months, clears private notes from reports closed for 2 years and deletes sign-in
+logs older than 12 months. --report only counts what is due. Runs only against the
+project's own local database (or the guarded synthetic test database with
+--test-database). Idempotent: running it twice changes nothing more. Periods are proposed, not legally approved (decision 150).
 """
 
 import argparse
@@ -58,15 +59,25 @@ async def run(arguments):
             print("Local retention job target verified; nothing changed.")
             return
         factory = async_sessionmaker(engine, expire_on_commit=False)
-        anonymised = pruned = 0
+        if arguments.report:
+            async with factory() as database:
+                counts = await retention.due(database)
+            print("Due under the retention schedule (counts only; nothing changed):")
+            for name, value in counts.items():
+                print(f"  {name.replace('_', ' ')}: {value}")
+            return
+        totals: dict[str, int] = {}
         while True:
-            accounts, logs = await retention.run_once(factory)
-            anonymised, pruned = anonymised + accounts, pruned + logs
-            if accounts < retention.BATCH:
+            counts = await retention.run_once(factory)
+            for name, value in counts.items():
+                totals[name] = totals.get(name, 0) + value
+            batched = (counts["anonymised"], counts["drafts"], counts["reports"])
+            if max(batched) < retention.BATCH:
                 break
         print(
-            f"Retention job completed; {anonymised} closed accounts anonymised, "
-            f"{pruned} old sign-in log entries deleted."
+            f"Retention job completed; {totals['anonymised']} closed accounts anonymised, "
+            f"{totals['drafts']} stale drafts deleted, {totals['reports']} closed reports "
+            f"cleared of private notes, {totals['sign_in_logs']} old sign-in log entries deleted."
         )
     finally:
         await engine.dispose()
@@ -75,6 +86,9 @@ async def run(arguments):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--report", action="store_true", help="Count what is due; change nothing"
+    )
     parser.add_argument(
         "--test-database",
         action="store_true",
