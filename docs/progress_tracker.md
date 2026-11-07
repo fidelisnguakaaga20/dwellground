@@ -2,6 +2,28 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 first delivery complete - operations check and readiness design
+
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 157). See [F30 readiness](F30_PRODUCTION_READINESS.md). Preparation only: nothing bought, provisioned, connected or deployed.
+
+- **Delivered:** `scripts/ops_check.py` and `app/services/operations.py`. They count waiting, overdue (30 minutes), stuck (15 minutes past the lease), blocked and failed work (with failures in the last 24 hours raising attention) in all six background queues. They also flag retention work that was already due two days ago, and a newest sealed snapshot older than the 24-hour recovery point or missing. With `--api` they check the readiness endpoint. Output is counts only, there is a `--json` mode, and the exit codes are 0 all well, 1 attention, 2 could not run. On development: all queues zero, snapshot 0.1 hours old, API ready, exit 0; a bad `--api` value gave exit 2 with no trace. `docs/F30_PRODUCTION_READINESS.md` holds the proposed pilot layout, secrets and least privilege, encrypted off-device backups (24-hour recovery point, 8-hour restore, 35 days rolling, monthly drill), an incident runbook summary, the release process, indicative costs (about US$15-35 a month before SMS, to confirm with quotes) and the next F30 deliveries.
+- **New tests:** 5 backend cases:
+  - waiting, overdue, stuck and failed notice deliveries at their boundaries, plus blocked photo work, with no identifiers in the output
+  - a retention alert only when work was due two days ago (366 vs 368 days)
+  - backup age that ignores unsealed and unrelated folders
+  - the 24-hour backup recovery-point alert
+  - the API origin validation
+
+  All 5 passed in 27 seconds.
+- **Verification is targeted, not a full-suite rerun.** Only new files were added, and no existing application code, migration or frontend changed. Other checks: Ruff check and format; a secret scan of 504 tracked files and history. The development database stays at 0044.
+- **Not included:**
+  - production settings that fail closed (next delivery, with a full-suite run)
+  - the tracked release check
+  - separate database roles
+  - encrypted off-device backup tooling
+  - full runbooks and load-test plan
+  - every hosting, provider, CI or budget choice, which the founder makes
+
 ## F29 second delivery, step 2 complete - scheduled file deletion and listing retirement
 
 Status: **Step 2 is locally complete and verified on 7 November 2026.** See [the contract](F29_PRIVACY.md) (decisions 155-156). F29's M1 local scope is complete apart from payment records (none exist yet) and backup expiry (F30).

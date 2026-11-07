@@ -1,0 +1,113 @@
+# F30 production-readiness preparation
+
+Status: **first delivery locally complete and verified with targeted checks on 7 November 2026** (decision 157). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+
+## What M1 requires (SRS sections 38-40)
+
+- HTTPS, secure HttpOnly cookies, CSRF, rate limits, staff MFA, secret management, restricted evidence access, security logging and dependency maintenance (section 38).
+- Approved incident handling and provider arrangements before real personal data (section 39).
+- Backups with a recovery point of at most 24 hours, restoration within 8 hours, a recoverable media arrangement, monitoring, failed-job alerts, health checks and tested restoration; 99.5% monthly availability objective during the pilot (section 40). Targets must be measured, not claimed.
+
+## Already in place (locally verified)
+
+- Health endpoints: `/api/v1/health/live` and `/api/v1/health/ready` (database reachable and migrations current).
+- Leased, finite-retry background queues with visible failures (photos, documents, visit photos, notices).
+- Guarded recovery tool (`scripts/recovery_audit.py --backup-restore`): sealed snapshot of database, media and source, restored into a fresh disposable database and drill directory, with digest checks and recorded scheduled deletions. These snapshots stay on the same laptop, unencrypted; they are not off-device backups.
+- Retention job with a count-only report (`scripts/retention_worker.py`).
+- **New in this delivery: `scripts/ops_check.py`**, described below.
+
+## Operations check (this delivery)
+
+`scripts/ops_check.py` runs against the guarded project database and prints **counts only**, never identifiers, names, addresses, file paths or message text, so its output can go to an alert email or monitoring service. It changes nothing.
+
+| Signal | Raises attention when |
+|---|---|
+| Database | Not reachable or migrations not current (exit 2: the check could not run) |
+| Queue stuck | Work is still leased 15 minutes after its lease ended (no worker running) |
+| Queue overdue | Work has been waiting more than 30 minutes after it became available |
+| Recent failures | Any job failed in the last 24 hours (older failures stay in the totals) |
+| Blocked | Photo or scan work is blocked (for example the scanner is unavailable) |
+| Retention | Something was already due under the schedule two days ago (the daily job has stopped) |
+| Backup age | The newest sealed snapshot is older than 24 hours, or none exists (skip with `--no-backups`) |
+| API | With `--api https://origin`, the readiness endpoint does not answer ready |
+
+Exit codes: 0 all well, 1 attention needed, 2 the check could not run. A scheduler runs it every 5 minutes and sends an alert on exit 1 or 2. `--json` gives machine-readable output.
+
+## Proposed pilot deployment (design; needs approval before provisioning)
+
+The pilot serves two Abuja areas and a small team, so the recommendation favours a simple, private, inexpensive layout that runs the code as it is today, over a larger managed platform.
+
+1. **One small Linux server** in a reputable data centre, close to Nigeria where possible (a European or South African region is acceptable). Disk encryption on, key-only SSH, no root login, firewall allowing only 443 (and 80 redirecting to 443), automatic security updates.
+2. **Reverse proxy with automatic HTTPS** (for example Caddy) in front of the Next.js web process and the FastAPI API on loopback. HSTS on. One public origin for web and API so cookies stay same-site.
+3. **PostgreSQL** on the same server for the pilot, listening only on a local socket, or a managed database with daily snapshots if the budget allows. The application uses two roles (see least privilege).
+4. **Private files** on an encrypted persistent volume, outside the web root, in the same separate folders as today (photo quarantine and derivatives, evidence quarantine and pages, visit photos). Only the API reads them, after its own authorisation checks; the proxy never serves them directly. Object storage is a later scalability step and needs code changes.
+5. **Malware scanner** (ClamAV) as a separate local service reachable only from the API host, with scheduled signature updates and no other network access. If it stops, uploads fail closed (already the code's behaviour) and the operations check reports the blocked work.
+6. **Workers** as supervised services: media worker and notification worker always running; retention job daily; operations check every 5 minutes; nightly backup.
+7. **Email and SMS** through approved providers only after the founder chooses them (F28 local sinks stay until then).
+
+## Secrets and least privilege
+
+- **Secrets:** database password, phone code key, MFA encryption key, and later provider keys. They live in a root-owned environment file readable only by the service account (mode 0600), never in the repository, logs or backups' plain text. The existing secret scan runs on every release.
+- **Rotation:** each secret has a written rotation step (database password: new role password, restart; phone code key: old codes simply expire; MFA key: needs re-encryption of stored secrets, so it is rotated only with a planned migration).
+- **Database roles:** a *migration owner* role that only the release step uses, an *application* role with data access but no schema changes, and a *read-only* role for the operations check and reports. Today the application uses one role; separating them is planned software work in a later F30 delivery.
+- **People:** only the founder holds the hosting, domain and backup accounts, each with MFA. Staff use the application's own MFA staff accounts and never get server access.
+
+## Backups and off-device restoration
+
+| Item | Proposal |
+|---|---|
+| Recovery point | Nightly encrypted backup (at most 24 hours of loss) |
+| Recovery time | Restore within 8 hours using a written runbook |
+| What | Database dump plus every private and public file, with the existing digest manifests |
+| Where | A separate storage account at a different provider from the server, so one account compromise or provider failure cannot remove both |
+| Encryption | Encrypted before it leaves the server; the key is held by the founder offline (printed or in a password manager), never on the backup storage |
+| Rolling period | 35 days (the published retention schedule), then deleted automatically |
+| Drill | Monthly restore into a fresh disposable database and folder, with the existing digest checks; results recorded |
+
+Privacy rule for restores: files deleted under the retention schedule are recorded in `media_erasures`. After any restore, the retention job runs before the service reopens, so its sweep removes any restored file whose deletion was already recorded. Data erased in production leaves the backups within 35 days.
+
+## Incident runbooks (summary; full steps in a later delivery)
+
+| Incident | First steps |
+|---|---|
+| Site down | Check `/health/live` and `/health/ready`; restart the failed service; if the database is down, see below |
+| Database unreachable | Check disk space and the database service; restore from the latest backup only if the data is damaged |
+| Stuck or failed jobs | Run `ops_check.py`; restart the worker; failed notices can be retried by an MFA administrator (F28) |
+| Scanner down | Uploads stay blocked by design; restart the scanner and update signatures; blocked work resumes |
+| Suspected data breach | Contain (revoke sessions, rotate secrets, block access), preserve logs, record what and when. Nigerian law (NDPA 2023) is understood to require notifying the Nigeria Data Protection Commission within 72 hours of becoming aware of a breach likely to risk people's rights, and telling the affected people where the risk is high; **this must be confirmed in the legal review** |
+| Lost staff device | Administrator revokes the staff sessions and resets their MFA (F28) |
+| Secret exposed | Rotate the secret, revoke sessions if the MFA or phone key was exposed, run the secret scan, record it |
+| Bad release | Return to the previous application version; migrations only move forward and refuse to drop retained history, so database rollback is by restore, not downgrade |
+
+## Release process
+
+1. All checks pass on the release commit: the full backend suite, all browser journeys, migration and drift, frontend lint/types/build, Ruff, secret scan, and the backup-restore drill. Today these run through local helper scripts; a single tracked `release_check` command is a planned delivery.
+2. The commit is on `main` of the private repository and tagged.
+3. Release steps: backup, apply migrations with the migration role, restart services, run the operations check and the health endpoints, watch for 30 minutes.
+4. **Automatic CI** (for example GitHub Actions on the private repository) would run the same checks on every push. GitHub's free plan includes a limited monthly allowance of private-repository minutes; the full suite takes about 2-3 hours, so it would use the allowance quickly. This needs the founder's choice before it is turned on.
+
+## Indicative monthly cost (to confirm with quotes)
+
+| Item | Estimate |
+|---|---|
+| Server (2 vCPU, 4 GB memory, 80 GB disk) | about US$12-25 |
+| Off-device encrypted backup storage (under 100 GB) | about US$1-5 |
+| Domain name | about US$10-20 a year |
+| Uptime monitoring and alert email | free tiers exist for this size |
+| Transactional email | free tiers usually cover pilot volume |
+| SMS codes in Nigeria | per message; needs a provider quote |
+| Managed database instead of local PostgreSQL (optional) | about US$15-30 more |
+
+Roughly US$15-35 a month before SMS, which would be the founder's first paid commitment and needs approval.
+
+## Planned F30 deliveries
+
+1. **This delivery:** operations check and this readiness design.
+2. **Production settings that fail closed:** a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off.
+3. **Tracked release check:** one command that runs every check and writes a redacted summary, replacing the untracked helper scripts; a CI workflow file prepared but not switched on.
+4. **Separate database roles and encrypted off-device backup tooling:** migration/application/read-only roles, and encryption plus copy of the existing snapshot format, tested locally with a stand-in destination folder.
+5. **Full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
+
+## Founder decisions needed later (not now)
+
+Hosting provider and region, monthly budget, domain name, email and SMS providers, off-device backup provider, whether to turn on CI minutes, and the legal review of breach notification and the retention periods.

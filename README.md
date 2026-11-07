@@ -309,6 +309,16 @@ The database helper now fsyncs an exclusive temporary `.env` and atomically repl
 
 The F10 offline physical checksum exercise passed after a clean project-cluster stop and before restarting it. These checks support current integrity; they cannot prove that no historical compromise occurred or guarantee survival of hardware failure. Keep an approved encrypted off-device backup and production recovery arrangement before collecting real data. Audit evidence and limits are in the progress tracker.
 
+## Operations check
+
+Count waiting, overdue, stuck, blocked and failed background work, check the retention job is keeping up and that the newest sealed snapshot is within the 24-hour recovery point:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/ops_check.py --api http://127.0.0.1:8000
+```
+
+It prints counts only and changes nothing. Exit codes: 0 all well, 1 attention needed, 2 the check could not run. Add `--json` for machine-readable output or `--no-backups` to skip the snapshot age. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
+
 ## Install DWELLGROUND
 
 Visit `http://127.0.0.1:3000/install` on the laptop for Android/iPhone instructions. The manifest/icons and network-only service worker support installation; private account/API/photo data is not cached. A phone needs a reachable trusted HTTPS site for normal use, or the documented Android USB developer bridge. The current laptop-only preview is not remotely reachable, and no physical phone installation or deployment is claimed. See [access/setup limits](docs/PWA_AND_LOCAL_MAIL.md).
