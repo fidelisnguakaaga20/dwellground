@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first four deliveries locally complete** (decisions 157-160) on 7 November 2026: the first two verified by the full release check, the third (encrypted off-device backups) and fourth (separate database roles) by targeted checks and all browser journeys, with the full release check following on the fourth delivery's commit. This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first four deliveries locally complete** (decisions 157-160) on 7 November 2026: all four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 

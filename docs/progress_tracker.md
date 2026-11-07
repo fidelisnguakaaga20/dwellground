@@ -4,7 +4,7 @@ Last updated: 7 November 2026 (Africa/Lagos).
 
 ## F30 fourth delivery complete - separate database roles
 
-Status: **locally complete and verified on 7 November 2026** (decision 160). See [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check runs on this commit next.
+Status: **locally complete and verified on 7 November 2026** (decision 160). See [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check `20261107T121923Z-0ca096e2` on commit `0ca096e` then passed every step: preflight, Ruff, the secret scan, frontend lint/types/build, 1216 backend cases in 11 groups (none failed, errored or skipped), all 32 browser journeys and both reports (exit 0). It took about 1 hour 40 minutes (13:19-14:57). The normal preview was restored afterwards.
 
 - **Delivered:**
   - `scripts/database_roles.py` with two commands:
