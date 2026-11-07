@@ -450,6 +450,8 @@ def main(arguments) -> int:
 
 
 if __name__ == "__main__":
+    # Progress lines appear at once even when output goes to a file someone is watching.
+    sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--resume", action="store_true", help="Continue the newest run for this commit"
