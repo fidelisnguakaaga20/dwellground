@@ -1,6 +1,17 @@
 # DWELLGROUND progress tracker
 
-Last updated: 6 November 2026 (Africa/Lagos).
+Last updated: 7 November 2026 (Africa/Lagos).
+
+## F29 second delivery, step 2 complete - scheduled file deletion and listing retirement
+
+Status: **Step 2 is locally complete and verified on 7 November 2026.** See [the contract](F29_PRIVACY.md) (decisions 155-156). F29's M1 local scope is complete apart from payment records (none exist yet) and backup expiry (F30).
+
+- **Delivered:** identity/authority document and visit-photo files (originals and safe pages) are deleted 90 days after the review decision, or sooner under a shorter bound evidence-policy period; rows, digests, scan/review history and outcomes stay. Linked stale drafts (12 months), rejected applications (12 months) and listings ended 2 years ago are retired through the owner's own archive path: title replaced, description, area text, address, charge conditions, message/feedback text, saved entries and every file removed, decision kept. Open reports, newer reviews, running jobs and live viewing grants hold. Migration 0044 adds `media_erasures` and `property_retirements`; a deletion commits before its file is removed, an interrupted run's leftovers are swept, recovery checks accept recorded deletions and refuse mismatched records, and downgrading is refused once records exist. `retention_worker.py --report` counts the new categories (development: all zero).
+- **New tests:** 3 backend cases (evidence files at the 7-day policy boundary and default 90 days, idempotence, kept quarantined file, history findings, recovery inventory, tampered record refused, leftover swept; ended listing held by an open report then retired with messages, saved entries, photos and public page removed while the reporter keeps the outcome; rejected application at 364/366 days and linked draft retired, decision kept, downgrade refused, drift check). Eight restore drills now expect 91 tables.
+- **Full backend suite: all 1168 cases have a recorded pass, with no failures** (`.cache/f29c-backend-part*.log`). Part 1 was paused overnight at the founder's request after 202 passes and resumed from `test_evidence_policy.py` (214 passed) with no code change; parts 2 and 3 ran in full (416 and 344). This is passes across runs, not one single run; every collected case id was matched to a pass.
+- **All 32 browser journeys passed first time** in 4.0 minutes after an automatic rebuild (`.cache/f29-browser-controller.log`).
+- **Other checks:** migration 0044 and drift on development; frontend lint/types/build; Ruff check and format; secret scan of 500 tracked files and history; snapshot `20261107T072629Z-44f3c244` restored 91 tables/37 rows with all 444 working-tree hashes matching and 25 offline snapshot checks passing; normal preview restored.
+- **Not included:** a notice telling owners a listing was retired (needs a new notice kind); payment records (none exist); backup expiry (F30).
 
 ## F29 second delivery, step 1 complete - stale drafts and closed-report notes
 
