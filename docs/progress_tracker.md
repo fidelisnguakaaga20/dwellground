@@ -4,7 +4,7 @@ Last updated: 7 November 2026 (Africa/Lagos).
 
 ## F30 fifth delivery complete - incident runbooks and checked restore
 
-Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 161). See [the runbooks](RUNBOOKS.md), [the load-test plan](LOAD_TEST_PLAN.md) and [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check runs on this commit next.
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 161). See [the runbooks](RUNBOOKS.md), [the load-test plan](LOAD_TEST_PLAN.md) and [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check `20261107T142835Z-f2b097c8` on commit `f2b097c` then passed every step: 1226 backend cases in 11 groups (none failed, errored or skipped), all 32 browser journeys and both reports. Not first time: group 5 first had one failure in `test_report::test_rental_outcomes_are_labelled_and_lock_after_review`, where the shared test helper's CSRF token request returned a non-200 status during administrator setup. The status was not recorded, so the cause is unknown; the test passed alone, and the resumed run on the same commit passed group 5 and everything after it. Follow-up: make that helper report the status code.
 
 - **Delivered:**
   - `docs/RUNBOOKS.md`: runbooks for site down, database unreachable, restore from backup (with an 8-hour time budget), stuck jobs, scanner down, missing backups, retention, full disk, suspected data breach, exposed secrets (a rotation table per secret), lost devices, bad releases, a monthly restore drill, known gaps and an incident record
