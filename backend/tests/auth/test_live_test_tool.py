@@ -1,0 +1,145 @@
+"""F30: live-test database and invited tester accounts (decision 166)."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import func, select
+
+from app.models.auth import AuthSession, User, UserRole
+from tests.auth.support import login
+from tests.auth.test_retention import factory
+
+pytestmark = pytest.mark.integration
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts/live_test.py"
+APP = "postgresql+asyncpg://dwellground_live_app:unused-a@127.0.0.1:15432/dwellground_live_test"
+OWNER = "postgresql+asyncpg://dwellground:unused-b@127.0.0.1:15432/dwellground_live_test"
+
+
+def tool():
+    spec = importlib.util.spec_from_file_location("live_test_script", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_settings_file_gains_only_what_is_missing_and_keeps_keys():
+    script = tool()
+    first = script.env_values(script.env_update("# live test\n", APP, OWNER))
+    assert first["DWELLGROUND_ENVIRONMENT"] == "live_test"
+    assert first["DWELLGROUND_SELF_REGISTRATION"] == "false"
+    assert first["DWELLGROUND_LOCAL_MAILBOX"] == ".local/live-test/mail"
+    Fernet(first["DWELLGROUND_MFA_ENCRYPTION_KEY"].encode("ascii"))
+    content = script.with_values("", first)
+    again = script.env_values(script.env_update(content, APP, OWNER))
+    assert again == first
+
+
+def test_address_accepts_only_a_public_https_origin():
+    script = tool()
+    values = script.env_values(script.address_update("", "https://quiet-river.example.org/"))
+    assert json.loads(values["DWELLGROUND_AUTH_ALLOWED_ORIGINS"]) == [
+        "https://quiet-river.example.org"
+    ]
+    assert values["DWELLGROUND_AUTH_LINK_ORIGIN"] == "https://quiet-river.example.org"
+    for bad in (
+        "http://quiet-river.example.org",
+        "https://127.0.0.1:3000",
+        "https://localhost",
+        "https://quiet-river.example.org/path",
+        "https://user:secret@quiet-river.example.org",
+        "quiet-river.example.org",
+    ):
+        with pytest.raises(ValueError, match="public HTTPS address"):
+            script.address_update("", bad)
+
+
+def test_check_lists_the_missing_address_then_passes(tmp_path):
+    script = tool()
+    env = tmp_path / "live-test.env"
+    env.write_text(script.env_update("", APP, OWNER), encoding="utf-8")
+    found = script.problems(env)
+    assert found and "public HTTPS address" in found[0]
+    assert "unused-a" not in " ".join(found)
+    env.write_text(
+        script.address_update(env.read_text(encoding="utf-8"), "https://quiet-river.example.org"),
+        encoding="utf-8",
+    )
+    assert script.problems(env) == []
+
+
+def test_stored_database_setting_must_be_the_live_test_application_role():
+    script = tool()
+    assert script.stored_app_password(f"DWELLGROUND_DATABASE_URL={APP}\n") == "unused-a"
+    assert script.stored_app_password("") is None
+    for wrong in (OWNER, APP.replace("live_test", "dev"), "not a url at all"):
+        with pytest.raises(RuntimeError, match="unexpected") as failure:
+            script.stored_app_password(f"DWELLGROUND_DATABASE_URL={wrong}\n")
+        assert "unused" not in str(failure.value)
+
+
+def test_owner_address_comes_only_from_development_settings(auth_env):
+    script = tool()
+    with pytest.raises(RuntimeError, match="development settings"):
+        script.owner_url(auth_env.settings())
+
+
+async def test_invited_testers_are_verified_tenants_who_can_sign_in(auth_env):
+    script = tool()
+    async with factory(auth_env)() as database, database.begin():
+        first = await script.create_testers(database, 2)
+    async with factory(auth_env)() as database, database.begin():
+        more = await script.create_testers(database, 1)
+    assert sorted(first) == ["tester-01@example.org", "tester-02@example.org"]
+    assert list(more) == ["tester-03@example.org"]
+    async with factory(auth_env)() as database:
+        users = (await database.execute(select(User).where(User.email.in_(first)))).scalars()
+        assert all(user.email_verified_at is not None for user in users)
+        roles = (await database.execute(select(UserRole.role))).scalars().all()
+        assert roles == ["tenant"] * 3
+    async with auth_env.client() as client:
+        email = "tester-02@example.org"
+        response = await login(client, {"email": email, "password": first[email]})
+        assert response.status_code == 200
+
+
+async def test_reset_gives_a_new_password_and_ends_sessions(auth_env):
+    script = tool()
+    async with factory(auth_env)() as database, database.begin():
+        created = await script.create_testers(database, 1)
+    email, old = next(iter(created.items()))
+    async with auth_env.client() as client:
+        assert (await login(client, {"email": email, "password": old})).status_code == 200
+    async with factory(auth_env)() as database, database.begin():
+        new = await script.reset_tester(database, email)
+    async with factory(auth_env)() as database:
+        open_sessions = await database.scalar(
+            select(func.count()).select_from(AuthSession).where(AuthSession.revoked_at.is_(None))
+        )
+        assert open_sessions == 0
+    async with auth_env.client() as client:
+        assert (await login(client, {"email": email, "password": old})).status_code == 401
+        assert (await login(client, {"email": email, "password": new})).status_code == 200
+    async with factory(auth_env)() as database, database.begin():
+        with pytest.raises(ValueError, match="invited tester"):
+            await script.reset_tester(database, "synthetic@example.com")
+        with pytest.raises(ValueError, match="No such tester"):
+            await script.reset_tester(database, "tester-99@example.org")
+
+
+async def test_account_steps_refuse_any_database_but_the_live_test_one(auth_env, tmp_path):
+    script = tool()
+    env = tmp_path / "live-test.env"
+    owner = auth_env.database_url.get_secret_value()
+    env.write_text(f"DWELLGROUND_MIGRATION_DATABASE_URL={owner}\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="dwellground_live_test"):
+        await script.with_database(lambda database: script.create_testers(database, 1), env)
+    with pytest.raises(RuntimeError, match="setup first"):
+        await script.with_database(lambda database: None, tmp_path / "missing.env")
+
+
+def test_tester_count_is_bounded():
+    with pytest.raises(ValueError, match="between 1 and 50"):
+        tool().main(["testers", "0"])

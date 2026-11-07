@@ -113,3 +113,25 @@ def test_only_this_projects_own_test_runs_count_as_overlaps(tmp_path):
     ]
     found = release.overlapping(rows, me=8, workspace=tmp_path)
     assert found == [rows[0][2], rows[1][2]]
+
+
+def test_secret_scan_also_reads_the_live_test_settings_file(tmp_path):
+    env = tmp_path / "live-test.env"
+    env.write_text(
+        "# live test\nDWELLGROUND_ENVIRONMENT=live_test\n"
+        "DWELLGROUND_DATABASE_URL=postgresql+asyncpg://app:livepassword1@127.0.0.1:15432/db\n"
+        "DWELLGROUND_MFA_ENCRYPTION_KEY=" + "m" * 44 + "\nDWELLGROUND_API_DOCS=false\n",
+        encoding="utf-8",
+    )
+    pairs = scan.live_test_pairs(env)
+    assert [name for name, _ in pairs] == [
+        "live test database_url",
+        "live test mfa_encryption_key",
+    ]
+    assert scan.live_test_pairs(tmp_path / "missing.env") == []
+
+    class Empty:
+        model_fields = {}
+
+    names = [name for name, _ in scan.configured_secrets(Empty(), pairs)]
+    assert "live test database_url password" in names

@@ -2,9 +2,24 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 eighth delivery complete - live-test database and invited accounts
+
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 166). The full release check covers the seventh and eighth deliveries next.
+
+- **Delivered:**
+  - `scripts/live_test.py setup | address URL | check | testers N | reset EMAIL | staff --email --name --role`
+  - the separate `dwellground_live_test` database with its own least-privilege role `dwellground_live_app`, and ignored `.local/live-test/live-test.env` with separate keys and folders
+  - invited tester logins and staff passwords/setup tokens saved only in ignored files under `.local/live-test/`
+  - `assert_owned_live_test_database`, sharing the development guard's checks
+  - the secret scan also checks the live-test file
+- **New tests:** 10 cases: 9 in `tests/auth/test_live_test_tool.py` (settings file keeps keys on rerun; only a public HTTPS address is accepted; check names the missing address, then passes; the stored database setting must be the live-test role and is never echoed; the owner address comes only from development settings; invited testers are verified tenants who can sign in; reset gives a new password, ends sessions and refuses non-testers; account steps refuse any other database; tester count is bounded) and 1 secret-scan case.
+- **Checks:** 9 tool cases, then 92 cases in one run (tool, sign-out, MFA, operations, MFA key change, MFA settings and the live-test profile), 8 release-check cases; Ruff is clean; the secret scan checked 16 values (6 from the live-test file) and found none.
+- **Real local exercise:** `check` before setup asked for setup; `setup` created the database, role and settings; a rerun kept them; `check` asked for the address; with the made-up address `https://live-test.example.org` it passed; 2 testers created, one reset, one staff member invited, a non-tester reset refused; the development staff tool and `end_sessions.py` still passed their guard. An in-memory start of the real API with the live-test file (nothing exposed) reported ready as `dwellground_live_app`, returned 404 for the API reference pages and 403 for self sign-up, and signed a tester in with a `__Host-` secure cookie.
+- **Not included:** starting the API, web app and workers with the live-test file (next); the live-test database in recovery snapshots; a way for testers to receive phone codes. Nothing is exposed; no tunnel was started.
+
 ## F30 seventh delivery complete - live-test settings profile
 
-Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 165). The full release check runs after the next delivery.
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 165). The full release check covers it with the eighth delivery.
 
 - **Delivered:**
   - `DWELLGROUND_ENVIRONMENT=live_test`, which refuses to start unless secure cookies, public HTTPS origins and link origin, the separate `dwellground_live_test` database on this machine as the application role, both keys, sign-up off and API reference pages off are all in place; it lists every missing item at once and never echoes values

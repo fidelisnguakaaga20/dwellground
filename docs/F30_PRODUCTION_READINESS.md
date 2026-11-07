@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first six deliveries locally complete** (decisions 157-165, the seventh, live-test settings, by targeted checks; the sixth, session and MFA-key tools, passed the full release check `20261107T195807Z-456a567f`) on 7 November 2026: the first four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys), the fifth (runbooks and checked restore) by the full release check on commit `f2b097c` (1226 backend cases, 32 browser journeys). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first six deliveries locally complete** (decisions 157-166, the seventh and eighth, live-test settings and tools, by targeted checks; the sixth, session and MFA-key tools, passed the full release check `20261107T195807Z-456a567f`) on 7 November 2026: the first four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys), the fifth (runbooks and checked restore) by the full release check on commit `f2b097c` (1226 backend cases, 32 browser journeys). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 
@@ -117,7 +117,8 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 5. **Done:** [incident runbooks](RUNBOOKS.md) with the restore time budget, `recovery_audit.py --restore-snapshot`, and the [load-test plan](LOAD_TEST_PLAN.md) for section 40 (measured in F31) (decision 161).
 6. **Done:** sign everyone out (`end_sessions.py`) and change the MFA key without re-enrolment (`rotate_mfa_key.py`) (decision 162).
 7. **Done:** a `live_test` settings profile that refuses to start without secure cookies, public HTTPS origins, the separate live-test database as the application role, both keys, sign-up off and API reference pages off, plus the Cloudflare visitor-address header (decision 165).
-8. **Next:** server-side tools for the live-test database: create the database and roles, invited tester accounts and resets, staff provisioning and the operations tools. A full `production` profile (real email/SMS provider and a configured scanner) waits for the founder's provider choices.
+8. **Done:** `scripts/live_test.py`: the separate live-test database and role, its settings file, the public address, a start check, invited tester accounts and resets, and staff invitations (decision 166).
+9. **Next:** start the API, web app and workers with the live-test settings on this machine only, and include the live-test database in recovery snapshots. Starting a tunnel stays the founder's decision. A full `production` profile (real email/SMS provider and a configured scanner) waits for the founder's provider choices.
 
 ## Founder decisions needed later (not now)
 

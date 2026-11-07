@@ -361,7 +361,18 @@ A restore refuses any changed, cut-off or renamed copy and any wrong key or pass
 
 For a later free live test with invited, made-up tester accounts only (decision 165). Nothing here exposes the app; starting a tunnel or server is a founder decision.
 
-Set `DWELLGROUND_ENVIRONMENT=live_test` with the lines shown in `backend/.env.example`. The API then refuses to start, listing every problem, unless it has secure cookies, the public HTTPS address as its only origin and link origin, the separate `dwellground_live_test` database on this machine reached as the application role, both keys, sign-up off and the API reference pages off. Behind a Cloudflare tunnel, `DWELLGROUND_CLIENT_ADDRESS_HEADER=cf-connecting-ip` keeps each tester's sign-in limits separate. Tools for preparing that database and the invited accounts come in the next delivery.
+Set `DWELLGROUND_ENVIRONMENT=live_test` with the lines shown in `backend/.env.example`. The API then refuses to start, listing every problem, unless it has secure cookies, the public HTTPS address as its only origin and link origin, the separate `dwellground_live_test` database on this machine reached as the application role, both keys, sign-up off and the API reference pages off. Behind a Cloudflare tunnel, `DWELLGROUND_CLIENT_ADDRESS_HEADER=cf-connecting-ip` keeps each tester's sign-in limits separate. Prepare it with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/live_test.py setup
+.\.venv\Scripts\python.exe scripts/live_test.py address https://<public address>
+.\.venv\Scripts\python.exe scripts/live_test.py check
+.\.venv\Scripts\python.exe scripts/live_test.py testers 5
+.\.venv\Scripts\python.exe scripts/live_test.py reset tester-01@example.org
+.\.venv\Scripts\python.exe scripts/live_test.py staff --email admin@example.org --name "Live Admin" --role privileged_administrator
+```
+
+Logins, staff passwords and setup tokens are saved only in ignored files under `.local/live-test/`; nothing secret is printed. Starting the servers with these settings comes in the next delivery.
 
 ## Database roles
 
