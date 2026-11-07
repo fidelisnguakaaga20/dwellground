@@ -105,9 +105,28 @@ def junit_summary(path: Path) -> dict:
     return totals
 
 
+TEST_RUN = re.compile(r"(-m pytest\b|browser_check\.py)", re.IGNORECASE)
+
+
+def overlapping(rows, me: int, workspace: Path = WORKSPACE) -> list[str]:
+    """This project's own Python processes running pytest or the browser check.
+
+    ``rows`` are (process id, executable path, command line). Shells that merely mention
+    pytest, and other projects' test runs, are not this project's and are ignored.
+    """
+    root = str(workspace).replace("\\", "/").lower().rstrip("/") + "/"
+    found = []
+    for pid, executable, command in rows:
+        path = (executable or "").replace("\\", "/").lower()
+        if pid == me or not path.startswith(root):
+            continue
+        if Path(path).name.startswith("python") and TEST_RUN.search(command or ""):
+            found.append(command)
+    return found
+
+
 def other_test_processes() -> list[str]:
-    """Command lines of other pytest or browser-check processes; overlaps break runs."""
-    me = os.getpid()
+    """Earlier test runs still using the test databases; overlaps cause false failures."""
     if os.name == "nt":
         output = subprocess.run(
             [
@@ -115,8 +134,8 @@ def other_test_processes() -> list[str]:
                 "-NoProfile",
                 "-Command",
                 (
-                    "Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine "
-                    "| ConvertTo-Json -Compress"
+                    "Get-CimInstance Win32_Process | "
+                    "Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress"
                 ),
             ],
             capture_output=True,
@@ -127,22 +146,19 @@ def other_test_processes() -> list[str]:
             timeout=60,
         ).stdout
         rows = [
-            (row["ProcessId"], row.get("CommandLine") or "")
+            (row["ProcessId"], row.get("ExecutablePath"), row.get("CommandLine"))
             for row in json.loads(output)
         ]
     else:
         output = subprocess.run(
             ["ps", "-eo", "pid=,args="], capture_output=True, text=True, check=True
         ).stdout
-        rows = [
-            (int(line.split(None, 1)[0]), line.split(None, 1)[1])
-            for line in output.splitlines()
-            if len(line.split(None, 1)) == 2
-        ]
-    pattern = re.compile(
-        r"(-m pytest|pytest\.exe|browser_check\.py|playwright)", re.IGNORECASE
-    )
-    return [command for pid, command in rows if pid != me and pattern.search(command)]
+        rows = []
+        for line in output.splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2:
+                rows.append((int(parts[0]), parts[1].split(None, 1)[0], parts[1]))
+    return overlapping(rows, os.getpid())
 
 
 def port_open(port: int) -> bool:

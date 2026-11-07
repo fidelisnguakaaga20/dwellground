@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
 from pydantic import SecretStr
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
@@ -98,14 +97,19 @@ def test_secret_scan_includes_database_passwords_and_ignores_short_values():
     assert names == ["database_url", "database_url password", "phone_otp_key"]
 
 
-@pytest.mark.parametrize("command", ["python -m pytest -q", "C:/x/pytest.exe", "browser_check.py"])
-def test_overlapping_test_processes_are_recognised(monkeypatch, command):
-    rows = [{"ProcessId": 1, "CommandLine": command}, {"ProcessId": 2, "CommandLine": "node x"}]
-
-    def fake_run(*args, **kwargs):
-        if release.os.name == "nt":
-            return SimpleNamespace(stdout=json.dumps(rows))
-        return SimpleNamespace(stdout=f"1 {command}\n2 node x\n")
-
-    monkeypatch.setattr(release.subprocess, "run", fake_run)
-    assert release.other_test_processes() == [command]
+def test_only_this_projects_own_test_runs_count_as_overlaps(tmp_path):
+    venv = str(tmp_path / ".venv/Scripts/python.exe")
+    rows = [
+        (1, venv, f"{venv} -m pytest -q tests/auth"),
+        (2, venv, f"{venv} scripts/browser_check.py"),
+        (3, venv, f"{venv} scripts/release_check.py"),
+        # A shell whose command text mentions pytest is not a test run.
+        (4, "C:/Program Files/Git/bin/bash.exe", "bash -c 'ps | grep -m pytest'"),
+        # Another project's test run uses its own databases.
+        (5, "C:/other/.venv/Scripts/python.exe", "python -m pytest"),
+        (6, str(tmp_path / "node.exe"), "node -m pytest"),
+        (7, None, None),
+        (8, venv, f"{venv} -m pytest -q"),
+    ]
+    found = release.overlapping(rows, me=8, workspace=tmp_path)
+    assert found == [rows[0][2], rows[1][2]]
