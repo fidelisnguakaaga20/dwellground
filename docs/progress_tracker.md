@@ -4,7 +4,7 @@ Last updated: 7 November 2026 (Africa/Lagos).
 
 ## F30 sixth delivery complete - sign everyone out and change the MFA key
 
-Status: **locally complete and verified with targeted checks on 7 November 2026** (decisions 162-163). See [the runbooks](RUNBOOKS.md). The full release check runs on this commit next.
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decisions 162-163). See [the runbooks](RUNBOOKS.md). The first full release check (`20261107T180404Z-07fea8a1` on `07fea8a`) passed all 1237 backend cases, Ruff, the secret scan and the frontend checks, but 1 of 32 browser journeys failed: the web proxy hit `socket hang up` on two requests because the API and proxy both dropped idle connections after 5 seconds. The API now keeps idle connections for 75 seconds (decision 164) and the full release check runs again on that commit.
 
 - **Delivered:**
   - `scripts/end_sessions.py [--scope all|staff] [--apply]`: counts active signed-in sessions; with `--apply` ends them in one transaction, with one sign-out-everywhere audit entry per person

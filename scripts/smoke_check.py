@@ -78,6 +78,10 @@ def temporary_servers(environment_overrides=None):
                     "127.0.0.1",
                     "--port",
                     "8000",
+                    # Outlast the web proxy's idle connections so it never reuses
+                    # one the API is closing (decision 164).
+                    "--timeout-keep-alive",
+                    "75",
                 ],
                 cwd=WORKSPACE,
                 stdout=api_log,

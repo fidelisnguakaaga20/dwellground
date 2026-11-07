@@ -45,7 +45,7 @@ The local role owns this development cluster. It is not a production credential 
 Start the API in one terminal:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000 --timeout-keep-alive 75
 ```
 
 Start the frontend in another:
