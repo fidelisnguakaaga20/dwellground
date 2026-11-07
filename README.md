@@ -301,6 +301,12 @@ if ($null -eq $dwellgroundSnapshot) { throw 'No completed F11 snapshot found.' }
 .\.venv\Scripts\python.exe scripts/recovery_audit.py --verify-snapshot $dwellgroundSnapshot.FullName
 ```
 
+To restore a snapshot's database as well (for example one decrypted from an off-device copy), use `--restore-snapshot`. It restores into a new `dwellground_recovery_<id>` database and a fresh drill folder, checks counts, history and media references, and prints per-phase timings; add `--keep` to keep the checked database for switch-over. See [the runbooks](docs/RUNBOOKS.md#restore-from-backup).
+
+```powershell
+.\.venv\Scripts\python.exe scripts/recovery_audit.py --restore-snapshot .local/recovery/<snapshot-folder>
+```
+
 Offline verification checks artifact hashes and rehearses media restoration into another fresh private drill folder; it does not claim a new database restore. The capture command above exercises both database and media restoration. Old F10 snapshots lack the catalog/media artifacts. Local recovery supports up to 10,000 media files and 1 GiB media data, bounded by the existing per-file limits. Drill folders are retained privately for inspection; there is no automatic retention/deletion policy. See [F11 scope and limits](docs/F11_MEDIA_RECOVERY.md).
 
 This verifies only the guarded development cluster, checks durability/schema/lifecycle/file integrity, temporarily uses the amcheck extension for heap/index checks, then removes it if the tool created it. F11 snapshots under ignored `.local/recovery/` contain source/lock files, private configuration, a PostgreSQL dump, original/derivative media bytes and integrity manifests. They must never be committed or shared. A fresh randomly named project recovery database is created solely for restoration and row-fingerprint comparison, then dropped only after checking its identity. No existing database is overwritten. Rows and file references use one exported PostgreSQL snapshot under table write locks. Media is restored only into a fresh ignored `.local/recovery-drills/<uuid>/` folder and checked against the disposable restored database. Retained files and canonical UUID orphans are preserved; no live file or database is overwritten. Successful snapshots have an atomic `snapshot.json` catalog covering all artifacts. Failed/incomplete snapshots have no success catalog. These same-disk copies are private and unencrypted; they do not provide managed/off-device backup or a production recovery guarantee.

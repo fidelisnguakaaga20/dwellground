@@ -1,6 +1,9 @@
 """Audit/snapshot/restore only DWELLGROUND's guarded local development database.
 
 Stop the project's API/worker before --backup-restore for a quiescent snapshot.
+--restore-snapshot DIRECTORY restores an existing sealed snapshot (for example one
+decrypted by offsite_backup.py restore) into a fresh recovery database and drill
+folder, checks it and times each phase; --keep leaves that database for switch-over.
 Never prints row contents, database URLs or passwords.
 """
 
@@ -12,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 import zipfile
 from contextlib import asynccontextmanager
@@ -22,6 +26,7 @@ WORKSPACE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WORKSPACE / "backend"))
 
 from app.core.config import Settings
+from app.core.database import migration_heads
 from app.models import Base
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
@@ -204,6 +209,11 @@ async def locked_source(engine):
             yield connection, snapshot
 
 
+# A pilot-sized dump or restore takes minutes, not seconds. Two hours keeps one stuck
+# step inside the 8-hour recovery target while still stopping a hung process.
+PG_TIMEOUT_SECONDS = 2 * 60 * 60
+
+
 def run_pg(binary, arguments, environment):
     completed = subprocess.run(
         [str(binary), *arguments],
@@ -212,7 +222,7 @@ def run_pg(binary, arguments, environment):
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=120,
+        timeout=PG_TIMEOUT_SECONDS,
         creationflags=NO_WINDOW,
         check=False,
     )
@@ -471,6 +481,187 @@ async def audit(settings, engine):
     return result
 
 
+def on_project_cluster(actual):
+    return Path(actual).resolve() == (WORKSPACE / ".local/postgres/data").resolve()
+
+
+@asynccontextmanager
+async def fresh_restored_database(
+    settings, backup, environment, binaries, *, keep=False
+):
+    """Restore a dump into a newly created dwellground_recovery_<hex> database.
+
+    Never overwrites an existing database. The database is dropped afterwards unless
+    keep is set and every check inside the block passed.
+    """
+    name = "dwellground_recovery_" + uuid.uuid4().hex[:12]
+    url = make_url(settings.database_url.get_secret_value())
+    admin = create_async_engine(
+        url.set(database="postgres"), poolclass=NullPool, isolation_level="AUTOCOMMIT"
+    )
+    restored = None
+    created_oid = None
+    kept = False
+    try:
+        async with admin.connect() as connection:
+            if not on_project_cluster(
+                await connection.scalar(text("SHOW data_directory"))
+            ):
+                raise RuntimeError("Refusing restore on a foreign cluster.")
+            if await connection.scalar(
+                text("SELECT oid FROM pg_database WHERE datname=:name"), {"name": name}
+            ):
+                raise RuntimeError(
+                    "Refusing to overwrite an existing recovery database."
+                )
+            await connection.execute(
+                text(f'CREATE DATABASE "{name}" TEMPLATE template0')
+            )
+            created_oid = await connection.scalar(
+                text("SELECT oid FROM pg_database WHERE datname=:name"), {"name": name}
+            )
+        await asyncio.to_thread(
+            run_pg,
+            binaries / "pg_restore.exe",
+            [
+                "--exit-on-error",
+                "--no-owner",
+                "--no-privileges",
+                "--no-password",
+                "-d",
+                name,
+                str(backup),
+            ],
+            {**environment, "PGDATABASE": name},
+        )
+        restored = create_async_engine(url.set(database=name), poolclass=NullPool)
+        yield name, restored
+        kept = keep
+    finally:
+        if restored is not None:
+            await restored.dispose()
+        try:
+            if created_oid is not None and not kept:
+                async with admin.connect() as connection:
+                    actual = await connection.scalar(text("SHOW data_directory"))
+                    oid = await connection.scalar(
+                        text("SELECT oid FROM pg_database WHERE datname=:name"),
+                        {"name": name},
+                    )
+                    if not on_project_cluster(actual) or oid != created_oid:
+                        raise RuntimeError(
+                            "Recovery database identity changed; refusing cleanup."
+                        )
+                    await connection.execute(text(f'DROP DATABASE "{name}"'))
+        finally:
+            await admin.dispose()
+
+
+async def check_restored_history(restored):
+    async with AsyncSession(restored) as database, database.begin():
+        if await pilot_history_findings(database):
+            raise RuntimeError(
+                "Restored pilot decision history failed integrity checks."
+            )
+        if await evidence_policy_history_findings(database):
+            raise RuntimeError(
+                "Restored evidence policy history failed integrity checks."
+            )
+        if await evidence_history_findings(database):
+            raise RuntimeError(
+                "Restored evidence document history failed integrity checks."
+            )
+        if await evidence_scan_findings(database):
+            raise RuntimeError(
+                "Restored evidence scan history failed integrity checks."
+            )
+        if await evidence_render_findings(database):
+            raise RuntimeError(
+                "Restored evidence derivative history failed integrity checks."
+            )
+        if await area_findings(database):
+            raise RuntimeError(
+                "Restored area observation history failed integrity checks."
+            )
+
+
+def recorded_counts(directory, catalog):
+    """Table/row counts the sealing drill recorded, cross-checked against the catalog."""
+    path = directory / "audit.json"
+    if not path.exists():
+        return None
+    file_record(path, 64 * 1024)  # a regular, bounded file
+    try:
+        drill = json.loads(path.read_text(encoding="utf-8"))["backup_restore"]
+        counts = (int(drill["restored_tables"]), int(drill["restored_rows"]))
+        digest = drill["backup_sha256"]
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("The snapshot's audit record is unreadable.") from None
+    if digest != catalog.files["development.dump"].sha256:
+        raise ValueError("The snapshot's audit record names a different dump.")
+    return counts
+
+
+async def restore_snapshot(settings, directory, environment, binaries, *, keep=False):
+    """Restore a sealed snapshot into a fresh recovery database and drill folder."""
+    started = time.monotonic()
+    timings = {}
+    catalog = await asyncio.to_thread(verify_snapshot, directory)
+    recorded = recorded_counts(directory, catalog)
+    timings["verify_seconds"] = round(time.monotonic() - started, 1)
+    phase = time.monotonic()
+    async with fresh_restored_database(
+        settings, directory / "development.dump", environment, binaries, keep=keep
+    ) as (name, restored):
+        timings["database_restore_seconds"] = round(time.monotonic() - phase, 1)
+        phase = time.monotonic()
+        restored_fingerprint = await fingerprint(restored)
+        counts = (
+            len(restored_fingerprint),
+            sum(item["rows"] for item in restored_fingerprint.values()),
+        )
+        if recorded is not None and counts != recorded:
+            raise RuntimeError(
+                "Restored table or row counts differ from the snapshot record."
+            )
+        await check_restored_history(restored)
+        async with restored.connect() as connection:
+            versions = set(
+                (
+                    await connection.execute(
+                        text("SELECT version_num FROM alembic_version")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        timings["integrity_check_seconds"] = round(time.monotonic() - phase, 1)
+        phase = time.monotonic()
+        drill = fresh_drill_path()
+        restored_manifest = await asyncio.to_thread(restore_media, directory, drill)
+        async with restored.connect() as target:
+            verify_restored_references(
+                restored_manifest, await media_references(target)
+            )
+        timings["media_restore_seconds"] = round(time.monotonic() - phase, 1)
+    timings["total_seconds"] = round(time.monotonic() - started, 1)
+    return {
+        "snapshot_artifacts_verified": True,
+        "database_restore_exercised": True,
+        "restored_tables": counts[0],
+        "restored_rows": counts[1],
+        "counts_match_snapshot_record": None if recorded is None else True,
+        "history_integrity_checks": "passed",
+        "schema_current": versions == migration_heads(),
+        "restored_media_files": len(restored_manifest.files),
+        "restored_media_references_match": True,
+        "media_drill_id": drill.name,
+        "recovery_database": name if keep else None,
+        "recovery_database_kept": keep,
+        "timings": timings,
+    }
+
+
 async def backup_restore(settings, engine, directory, environment, binaries):
     # The public CLI has already checked development DB ownership. The lock is
     # held through the dump/file capture and drill; never start API/worker here.
@@ -495,75 +686,15 @@ async def capture_restore(
         environment,
     )
     backup.chmod(0o600)
-    name = "dwellground_recovery_" + uuid.uuid4().hex[:12]
-    url = make_url(settings.database_url.get_secret_value())
-    admin = create_async_engine(
-        url.set(database="postgres"), poolclass=NullPool, isolation_level="AUTOCOMMIT"
-    )
-    restored = None
-    created_oid = None
-    try:
-        async with admin.connect() as connection:
-            actual = await connection.scalar(text("SHOW data_directory"))
-            if Path(actual).resolve() != (WORKSPACE / ".local/postgres/data").resolve():
-                raise RuntimeError("Refusing restore on a foreign cluster.")
-            if await connection.scalar(
-                text("SELECT oid FROM pg_database WHERE datname=:name"), {"name": name}
-            ):
-                raise RuntimeError(
-                    "Refusing to overwrite an existing recovery database."
-                )
-            await connection.execute(
-                text(f'CREATE DATABASE "{name}" TEMPLATE template0')
-            )
-            created_oid = await connection.scalar(
-                text("SELECT oid FROM pg_database WHERE datname=:name"), {"name": name}
-            )
-        target_environment = {**environment, "PGDATABASE": name}
-        await asyncio.to_thread(
-            run_pg,
-            binaries / "pg_restore.exe",
-            [
-                "--exit-on-error",
-                "--no-owner",
-                "--no-privileges",
-                "--no-password",
-                "-d",
-                name,
-                str(backup),
-            ],
-            target_environment,
-        )
-        restored = create_async_engine(url.set(database=name), poolclass=NullPool)
+    async with fresh_restored_database(settings, backup, environment, binaries) as (
+        _,
+        restored,
+    ):
         if await fingerprint(restored) != expected:
             raise RuntimeError(
                 "Restored row fingerprints differ from the quiescent snapshot."
             )
-        async with AsyncSession(restored) as database, database.begin():
-            if await pilot_history_findings(database):
-                raise RuntimeError(
-                    "Restored pilot decision history failed integrity checks."
-                )
-            if await evidence_policy_history_findings(database):
-                raise RuntimeError(
-                    "Restored evidence policy history failed integrity checks."
-                )
-            if await evidence_history_findings(database):
-                raise RuntimeError(
-                    "Restored evidence document history failed integrity checks."
-                )
-            if await evidence_scan_findings(database):
-                raise RuntimeError(
-                    "Restored evidence scan history failed integrity checks."
-                )
-            if await evidence_render_findings(database):
-                raise RuntimeError(
-                    "Restored evidence derivative history failed integrity checks."
-                )
-            if await area_findings(database):
-                raise RuntimeError(
-                    "Restored area observation history failed integrity checks."
-                )
+        await check_restored_history(restored)
         drill = fresh_drill_path()
         restored_manifest = await asyncio.to_thread(restore_media, directory, drill)
         async with restored.connect() as target:
@@ -572,56 +703,78 @@ async def capture_restore(
             )
         if await asyncio.to_thread(inventory_media, settings, references) != manifest:
             raise RuntimeError("Media changed before the recovery drill finished.")
-        # Do not emit completion here: heap/index checks and audit must finish.
-        return {
-            "source_files": source_count,
-            "restored_tables": len(expected),
-            "restored_rows": sum(item["rows"] for item in expected.values()),
-            "row_fingerprints_match": True,
-            "restored_media_files": len(manifest.files),
-            "restored_media_bytes": sum(item.size for item in manifest.files.values()),
-            "restored_media_references_match": True,
-            "preserved_orphan_files": sum(
-                not item.referenced for item in manifest.files.values()
-            ),
-            "media_drill_id": drill.name,
-            "backup_sha256": file_record(backup).sha256,
-        }
-    finally:
-        if restored is not None:
-            await restored.dispose()
-        try:
-            if created_oid is not None:
-                async with admin.connect() as connection:
-                    actual = await connection.scalar(text("SHOW data_directory"))
-                    oid = await connection.scalar(
-                        text("SELECT oid FROM pg_database WHERE datname=:name"),
-                        {"name": name},
-                    )
-                    if (
-                        Path(actual).resolve()
-                        != (WORKSPACE / ".local/postgres/data").resolve()
-                        or oid != created_oid
-                    ):
-                        raise RuntimeError(
-                            "Recovery database identity changed; refusing cleanup."
-                        )
-                    await connection.execute(text(f'DROP DATABASE "{name}"'))
-        finally:
-            await admin.dispose()
+    # Do not emit completion here: heap/index checks and audit must finish.
+    return {
+        "source_files": source_count,
+        "restored_tables": len(expected),
+        "restored_rows": sum(item["rows"] for item in expected.values()),
+        "row_fingerprints_match": True,
+        "restored_media_files": len(manifest.files),
+        "restored_media_bytes": sum(item.size for item in manifest.files.values()),
+        "restored_media_references_match": True,
+        "preserved_orphan_files": sum(
+            not item.referenced for item in manifest.files.values()
+        ),
+        "media_drill_id": drill.name,
+        "backup_sha256": file_record(backup).sha256,
+    }
+
+
+def snapshot_directory(value):
+    root = WORKSPACE / ".local/recovery"
+    directory = Path(value).resolve()
+    if directory.parent != root.resolve() or not root.resolve().is_relative_to(
+        WORKSPACE / ".local"
+    ):
+        raise ValueError("Select a direct project-owned recovery snapshot directory.")
+    return directory
+
+
+def pg_environment(url):
+    return {
+        **os.environ,
+        "PGHOST": "127.0.0.1",
+        "PGPORT": "15432",
+        "PGUSER": url.username,
+        "PGPASSWORD": url.password,
+        "PGDATABASE": "dwellground_dev",
+        "PGCONNECT_TIMEOUT": "5",
+    }
 
 
 async def main(arguments):
+    if getattr(arguments, "keep", False) and not getattr(
+        arguments, "restore_snapshot", None
+    ):
+        raise ValueError("--keep applies only to --restore-snapshot.")
+    if getattr(arguments, "restore_snapshot", None):
+        directory = snapshot_directory(arguments.restore_snapshot)
+        await asyncio.to_thread(verify_snapshot, directory)
+        settings = Settings()
+        if settings.database_url is None:
+            raise RuntimeError(
+                "Configure the project-owned development database first."
+            )
+        url = make_url(settings.database_url.get_secret_value())
+        if (url.host, url.port, url.username) != ("127.0.0.1", 15432, "dwellground"):
+            raise RuntimeError("Unexpected local database role.")
+        engine = create_async_engine(url, poolclass=NullPool)
+        try:
+            await assert_owned_staff_database(settings, engine)
+        finally:
+            await engine.dispose()
+        result = await restore_snapshot(
+            settings,
+            directory,
+            pg_environment(url),
+            Path(arguments.pg_bin).resolve(),
+            keep=arguments.keep,
+        )
+        print(json.dumps(result, indent=2))
+        return
     if arguments.verify_snapshot:
         # Offline verification does not read configuration or open a DB connection.
-        root = WORKSPACE / ".local/recovery"
-        directory = Path(arguments.verify_snapshot).resolve()
-        if directory.parent != root.resolve() or not root.resolve().is_relative_to(
-            WORKSPACE / ".local"
-        ):
-            raise ValueError(
-                "Select a direct project-owned recovery snapshot directory."
-            )
+        directory = snapshot_directory(arguments.verify_snapshot)
         verify_snapshot(directory)
         drill = fresh_drill_path()
         manifest = restore_media(directory, drill)
@@ -649,15 +802,7 @@ async def main(arguments):
         if url.username != "dwellground":
             raise RuntimeError("Unexpected local database role.")
         binaries = Path(arguments.pg_bin).resolve()
-        environment = {
-            **os.environ,
-            "PGHOST": "127.0.0.1",
-            "PGPORT": "15432",
-            "PGUSER": url.username,
-            "PGPASSWORD": url.password,
-            "PGDATABASE": "dwellground_dev",
-            "PGCONNECT_TIMEOUT": "5",
-        }
+        environment = pg_environment(url)
         directory = None
         if arguments.backup_restore:
             directory = (
@@ -725,6 +870,12 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backup-restore", action="store_true")
     mode.add_argument("--verify-snapshot", metavar="DIRECTORY")
+    mode.add_argument("--restore-snapshot", metavar="DIRECTORY")
+    parser.add_argument(
+        "--keep",
+        action="store_true",
+        help="with --restore-snapshot: keep the checked recovery database for switch-over",
+    )
     parser.add_argument("--pg-bin", default=r"C:\Program Files\PostgreSQL\18\bin")
     try:
         asyncio.run(main(parser.parse_args()))

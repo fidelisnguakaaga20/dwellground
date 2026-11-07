@@ -2,6 +2,35 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 fifth delivery complete - incident runbooks and checked restore
+
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 161). See [the runbooks](RUNBOOKS.md), [the load-test plan](LOAD_TEST_PLAN.md) and [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check runs on this commit next.
+
+- **Delivered:**
+  - `docs/RUNBOOKS.md`: runbooks for site down, database unreachable, restore from backup (with an 8-hour time budget), stuck jobs, scanner down, missing backups, retention, full disk, suspected data breach, exposed secrets (a rotation table per secret), lost devices, bad releases, a monthly restore drill, known gaps and an incident record
+  - `recovery_audit.py --restore-snapshot DIRECTORY [--keep]`: restores a sealed or decrypted snapshot into a fresh recovery database and drill folder, checks it and prints per-phase timings
+  - one shared guarded fresh-database helper for the capture drill and the new restore
+  - database tool steps stop after 2 hours instead of 2 minutes
+  - `offsite_backup.py restore` now points to `--restore-snapshot`
+  - `docs/LOAD_TEST_PLAN.md` for the SRS section 40 measurement in F31
+- **New tests:** 10 cases on real sealed snapshots of the auth test database:
+  - a full restore: 91 tables, counts match the record, history checks pass, schema current, no recovery database left, no row contents printed
+  - a kept database holds the restored rows
+  - a damaged dump is refused before any database is created
+  - changed counts, a different dump or an unreadable record are refused, and nothing is kept
+  - a missing record still restores, but says the counts were not compared
+  - failed restore or media steps never keep a database, even with `--keep`
+  - the command refuses a foreign folder before reading any configuration, and refuses `--keep` alone
+- **Checks:** 94 targeted backend cases passed on the final code: 82 from the new file, both media-recovery files, the off-device backup file and the operations check file, plus 12 restore and recovery cases in six other files that call the shared helper. Ruff is clean. A first combined run listed an auth file after non-auth files and 4 operations cases could not find their fixture (the known ordering effect); with auth files grouped, as the release check does, all passed.
+- **Real local exercise (timed):** with the preview stopped, the chain ran in 16 seconds, all on the development database with the stand-in key:
+  - snapshot `20261107T140712Z-70b6110e`
+  - encrypted to `.local/offsite-standin` (1,593,703 bytes)
+  - decrypted, with 8 files matching
+  - restored with `--restore-snapshot`: 91 tables, 37 rows, counts matching the record, history checks passed, schema current; database restore 2.5 s, checks 0.5 s
+
+  The preview was restored. These timings show the steps work; they do not show the 8-hour target at pilot size (F31).
+- **Not included:** switch-over is still manual; the tools accept only the local cluster until production settings; there is no tool that ends every session at once and no MFA-key re-encryption; no load test has run.
+
 ## F30 fourth delivery complete - separate database roles
 
 Status: **locally complete and verified on 7 November 2026** (decision 160). See [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check `20261107T121923Z-0ca096e2` on commit `0ca096e` then passed every step: preflight, Ruff, the secret scan, frontend lint/types/build, 1216 backend cases in 11 groups (none failed, errored or skipped), all 32 browser journeys and both reports (exit 0). It took about 1 hour 40 minutes (13:19-14:57). The normal preview was restored afterwards.

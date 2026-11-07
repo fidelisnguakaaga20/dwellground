@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first four deliveries locally complete** (decisions 157-160) on 7 November 2026: all four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first five deliveries locally complete** (decisions 157-161) on 7 November 2026: the first four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys), the fifth (runbooks and checked restore) by targeted checks, with the full release check following. This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 
@@ -66,11 +66,11 @@ The pilot serves two Abuja areas and a small team, so the recommendation favours
 | Rolling period | 35 days (the published retention schedule), then deleted automatically |
 | Drill | Monthly restore into a fresh disposable database and folder, with the existing digest checks; results recorded |
 
-**Tooling (third delivery):** `scripts/offsite_backup.py seal` encrypts a sealed snapshot to the founder's public key (X25519, HKDF-SHA256, AES-256-GCM in authenticated 1 MiB chunks). The server holds only the public key, so it can write backups but never read them; `restore` needs the passphrase-protected private key, refuses any altered, cut-off or renamed copy and keeps nothing from a refused attempt; `prune --apply` keeps 35 days and always the newest copy; `ops_check.py --offsite` alerts when the newest copy is missing or older than 24 hours. Nightly in the pilot: `recovery_audit.py --backup-restore`, then `seal` into a folder synchronised to the backup provider, then `prune --apply`. Founder steps before real use: choose the backup provider, run `keygen` on the founder's own device (not the server) and keep the private key and passphrase in two safe places; a lost key means those backups cannot be restored.
+**Tooling (third delivery):** `scripts/offsite_backup.py seal` encrypts a sealed snapshot to the founder's public key (X25519, HKDF-SHA256, AES-256-GCM in authenticated 1 MiB chunks). The server holds only the public key, so it can write backups but never read them; `restore` needs the passphrase-protected private key, refuses any altered, cut-off or renamed copy and keeps nothing from a refused attempt; `prune --apply` keeps 35 days and always the newest copy; `ops_check.py --offsite` alerts when the newest copy is missing or older than 24 hours. To restore, `restore` decrypts the copy and `recovery_audit.py --restore-snapshot` (fifth delivery) restores and checks its database and media in fresh copies, with timings. Nightly in the pilot: `recovery_audit.py --backup-restore`, then `seal` into a folder synchronised to the backup provider, then `prune --apply`. Founder steps before real use: choose the backup provider, run `keygen` on the founder's own device (not the server) and keep the private key and passphrase in two safe places; a lost key means those backups cannot be restored.
 
 Privacy rule for restores: files deleted under the retention schedule are recorded in `media_erasures`. After any restore, the retention job runs before the service reopens, so its sweep removes any restored file whose deletion was already recorded. Data erased in production leaves the backups within 35 days.
 
-## Incident runbooks (summary; full steps in a later delivery)
+## Incident runbooks (summary; full steps in [RUNBOOKS.md](RUNBOOKS.md))
 
 | Incident | First steps |
 |---|---|
@@ -110,8 +110,8 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 2. **Done:** tracked release check replacing the untracked helper scripts (decision 158).
 3. **Done:** encrypted off-device backup tooling, tested with a stand-in destination folder (decision 159).
 4. **Done:** separate database roles (decision 160).
-5. **Next: full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
-6. **Production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
+5. **Done:** [incident runbooks](RUNBOOKS.md) with the restore time budget, `recovery_audit.py --restore-snapshot`, and the [load-test plan](LOAD_TEST_PLAN.md) for section 40 (measured in F31) (decision 161).
+6. **Next, needs the hosting and provider choices: production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
 
 ## Founder decisions needed later (not now)
 

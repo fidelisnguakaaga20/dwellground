@@ -499,8 +499,9 @@ def main(argv=None):
                 f".local/recovery/{result['restored']}; every digest matched."
             )
             print(
-                "Next: scripts/recovery_audit.py --verify-snapshot on that folder for the "
-                "media drill, then restore the database into a fresh recovery database."
+                "Next: scripts/recovery_audit.py --restore-snapshot on that folder restores "
+                "the database and media into a fresh recovery database and drill folder "
+                "(add --keep to switch over to it). See docs/RUNBOOKS.md."
             )
         else:
             if arguments.keep_days < 1:
