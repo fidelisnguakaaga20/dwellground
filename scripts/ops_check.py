@@ -78,7 +78,9 @@ async def run(arguments) -> int:
         factory = async_sessionmaker(engine, expire_on_commit=False)
         async with factory() as database:
             result = await operations.status(
-                database, None if arguments.no_backups else SNAPSHOTS
+                database,
+                None if arguments.no_backups else SNAPSHOTS,
+                offsite=Path(arguments.offsite) if arguments.offsite else None,
             )
     finally:
         await engine.dispose()
@@ -102,6 +104,11 @@ async def run(arguments) -> int:
         if not arguments.no_backups:
             age = result["backup_age_hours"]
             print(f"  newest snapshot age: {'none' if age is None else f'{age} hours'}")
+        if arguments.offsite:
+            age = result["offsite_age_hours"]
+            print(
+                f"  newest off-device copy age: {'none' if age is None else f'{age} hours'}"
+            )
         if result["attention"]:
             print("Attention needed:")
             for line in result["attention"]:
@@ -117,6 +124,11 @@ if __name__ == "__main__":
     parser.add_argument("--api", help="Also check this API origin's readiness endpoint")
     parser.add_argument(
         "--no-backups", action="store_true", help="Skip the local snapshot age check"
+    )
+    parser.add_argument(
+        "--offsite",
+        metavar="FOLDER",
+        help="Also check the newest encrypted off-device copy in this folder",
     )
     parser.add_argument(
         "--test-database",

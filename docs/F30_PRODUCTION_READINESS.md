@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first and second deliveries locally complete; both verified by the full release check on 7 November 2026** (decisions 157-158). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first three deliveries locally complete** (decisions 157-159): the first two verified by the full release check, the third (encrypted off-device backups) by targeted checks on 7 November 2026. This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 
@@ -16,6 +16,7 @@ Status: **first and second deliveries locally complete; both verified by the ful
 - Retention job with a count-only report (`scripts/retention_worker.py`).
 - `scripts/ops_check.py` (first delivery), described below.
 - `scripts/release_check.py` (second delivery): one command for every release check, described under Release process.
+- `scripts/offsite_backup.py` (third delivery): encrypted off-device copies of sealed snapshots, described under Backups.
 
 ## Operations check (this delivery)
 
@@ -65,6 +66,8 @@ The pilot serves two Abuja areas and a small team, so the recommendation favours
 | Rolling period | 35 days (the published retention schedule), then deleted automatically |
 | Drill | Monthly restore into a fresh disposable database and folder, with the existing digest checks; results recorded |
 
+**Tooling (third delivery):** `scripts/offsite_backup.py seal` encrypts a sealed snapshot to the founder's public key (X25519, HKDF-SHA256, AES-256-GCM in authenticated 1 MiB chunks). The server holds only the public key, so it can write backups but never read them; `restore` needs the passphrase-protected private key, refuses any altered, cut-off or renamed copy and keeps nothing from a refused attempt; `prune --apply` keeps 35 days and always the newest copy; `ops_check.py --offsite` alerts when the newest copy is missing or older than 24 hours. Nightly in the pilot: `recovery_audit.py --backup-restore`, then `seal` into a folder synchronised to the backup provider, then `prune --apply`. Founder steps before real use: choose the backup provider, run `keygen` on the founder's own device (not the server) and keep the private key and passphrase in two safe places; a lost key means those backups cannot be restored.
+
 Privacy rule for restores: files deleted under the retention schedule are recorded in `media_erasures`. After any restore, the retention job runs before the service reopens, so its sweep removes any restored file whose deletion was already recorded. Data erased in production leaves the backups within 35 days.
 
 ## Incident runbooks (summary; full steps in a later delivery)
@@ -105,9 +108,10 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 
 1. **Done:** operations check and this readiness design (decision 157).
 2. **Done:** tracked release check replacing the untracked helper scripts (decision 158).
-3. **Next: separate database roles and encrypted off-device backup tooling:** migration/application/read-only roles, and encryption plus copy of the existing snapshot format, tested locally with a stand-in destination folder.
-4. **Full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
-5. **Production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
+3. **Done:** encrypted off-device backup tooling, tested with a stand-in destination folder (decision 159).
+4. **Next: separate database roles** (migration owner, application, read-only), with the full release check.
+5. **Full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
+6. **Production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
 
 ## Founder decisions needed later (not now)
 

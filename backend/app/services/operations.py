@@ -32,6 +32,8 @@ RETENTION_SLACK = timedelta(days=2)
 # SRS section 40: recovery point at most 24 hours under the initial backup arrangement.
 BACKUP_RECOVERY_POINT = timedelta(hours=24)
 SNAPSHOT_NAME = re.compile(r"^(\d{8}T\d{6}Z)-[a-f0-9]{8}$")
+# Encrypted off-device copies made by scripts/offsite_backup.py (decision 159).
+OFFSITE_NAME = re.compile(r"^(\d{8}T\d{6}Z)-[a-f0-9]{8}\.dgbk$")
 
 
 @dataclass(frozen=True)
@@ -143,13 +145,22 @@ async def queue_status(database, queue: Queue, moment: datetime) -> dict[str, in
     return dict(zip(keys, (int(value) for value in row), strict=True))
 
 
-def latest_backup(root: Path, moment: datetime) -> float | None:
-    """Hours since the newest sealed local snapshot, or None when there is none."""
+def latest_backup(root: Path, moment: datetime, *, offsite: bool = False) -> float | None:
+    """Hours since the newest sealed local snapshot, or None when there is none.
+
+    With ``offsite``, the newest complete encrypted copy in a destination folder instead;
+    partial uploads are hidden dot files and never count.
+    """
     newest = None
     if root.is_dir():
         for entry in root.iterdir():
-            match = SNAPSHOT_NAME.match(entry.name)
-            if not match or not entry.is_dir() or not (entry / "snapshot.json").is_file():
+            match = (OFFSITE_NAME if offsite else SNAPSHOT_NAME).match(entry.name)
+            if not match:
+                continue
+            if offsite:
+                if not entry.is_file() or entry.is_symlink() or entry.stat().st_size == 0:
+                    continue
+            elif not entry.is_dir() or not (entry / "snapshot.json").is_file():
                 continue
             taken = datetime.strptime(match.group(1), "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
             newest = taken if newest is None or taken > newest else newest
@@ -158,7 +169,12 @@ def latest_backup(root: Path, moment: datetime) -> float | None:
     return round(max((moment - newest).total_seconds(), 0) / 3600, 1)
 
 
-async def status(database, backups: Path | None, moment: datetime | None = None) -> dict:
+async def status(
+    database,
+    backups: Path | None,
+    moment: datetime | None = None,
+    offsite: Path | None = None,
+) -> dict:
     moment = moment or retention.utc_now()
     queues = {queue.name: await queue_status(database, queue, moment) for queue in QUEUES}
     retention_late = sum((await retention.due(database, moment - RETENTION_SLACK)).values())
@@ -180,10 +196,19 @@ async def status(database, backups: Path | None, moment: datetime | None = None)
             attention.append("backup: no sealed snapshot found")
         elif backup_age > BACKUP_RECOVERY_POINT.total_seconds() / 3600:
             attention.append(f"backup: newest snapshot is {backup_age} hours old (limit 24)")
+    offsite_age = latest_backup(offsite, moment, offsite=True) if offsite is not None else None
+    if offsite is not None:
+        if offsite_age is None:
+            attention.append("off-device backup: no encrypted copy found")
+        elif offsite_age > BACKUP_RECOVERY_POINT.total_seconds() / 3600:
+            attention.append(
+                f"off-device backup: newest copy is {offsite_age} hours old (limit 24)"
+            )
     return {
         "checked_at": moment.astimezone(UTC).isoformat(timespec="seconds"),
         "queues": queues,
         "retention_overdue": retention_late,
         "backup_age_hours": backup_age,
+        "offsite_age_hours": offsite_age,
         "attention": attention,
     }

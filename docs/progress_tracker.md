@@ -2,6 +2,46 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 third delivery complete - encrypted off-device backups
+
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 159). Nothing uploaded, bought or connected; the destination was a local stand-in folder.
+
+- **Delivered:**
+  - `scripts/offsite_backup.py` with four commands:
+    - `keygen`: creates a passphrase-protected key pair once, and never overwrites one
+    - `seal`: checks every digest of a sealed snapshot, then writes one encrypted `.dgbk` copy into a destination folder
+    - `restore`: decrypts into a fresh `restored-` folder in `.local/recovery`, re-checks every digest, and keeps nothing if anything fails
+    - `prune`: applies the 35-day rolling period, always keeps the newest copy, and deletes only with `--apply`
+
+    Copies are encrypted to the founder's public key (X25519, HKDF-SHA256, AES-256-GCM in authenticated chunks with a final-chunk marker). The server can make backups but cannot read them. Output shows names, sizes, digests and the key fingerprint only.
+  - `ops_check.py --offsite FOLDER` reports the newest encrypted copy's age and raises attention when there is none or it is over 24 hours old. Partial uploads, empty files and folders never count.
+- **New tests:** 13 cases. The 11 backup cases cover:
+  - a round trip, small and multi-chunk, giving identical files with no readable contents in the copy
+  - any changed byte refused
+  - cut-off and extended copies refused
+  - wrong key and wrong passphrase refused
+  - unsafe sources and destinations refused
+  - no overwriting of copies or keys
+  - short passphrases refused
+  - renamed copies refused
+  - pruning
+  - command-line output with no secrets
+
+  The 2 operations cases cover:
+  - the off-device age counting only complete copies
+  - the off-device recovery-point alert
+
+  All 25 cases passed together, including the existing 5 operations cases and 7 release-check cases (21.8 seconds). Ruff check and format are clean.
+- **Real local exercise:** snapshot `20261107T072629Z-44f3c244` was encrypted into `.local/offsite-standin` (1,539,589 bytes) and restored with a stand-in key. All 8 files matched the original byte for byte, and `recovery_audit.py --verify-snapshot` passed on the restored copy (media drill). The live operations check with `--offsite` gave "All well" (copy 4.3 hours old); an empty folder raised attention. The stand-in key pair in `.local/backup-keys` is for local testing only. It is not off-device and must not be used for real backups.
+- **Verification is targeted, not a full-suite rerun.** Only new files were added, plus the operations check, which only `ops_check.py` uses. The full release check runs with the next delivery.
+- **Not included:**
+  - uploading to a provider, or choosing one
+  - the founder's real key
+  - the nightly schedule
+  - a database-restore mode that starts from a decrypted copy (today's drill restores from a new snapshot)
+  - separate database roles
+  - full runbooks
+
 ## F30 second delivery complete - one-command release check
 
 Status: **locally complete and verified with the full suite on 7 November 2026** (decision 158). See [F30 readiness](F30_PRODUCTION_READINESS.md). Nothing bought, connected, pushed or deployed.

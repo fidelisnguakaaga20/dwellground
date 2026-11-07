@@ -329,6 +329,19 @@ Run every release check on the current commit with one command (clean tree requi
 
 It runs Ruff, the secret scan, frontend lint/types/build, the backend suite in resumable groups, all browser journeys and the count-only reports, and keeps redacted logs under `.cache/release/<run>/`. After an interruption, `--resume` continues the same commit; any code change starts over. A skipped test or step never counts as passed. Exit codes: 0 all passed, 1 a step failed, 2 the check could not start. Stop the preview first so its ports are free, and restore it afterwards.
 
+## Encrypted off-device backups
+
+Encrypt a sealed snapshot for a separate backup provider. Only the public key belongs on the machine that makes backups; the private key and its passphrase stay with the founder, off the server:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/offsite_backup.py keygen --private-out <safe place>\backup.key --public-out backup.pub
+.\.venv\Scripts\python.exe scripts/offsite_backup.py seal --snapshot .local\recovery\<snapshot> --public-key backup.pub --destination <backup folder>
+.\.venv\Scripts\python.exe scripts/offsite_backup.py restore --archive <backup folder>\<snapshot>.dgbk --private-key <safe place>\backup.key
+.\.venv\Scripts\python.exe scripts/offsite_backup.py prune --destination <backup folder> --apply
+```
+
+A restore refuses any changed, cut-off or renamed copy and any wrong key or passphrase, and keeps nothing from a refused attempt. `prune` keeps 35 days and always the newest copy; without `--apply` it only reports. `ops_check.py --offsite <backup folder>` alerts when the newest copy is missing or older than 24 hours. The tool writes to a folder and uploads nothing. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
+
 ## Install DWELLGROUND
 
 Visit `http://127.0.0.1:3000/install` on the laptop for Android/iPhone instructions. The manifest/icons and network-only service worker support installation; private account/API/photo data is not cached. A phone needs a reachable trusted HTTPS site for normal use, or the documented Android USB developer bridge. The current laptop-only preview is not remotely reachable, and no physical phone installation or deployment is claimed. See [access/setup limits](docs/PWA_AND_LOCAL_MAIL.md).

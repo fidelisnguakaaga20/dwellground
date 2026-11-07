@@ -137,6 +137,43 @@ async def test_backup_recovery_point_raises_attention(auth_env, tmp_path):
     assert (await status(auth_env, tmp_path, moment))["attention"] == []
 
 
+def test_offsite_age_counts_only_complete_encrypted_copies(tmp_path):
+    moment = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
+    assert operations.latest_backup(tmp_path, moment, offsite=True) is None
+
+    def copy(age, name=None, data=b"x"):
+        stamp = (moment - age).strftime("%Y%m%dT%H%M%SZ")
+        path = tmp_path / (name or f"{stamp}-0a1b2c3d.dgbk")
+        path.write_bytes(data)
+
+    copy(timedelta(hours=26))
+    # Partial uploads, empty files, folders and plain snapshots never count.
+    copy(timedelta(hours=1), name=".20261107T110000Z-0a1b2c3d.0123.partial")
+    copy(timedelta(hours=1), name="20261107T110000Z-0a1b2c3e.dgbk", data=b"")
+    (tmp_path / "20261107T113000Z-0a1b2c3f.dgbk").mkdir()
+    (tmp_path / "20261107T113000Z-0a1b2c40").mkdir()
+    assert operations.latest_backup(tmp_path, moment, offsite=True) == 26.0
+    copy(timedelta(hours=4))
+    assert operations.latest_backup(tmp_path, moment, offsite=True) == 4.0
+
+
+async def test_offsite_recovery_point_raises_attention(auth_env, tmp_path):
+    moment = datetime.now(UTC)
+    offsite = tmp_path / "offsite"
+    offsite.mkdir()
+
+    async def check():
+        async with factory(auth_env)() as database:
+            return await operations.status(database, None, moment, offsite=offsite)
+
+    assert (await check())["attention"] == ["off-device backup: no encrypted copy found"]
+    stamp = (moment - timedelta(hours=30)).strftime("%Y%m%dT%H%M%SZ")
+    (offsite / f"{stamp}-0a1b2c3d.dgbk").write_bytes(b"x")
+    result = await check()
+    assert result["offsite_age_hours"] == 30.0 and result["backup_age_hours"] is None
+    assert result["attention"] == ["off-device backup: newest copy is 30.0 hours old (limit 24)"]
+
+
 def test_api_check_accepts_only_plain_origins():
     spec = importlib.util.spec_from_file_location("ops_check", SCRIPT)
     script = importlib.util.module_from_spec(spec)
