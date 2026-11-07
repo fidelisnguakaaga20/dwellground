@@ -342,6 +342,17 @@ Encrypt a sealed snapshot for a separate backup provider. Only the public key be
 
 A restore refuses any changed, cut-off or renamed copy and any wrong key or passphrase, and keeps nothing from a refused attempt. `prune` keeps 35 days and always the newest copy; without `--apply` it only reports. `ops_check.py --offsite <backup folder>` alerts when the newest copy is missing or older than 24 hours. The tool writes to a folder and uploads nothing. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
 
+## Database roles
+
+The service needs no schema-owner rights. Migrations use the owner; the service uses an application role that reads and writes rows but cannot change the schema; reports can use a read-only role.
+
+```powershell
+.\.venv\Scripts\python.exe scripts/database_roles.py apply
+.\.venv\Scripts\python.exe scripts/database_roles.py sql --database <database>
+```
+
+`apply` prepares the auth test database's application role (the browser journeys run the API and worker as it) and stores its URL in ignored `backend/.env`. `sql` prints the grant statements for a production database, without passwords. Set `DWELLGROUND_MIGRATION_DATABASE_URL` to the owner when the service URL uses the application role; it must name the same database. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
+
 ## Install DWELLGROUND
 
 Visit `http://127.0.0.1:3000/install` on the laptop for Android/iPhone instructions. The manifest/icons and network-only service worker support installation; private account/API/photo data is not cached. A phone needs a reachable trusted HTTPS site for normal use, or the documented Android USB developer bridge. The current laptop-only preview is not remotely reachable, and no physical phone installation or deployment is claimed. See [access/setup limits](docs/PWA_AND_LOCAL_MAIL.md).

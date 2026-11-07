@@ -16,6 +16,7 @@ sys.path.insert(0, str(WORKSPACE / "backend"))
 
 from app.core.config import Settings
 from app.services.mfa import provision_staff
+from database_roles import apply as prepare_application_role
 from smoke_check import temporary_servers
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -198,8 +199,11 @@ def main() -> None:
     from tests.photo_fixtures import picture
 
     (Path(mailbox.name) / "synthetic-review-photo.png").write_bytes(picture())
+    # The API and worker run as the least-privilege application role, which cannot
+    # change the schema; setup and cleanup keep using the owner (decision 160).
+    application = asyncio.run(prepare_application_role())
     overrides = {
-        "DWELLGROUND_DATABASE_URL": secret.get_secret_value(),
+        "DWELLGROUND_DATABASE_URL": application.get_secret_value(),
         "DWELLGROUND_AUTH_COOKIE_SECURE": "false",
         "DWELLGROUND_AUTH_ALLOWED_ORIGINS": '["http://127.0.0.1:3000","http://127.0.0.1:8000"]',
         "DWELLGROUND_LOCAL_MAILBOX": mailbox.name,

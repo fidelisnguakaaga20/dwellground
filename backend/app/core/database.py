@@ -6,12 +6,31 @@ from pathlib import Path
 
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from app.core.config import Settings
 from app.schemas.health import ReadinessChecks
 
 logger = logging.getLogger("dwellground.database")
+
+
+def migration_url(settings: Settings) -> str:
+    """The URL migrations use: the schema owner when configured, else the service URL.
+
+    The owner URL must name the same server and database as the service URL, so a
+    stray setting can never point migrations at a different database.
+    """
+    if settings.database_url is None:
+        raise RuntimeError("Configure DWELLGROUND_DATABASE_URL before running migrations.")
+    service = settings.database_url.get_secret_value()
+    if settings.migration_database_url is None:
+        return service
+    owner = settings.migration_database_url.get_secret_value()
+    left, right = make_url(service), make_url(owner)
+    if (left.host, left.port, left.database) != (right.host, right.port, right.database):
+        raise RuntimeError("The migration database setting names a different database.")
+    return owner
 
 
 def migration_heads() -> set[str]:

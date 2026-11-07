@@ -7,12 +7,12 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import Settings
+from app.core.database import migration_url
 from app.models import Base
 
 settings = Settings()
-if settings.database_url is None:
-    raise RuntimeError("Configure DWELLGROUND_DATABASE_URL before running migrations.")
-database_url = settings.database_url.get_secret_value()
+# The schema owner when the service runs as a least-privilege role (decision 160).
+database_url = migration_url(settings)
 target_metadata = Base.metadata
 
 

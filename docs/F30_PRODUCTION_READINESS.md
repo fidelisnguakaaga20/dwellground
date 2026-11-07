@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first three deliveries locally complete** (decisions 157-159): the first two verified by the full release check, the third (encrypted off-device backups) by targeted checks on 7 November 2026. This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first four deliveries locally complete** (decisions 157-160) on 7 November 2026: the first two verified by the full release check, the third (encrypted off-device backups) and fourth (separate database roles) by targeted checks and all browser journeys, with the full release check following on the fourth delivery's commit. This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 
@@ -51,7 +51,7 @@ The pilot serves two Abuja areas and a small team, so the recommendation favours
 
 - **Secrets:** database password, phone code key, MFA encryption key, and later provider keys. They live in a root-owned environment file readable only by the service account (mode 0600), never in the repository, logs or backups' plain text. The existing secret scan runs on every release.
 - **Rotation:** each secret has a written rotation step (database password: new role password, restart; phone code key: old codes simply expire; MFA key: needs re-encryption of stored secrets, so it is rotated only with a planned migration).
-- **Database roles:** a *migration owner* role that only the release step uses, an *application* role with data access but no schema changes, and a *read-only* role for the operations check and reports. Today the application uses one role; separating them is planned software work in a later F30 delivery.
+- **Database roles (fourth delivery):** a *migration owner* role that only the release step uses (`DWELLGROUND_MIGRATION_DATABASE_URL`, same database as the service), an *application* role with row access but no schema, role, database or migration-version changes, and a *read-only* role for reports. `scripts/database_roles.py sql --database <name>` prints the grants; default privileges cover tables from later migrations. In production the owner is an ordinary, non-superuser role and the application role gets no extra group memberships. The browser journeys already run the API and worker as an application role.
 - **People:** only the founder holds the hosting, domain and backup accounts, each with MFA. Staff use the application's own MFA staff accounts and never get server access.
 
 ## Backups and off-device restoration
@@ -109,8 +109,8 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 1. **Done:** operations check and this readiness design (decision 157).
 2. **Done:** tracked release check replacing the untracked helper scripts (decision 158).
 3. **Done:** encrypted off-device backup tooling, tested with a stand-in destination folder (decision 159).
-4. **Next: separate database roles** (migration owner, application, read-only), with the full release check.
-5. **Full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
+4. **Done:** separate database roles (decision 160).
+5. **Next: full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
 6. **Production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
 
 ## Founder decisions needed later (not now)

@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     test_database_url: SecretStr | None = None
     auth_test_database_url: SecretStr | None = None
+    # The auth test database's least-privilege application role (decision 160).
+    auth_test_app_database_url: SecretStr | None = None
+    # Schema owner used only by migrations, when the service connects as a
+    # least-privilege application role. It must name the same database.
+    migration_database_url: SecretStr | None = None
     database_timeout_seconds: float = Field(default=3, ge=0.1, le=30)
     auth_cookie_secure: bool = False
     auth_allowed_origins: list[str] = [
@@ -121,7 +126,13 @@ class Settings(BaseSettings):
                 )
         return self
 
-    @field_validator("database_url", "test_database_url", "auth_test_database_url")
+    @field_validator(
+        "database_url",
+        "test_database_url",
+        "auth_test_database_url",
+        "auth_test_app_database_url",
+        "migration_database_url",
+    )
     @classmethod
     def require_postgresql(cls, value: SecretStr | None) -> SecretStr | None:
         if value is None:

@@ -2,6 +2,41 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 fourth delivery complete - separate database roles
+
+Status: **locally complete and verified on 7 November 2026** (decision 160). See [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check runs on this commit next.
+
+- **Delivered:**
+  - `scripts/database_roles.py` with two commands:
+    - `apply`: creates or updates `dwellground_test_app` on the guarded auth test database, stores its URL in ignored `backend/.env` once, and checks it
+    - `sql`: prints the production grant statements, with no passwords
+  - `DWELLGROUND_MIGRATION_DATABASE_URL`: migrations use the schema owner only when it names the same server and database as the service
+  - `DWELLGROUND_AUTH_TEST_APP_DATABASE_URL`, covered by the secret scan
+  - the browser journeys now run the API and worker as the application role
+
+  Passwords are sent only as SCRAM-SHA-256 verifiers. Roles in unexpected groups are refused.
+- **New tests:** 23 cases. They use throwaway roles that are removed after each test, and cover:
+  - the application role has row rights on every table (91) and nothing more, and row locks and advisory locks still work
+  - 12 schema, role, database, version and secret statements are refused with "insufficient privilege"
+  - the read-only role only reads (5 refused writes)
+  - tables from later migrations get the same rights automatically
+  - unexpected group membership is refused and attributes are reset
+  - the SCRAM verifier format matches PostgreSQL's
+  - unsafe names are rejected and no password appears in the grants
+  - the migration URL must name the same database
+
+  All 23 passed in 52 seconds.
+- **Real local exercise:** `apply` ran twice with the same result and stored one URL. During the browser run, the only sessions on the test database belonged to `dwellground_test_app`; all 32 browser journeys passed first time (4.8 minutes) with no permission errors in the API log.
+- **Found and fixed while building:**
+  - the project database was stopped after a restart, so the first test run could not connect; it was restarted with `dev_database.py start`
+  - SQLAlchemy `text()` read the verifier's ":" as query parameters, so that one statement is now sent raw
+- **Not included:**
+  - the development preview still connects as the owner
+  - `ops_check.py` cannot yet use the read-only role; its local guard needs the data directory
+  - the local owner is a superuser; production uses an ordinary owner
+  - per-table removal of update rights on append-only history
+  - the full runbooks
+
 ## F30 third delivery complete - encrypted off-device backups
 
 Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 159). Nothing uploaded, bought or connected; the destination was a local stand-in folder.
