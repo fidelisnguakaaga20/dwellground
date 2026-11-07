@@ -2,6 +2,37 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 sixth delivery complete - sign everyone out and change the MFA key
+
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decisions 162-163). See [the runbooks](RUNBOOKS.md). The full release check runs on this commit next.
+
+- **Delivered:**
+  - `scripts/end_sessions.py [--scope all|staff] [--apply]`: counts active signed-in sessions; with `--apply` ends them in one transaction, with one sign-out-everywhere audit entry per person
+  - `DWELLGROUND_MFA_PREVIOUS_ENCRYPTION_KEY`: read-only previous key during a change
+  - `scripts/rotate_mfa_key.py status|begin|reencrypt|finish`: changes the staff authenticator key without anyone re-enrolling
+  - the CSRF test helper reports the status code
+  - runbooks updated and both containment gaps removed from their open-work list
+- **New tests:** 11 cases:
+  - **Sign-out (5):**
+    - staff then everyone signed out and audited, with dry runs changing nothing and anonymous sessions untouched
+    - expired sessions are neither counted nor changed
+    - unknown scopes are refused
+    - the command counts then ends sessions on the guarded test database
+    - the command refuses any other database
+  - **MFA key (6):**
+    - a real enrolled staff member signs in during the change, after re-encryption with only the new key, and is refused with only the old key
+    - an unreadable secret refuses and changes nothing
+    - unsafe previous-key settings are rejected
+    - `begin` and `finish` edit only the key lines and refuse out of order
+    - `begin` refuses without a current key
+    - the database steps run only on guarded databases
+- **Checks:** 101 targeted backend cases passed in one run: the two new files plus the lifecycle, MFA, session and staff-account files and the auth, settings and MFA configuration tests. Ruff is clean.
+- **Real local exercise:**
+  - `end_sessions.py --scope staff` on the development database: 0 active staff sessions, nothing changed
+  - `rotate_mfa_key.py` ran status, begin, status, reencrypt, status and finish on the development database. It holds no staff authenticator secrets, so this exercised only the `.env` steps; a repeated `finish` was refused. The end-to-end proof is the enrolled-staff test.
+  - the preview was restarted on the new key
+- **Not included:** the host-agnostic live-test settings profile (next, decision 163); nothing is exposed publicly.
+
 ## F30 fifth delivery complete - incident runbooks and checked restore
 
 Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 161). See [the runbooks](RUNBOOKS.md), [the load-test plan](LOAD_TEST_PLAN.md) and [F30 readiness](F30_PRODUCTION_READINESS.md). The full release check `20261107T142835Z-f2b097c8` on commit `f2b097c` then passed every step: 1226 backend cases in 11 groups (none failed, errored or skipped), all 32 browser journeys and both reports. Not first time: group 5 first had one failure in `test_report::test_rental_outcomes_are_labelled_and_lock_after_review`, where the shared test helper's CSRF token request returned a non-200 status during administrator setup. The status was not recorded, so the cause is unknown; the test passed alone, and the resumed run on the same commit passed group 5 and everything after it. Follow-up: make that helper report the status code.

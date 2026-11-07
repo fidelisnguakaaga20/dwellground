@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first five deliveries locally complete** (decisions 157-161) on 7 November 2026: the first four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys), the fifth (runbooks and checked restore) by the full release check on commit `f2b097c` (1226 backend cases, 32 browser journeys). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first six deliveries locally complete** (decisions 157-162; the sixth, session and MFA-key tools, by targeted checks) on 7 November 2026: the first four verified by the full release check (the third and fourth together, on commit `0ca096e`: 1216 backend cases, all 32 browser journeys), the fifth (runbooks and checked restore) by the full release check on commit `f2b097c` (1226 backend cases, 32 browser journeys). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 
@@ -47,10 +47,14 @@ The pilot serves two Abuja areas and a small team, so the recommendation favours
 6. **Workers** as supervised services: media worker and notification worker always running; retention job daily; operations check every 5 minutes; nightly backup.
 7. **Email and SMS** through approved providers only after the founder chooses them (F28 local sinks stay until then).
 
+## Free live test path (decision 163, advice)
+
+The founder has no hosting budget yet. For a live test with synthetic or invited test accounts only (never real personal data): first a free Cloudflare Quick Tunnel from this laptop (real HTTPS, no account, domain or card; the address changes on every start and works only while the laptop runs), then, for an always-on server, one Oracle Cloud Always Free virtual machine (needs a card for identity checks; capacity is scarce). Free app platforms that sleep, lack a permanent disk or delete free databases after about 30 days do not suit private photos and evidence. Exposing the app is still a founder decision at the time.
+
 ## Secrets and least privilege
 
 - **Secrets:** database password, phone code key, MFA encryption key, and later provider keys. They live in a root-owned environment file readable only by the service account (mode 0600), never in the repository, logs or backups' plain text. The existing secret scan runs on every release.
-- **Rotation:** each secret has a written rotation step (database password: new role password, restart; phone code key: old codes simply expire; MFA key: needs re-encryption of stored secrets, so it is rotated only with a planned migration).
+- **Rotation:** each secret has a written rotation step in [the runbooks](RUNBOOKS.md#secret-exposed) (database password: new role password, restart; phone code key: old codes simply expire; MFA key: `rotate_mfa_key.py`, with no re-enrolment).
 - **Database roles (fourth delivery):** a *migration owner* role that only the release step uses (`DWELLGROUND_MIGRATION_DATABASE_URL`, same database as the service), an *application* role with row access but no schema, role, database or migration-version changes, and a *read-only* role for reports. `scripts/database_roles.py sql --database <name>` prints the grants; default privileges cover tables from later migrations. In production the owner is an ordinary, non-superuser role and the application role gets no extra group memberships. The browser journeys already run the API and worker as an application role.
 - **People:** only the founder holds the hosting, domain and backup accounts, each with MFA. Staff use the application's own MFA staff accounts and never get server access.
 
@@ -111,7 +115,8 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 3. **Done:** encrypted off-device backup tooling, tested with a stand-in destination folder (decision 159).
 4. **Done:** separate database roles (decision 160).
 5. **Done:** [incident runbooks](RUNBOOKS.md) with the restore time budget, `recovery_audit.py --restore-snapshot`, and the [load-test plan](LOAD_TEST_PLAN.md) for section 40 (measured in F31) (decision 161).
-6. **Next, needs the hosting and provider choices: production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
+6. **Done:** sign everyone out (`end_sessions.py`) and change the MFA key without re-enrolment (`rotate_mfa_key.py`) (decision 162).
+7. **Next, host-agnostic (decision 163): production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
 
 ## Founder decisions needed later (not now)
 

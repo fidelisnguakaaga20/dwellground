@@ -4,7 +4,7 @@ import re
 import time
 
 import pyotp
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from fastapi import HTTPException
 
 from app.core.config import Settings
@@ -12,10 +12,14 @@ from app.core.config import Settings
 MFA_CODE_PATTERN = re.compile(r"(?:[0-9]{6}|[0-9a-f]{32})\Z")
 
 
-def cipher(settings: Settings) -> Fernet:
+def cipher(settings: Settings) -> MultiFernet:
+    """Encrypt with the current key; during a key change also read the previous one."""
     if settings.mfa_encryption_key is None:
         raise HTTPException(503, "The staff authentication service is temporarily unavailable.")
-    return Fernet(settings.mfa_encryption_key.get_secret_value().encode("ascii"))
+    keys = [settings.mfa_encryption_key]
+    if settings.mfa_previous_encryption_key is not None:
+        keys.append(settings.mfa_previous_encryption_key)
+    return MultiFernet([Fernet(key.get_secret_value().encode("ascii")) for key in keys])
 
 
 def decrypt_secret(settings: Settings, ciphertext: str) -> str:

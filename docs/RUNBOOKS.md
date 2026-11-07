@@ -2,7 +2,7 @@
 
 For whoever runs the DWELLGROUND server: today the founder, later named operators. Each runbook gives the steps in order: **notice**, **contain**, **fix**, **check**, **record**. Staff account problems inside the app (lost phone, someone leaving, suspected takeover) are in [Staff operations](STAFF_OPERATIONS.md).
 
-Status: written in the fifth F30 delivery (decision 161). The commands are tested on this project's local cluster. The pilot server does not exist yet, so its service names (`dwellground-api`, `dwellground-web`, `dwellground-media-worker`, `dwellground-notification-worker`) are proposals from [F30 readiness](F30_PRODUCTION_READINESS.md). Several tools still refuse anything except the local project cluster; the production-settings delivery adapts them for the pilot server. Every step below that needs that work is marked **(after production settings)**.
+Status: written in the fifth F30 delivery (decision 161); session and MFA-key tools added in the sixth (decision 162). The commands are tested on this project's local cluster. The pilot server does not exist yet, so its service names (`dwellground-api`, `dwellground-web`, `dwellground-media-worker`, `dwellground-notification-worker`) are proposals from [F30 readiness](F30_PRODUCTION_READINESS.md). Several tools still refuse anything except the local project cluster; the production-settings delivery adapts them for the pilot server. Every step below that needs that work is marked **(after production settings)**.
 
 Commands use the project's virtual environment. On Windows: `.\.venv\Scripts\python.exe`. On the Linux server: `.venv/bin/python`. Below it is written `python`.
 
@@ -156,7 +156,7 @@ A breach is any unauthorised access to, or loss or change of, personal data: for
    - **Suspend** any staff account involved (Staff accounts → Suspend → "Security concern"), which ends its sessions.
    - If a server secret leaked, see [Secret exposed](#secret-exposed).
    - If the attacker may have server access: remove their SSH key, change the hosting account password and MFA, and take a disk snapshot for investigation before changing anything else.
-   - Ending every user's session at once has no guarded tool yet (open work below). Until it exists, rotate the affected secret and restart the API.
+   - To sign everyone out at once: `python scripts/end_sessions.py` counts the active signed-in sessions; add `--apply` to end them all in one step (`--scope staff` for staff only). People simply sign in again; accounts and data are unchanged, and each person gets a sign-out-everywhere entry in the audit log. A stolen password still works after this, so also suspend the accounts involved.
 2. **Preserve evidence:** keep the API, proxy and system logs, the staff audit history and the suspicious records. Copy logs to an encrypted folder before they rotate. Do not delete anything.
 3. **Assess:** what data, whose, how many people, since when, and whether it is still happening. Write it in the incident record.
 4. **Notify (founder decision):** Nigerian law (NDPA 2023) is understood to require notifying the Nigeria Data Protection Commission **within 72 hours of becoming aware** of a breach likely to risk people's rights, and telling the affected people where the risk is high. **This must be confirmed in the legal review before the pilot.** The clock starts when the breach is noticed, not when it is understood, so tell the founder at once.
@@ -170,7 +170,7 @@ A breach is any unauthorised access to, or loss or change of, personal data: for
 | Database password (application role) | New password for the role (`ALTER ROLE ... PASSWORD` with a SCRAM verifier), update the server's environment file, restart API and workers | None for users |
 | Database owner password | Same, then update `DWELLGROUND_MIGRATION_DATABASE_URL` | None |
 | Phone code key (`DWELLGROUND_PHONE_OTP_KEY`) | New random value, restart the API | Codes in flight stop working; people request a new one |
-| MFA encryption key (`DWELLGROUND_MFA_ENCRYPTION_KEY`) | Needs a planned migration that re-encrypts stored authenticator secrets. Until that tool exists, every staff member must reset their authenticator (Staff accounts → Reset authenticator) after the key changes | Staff re-enrol their authenticators |
+| MFA encryption key (`DWELLGROUND_MFA_ENCRYPTION_KEY`) | `python scripts/rotate_mfa_key.py begin` (new key, old one kept as previous), restart, `reencrypt`, `status`, `finish`, restart. `finish` refuses while any secret still needs the old key | None: staff keep their authenticators. If the stored secrets themselves leaked with the key, also reset every staff authenticator |
 | Backup private key or passphrase | Make a new key pair on the founder's device (`offsite_backup.py keygen`), put the new public key on the server and take a fresh backup | Old copies stay readable with the old key only; prune them on schedule |
 | Hosting, domain, backup or repository account | Change the password and MFA, review the account's access log | None |
 
@@ -206,8 +206,6 @@ Without `--keep`, the recovery database is removed after the checks. Record the 
 
 ## Open work (known gaps)
 
-- **No guarded tool ends every session at once.** Breach containment relies on suspending staff accounts and rotating secrets until one exists.
-- **No re-encryption tool for the MFA key.** Rotation means every staff member resets their authenticator.
 - **Switch-over after a restore is manual** (rename databases, re-apply grants, move media). It should become one guarded command once the server exists.
 - **Tools refuse the pilot server** until the production-settings delivery: `recovery_audit.py`, `database_roles.py apply` and `ops_check.py` check for the local project cluster.
 - **Removing a former privileged administrator** is still a server-operator task without a guarded tool ([Staff operations](STAFF_OPERATIONS.md#handing-over-the-privileged-administrator-duty)).

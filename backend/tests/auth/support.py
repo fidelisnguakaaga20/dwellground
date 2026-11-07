@@ -334,7 +334,7 @@ class AuthEnvironment:
 
 async def csrf(client: AsyncClient) -> str:
     result = await client.get("/api/v1/auth/csrf")
-    assert result.status_code == 200
+    assert result.status_code == 200, f"CSRF token request returned {result.status_code}"
     return result.json()["csrf_token"]
 
 

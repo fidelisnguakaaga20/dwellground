@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     auth_phone_request_number_limit: int = Field(default=5, ge=1, le=100)
     auth_phone_confirm_ip_limit: int = Field(default=30, ge=1, le=1000)
     mfa_encryption_key: SecretStr | None = None
+    # Only during a key change: the old key, still accepted for reading (decision 162).
+    mfa_previous_encryption_key: SecretStr | None = None
     auth_mfa_enroll_ip_limit: int = Field(default=20, ge=1, le=1000)
     auth_mfa_enroll_account_limit: int = Field(default=5, ge=1, le=100)
     auth_mfa_confirm_ip_limit: int = Field(default=30, ge=1, le=1000)
@@ -224,6 +226,18 @@ class Settings(BaseSettings):
 
             try:
                 Fernet(self.mfa_encryption_key.get_secret_value().encode("ascii"))
+            except ValueError, UnicodeError:
+                raise ValueError("Use a separately generated Fernet MFA encryption key.") from None
+        if self.mfa_previous_encryption_key is not None:
+            from cryptography.fernet import Fernet
+
+            previous = self.mfa_previous_encryption_key.get_secret_value()
+            if self.mfa_encryption_key is None:
+                raise ValueError("A previous MFA key needs a current MFA key.")
+            if previous == self.mfa_encryption_key.get_secret_value():
+                raise ValueError("The previous MFA key must differ from the current key.")
+            try:
+                Fernet(previous.encode("ascii"))
             except ValueError, UnicodeError:
                 raise ValueError("Use a separately generated Fernet MFA encryption key.") from None
         return self

@@ -348,6 +348,15 @@ Encrypt a sealed snapshot for a separate backup provider. Only the public key be
 
 A restore refuses any changed, cut-off or renamed copy and any wrong key or passphrase, and keeps nothing from a refused attempt. `prune` keeps 35 days and always the newest copy; without `--apply` it only reports. `ops_check.py --offsite <backup folder>` alerts when the newest copy is missing or older than 24 hours. The tool writes to a folder and uploads nothing. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
 
+## Containment tools
+
+```powershell
+.\.venv\Scripts\python.exe scripts/end_sessions.py [--scope staff] [--apply]
+.\.venv\Scripts\python.exe scripts/rotate_mfa_key.py status|begin|reencrypt|finish
+```
+
+`end_sessions.py` signs everyone (or only staff) out at once; without `--apply` it only counts. `rotate_mfa_key.py` changes the staff authenticator key without re-enrolment: `begin`, restart, `reencrypt`, `finish`, restart. Both print counts only and run only on the project development database. See [the runbooks](docs/RUNBOOKS.md).
+
 ## Database roles
 
 The service needs no schema-owner rights. Migrations use the owner; the service uses an application role that reads and writes rows but cannot change the schema; reports can use a read-only role.
