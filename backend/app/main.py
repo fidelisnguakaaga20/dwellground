@@ -89,9 +89,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Local private rental drafts, preliminary review and evidence policy metadata. "
             "No publication, payments or live delivery."
         ),
-        docs_url="/api/v1/docs",
+        # The live-test profile turns the API reference pages off (decision 165).
+        docs_url="/api/v1/docs" if configured.api_docs else None,
         redoc_url=None,
-        openapi_url="/api/v1/openapi.json",
+        openapi_url="/api/v1/openapi.json" if configured.api_docs else None,
         lifespan=lifespan,
     )
     application.state.settings = configured

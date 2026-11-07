@@ -65,8 +65,15 @@ async def csrf(request: Request, response: Response) -> CsrfResponse:
 
 @router.post("/register", response_model=MessageResponse, status_code=202)
 async def register(payload: RegistrationInput, request: Request) -> MessageResponse:
-    factory = session_factory(request)
     settings = request.app.state.settings
+    if not settings.self_registration:
+        # Live test (decision 165): invited test accounts only, so no real addresses arrive.
+        raise HTTPException(
+            403,
+            "Sign-up is by invitation during the live test. "
+            "Ask the DWELLGROUND team for a test account.",
+        )
+    factory = session_factory(request)
     await enforce_limits(
         factory,
         [

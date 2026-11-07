@@ -1,6 +1,7 @@
 """Transactional registration/session helpers with durable throttling."""
 
 import hmac
+import ipaddress
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -32,8 +33,16 @@ def session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
 
 
 def source_address(request: Request) -> str:
-    # Unreviewed Forwarded/X-Forwarded-For values must not bypass throttling.
-    return request.client.host if request.client is not None else "unknown"
+    # Unreviewed Forwarded/X-Forwarded-For values must not bypass throttling. Only the one
+    # configured tunnel header is read, and only from a loopback peer (decision 165).
+    peer = request.client.host if request.client is not None else "unknown"
+    header = request.app.state.settings.client_address_header
+    if header != "none" and peer in {"127.0.0.1", "::1"}:
+        try:
+            return str(ipaddress.ip_address(request.headers.get(header, "").strip()))
+        except ValueError:
+            pass
+    return peer
 
 
 async def enforce_limits(

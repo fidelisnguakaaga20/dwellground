@@ -357,6 +357,12 @@ A restore refuses any changed, cut-off or renamed copy and any wrong key or pass
 
 `end_sessions.py` signs everyone (or only staff) out at once; without `--apply` it only counts. `rotate_mfa_key.py` changes the staff authenticator key without re-enrolment: `begin`, restart, `reencrypt`, `finish`, restart. Both print counts only and run only on the project development database. See [the runbooks](docs/RUNBOOKS.md).
 
+## Live-test profile
+
+For a later free live test with invited, made-up tester accounts only (decision 165). Nothing here exposes the app; starting a tunnel or server is a founder decision.
+
+Set `DWELLGROUND_ENVIRONMENT=live_test` with the lines shown in `backend/.env.example`. The API then refuses to start, listing every problem, unless it has secure cookies, the public HTTPS address as its only origin and link origin, the separate `dwellground_live_test` database on this machine reached as the application role, both keys, sign-up off and the API reference pages off. Behind a Cloudflare tunnel, `DWELLGROUND_CLIENT_ADDRESS_HEADER=cf-connecting-ip` keeps each tester's sign-in limits separate. Tools for preparing that database and the invited accounts come in the next delivery.
+
 ## Database roles
 
 The service needs no schema-owner rights. Migrations use the owner; the service uses an application role that reads and writes rows but cannot change the schema; reports can use a read-only role.

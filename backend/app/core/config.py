@@ -9,6 +9,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 BACKEND_DIRECTORY = Path(__file__).resolve().parents[2]
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+# The live-test profile (decision 165) runs on its own database, never the development one.
+LIVE_TEST_DATABASE = "dwellground_live_test"
+SCHEMA_OWNER = "dwellground"
 
 
 class Settings(BaseSettings):
@@ -20,7 +24,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    environment: Literal["development", "test"] = "development"
+    environment: Literal["development", "test", "live_test"] = "development"
     database_url: SecretStr | None = None
     test_database_url: SecretStr | None = None
     auth_test_database_url: SecretStr | None = None
@@ -95,6 +99,13 @@ class Settings(BaseSettings):
     local_evidence_derivatives: str = ".local/evidence-derivatives"
     evidence_upload_account_limit: int = Field(default=10, ge=1, le=100)
     evidence_retained_bytes_limit: int = Field(default=40 * 1024 * 1024, ge=1, le=41943040)
+    # Live-test profile (F30, decision 165). Self sign-up and the API reference pages are
+    # on locally and must be off in a live test; accounts are created by invitation.
+    self_registration: bool = True
+    api_docs: bool = True
+    # Behind a Cloudflare tunnel every visitor reaches the API from this machine, so
+    # throttles would treat all of them as one. This header is read only from loopback.
+    client_address_header: Literal["none", "cf-connecting-ip"] = "none"
 
     @model_validator(mode="after")
     def synthetic_evidence_only(self):
@@ -169,7 +180,7 @@ class Settings(BaseSettings):
                 or url.fragment
             ):
                 raise ValueError("Authentication origins must be explicit HTTP(S) origins.")
-            local = url.hostname in {"localhost", "127.0.0.1", "[::1]", "::1"}
+            local = url.hostname in LOOPBACK_HOSTS
             test_origin = self.environment == "test" and url.hostname == "testserver"
             if not self.auth_cookie_secure and not (local or test_origin):
                 raise ValueError("Non-Secure authentication cookies are allowed only on loopback.")
@@ -185,7 +196,8 @@ class Settings(BaseSettings):
     def validate_local_delivery(self):
         # This batch implements only a local sink, never an SMTP/provider transport.
         origin = urlsplit(self.auth_link_origin)
-        if (
+        # A live test checks its HTTPS link origin in validate_live_test instead.
+        if self.environment != "live_test" and (
             origin.scheme not in {"http", "https"}
             or origin.hostname not in {"localhost", "127.0.0.1", "::1"}
             or origin.username
@@ -240,4 +252,48 @@ class Settings(BaseSettings):
                 Fernet(previous.encode("ascii"))
             except ValueError, UnicodeError:
                 raise ValueError("Use a separately generated Fernet MFA encryption key.") from None
+        return self
+
+    @model_validator(mode="after")
+    def validate_live_test(self):
+        """Fail closed: a live test starts only when every safeguard is in place (decision 165).
+
+        Lists every problem at once so they can all be fixed together. Never echoes values.
+        """
+        if self.client_address_header != "none" and self.environment == "development":
+            raise ValueError("A trusted visitor-address header is only for the live-test profile.")
+        if self.environment != "live_test":
+            return self
+        problems = []
+        if not self.auth_cookie_secure:
+            problems.append("set DWELLGROUND_AUTH_COOKIE_SECURE=true")
+        if any(urlsplit(o).hostname in LOOPBACK_HOSTS for o in self.auth_allowed_origins):
+            problems.append("allowed origins must be the public HTTPS address only")
+        link = urlsplit(self.auth_link_origin)
+        if (
+            link.scheme != "https"
+            or link.hostname in LOOPBACK_HOSTS
+            or self.auth_link_origin not in self.auth_allowed_origins
+        ):
+            problems.append("the link origin must be the public HTTPS address")
+        if self.database_url is None:
+            problems.append("set DWELLGROUND_DATABASE_URL")
+        else:
+            url = make_url(self.database_url.get_secret_value())
+            if url.host not in LOOPBACK_HOSTS:
+                problems.append("the database must run on this machine")
+            if url.database != LIVE_TEST_DATABASE:
+                problems.append(f"use the separate {LIVE_TEST_DATABASE} database")
+            if url.username == SCHEMA_OWNER:
+                problems.append("connect as the application role, not the schema owner")
+        if self.phone_otp_key is None:
+            problems.append("set DWELLGROUND_PHONE_OTP_KEY")
+        if self.mfa_encryption_key is None:
+            problems.append("set DWELLGROUND_MFA_ENCRYPTION_KEY")
+        if self.self_registration:
+            problems.append("set DWELLGROUND_SELF_REGISTRATION=false (accounts by invitation)")
+        if self.api_docs:
+            problems.append("set DWELLGROUND_API_DOCS=false")
+        if problems:
+            raise ValueError("The live-test profile refuses to start: " + "; ".join(problems) + ".")
         return self

@@ -2,6 +2,20 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 seventh delivery complete - live-test settings profile
+
+Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 165). The full release check runs after the next delivery.
+
+- **Delivered:**
+  - `DWELLGROUND_ENVIRONMENT=live_test`, which refuses to start unless secure cookies, public HTTPS origins and link origin, the separate `dwellground_live_test` database on this machine as the application role, both keys, sign-up off and API reference pages off are all in place; it lists every missing item at once and never echoes values
+  - `DWELLGROUND_SELF_REGISTRATION=false`: sign-up refused with an invitation message
+  - `DWELLGROUND_API_DOCS=false`: API reference pages removed
+  - `DWELLGROUND_CLIENT_ADDRESS_HEADER=cf-connecting-ip`: the visitor's own address for throttles behind a Cloudflare tunnel, read only from loopback and only when it is one valid address
+  - `backend/.env.example` and README "Live-test profile" section
+- **New tests:** 24 cases in `backend/tests/test_live_test_profile.py`: a complete profile starts with `__Host-` cookies; each of 11 missing safeguards refuses without echoing the password or keys; every problem is listed at once; plain-HTTP and loopback origins are refused; the visitor header is refused in development; 7 visitor-address cases (tunnel header only through loopback, IPv6 normalised, lists and junk ignored); API reference pages can be turned off; sign-up is refused by invitation.
+- **Checks:** 73 settings, health and configuration cases passed; then 131 cases passed in one run (sign-up, HTTP security, lifecycle, MFA, phone, sign-out and the new file). Ruff is clean.
+- **Not included:** server-side tools for the live-test database (create database and roles, invited tester accounts and password resets, staff provisioning, operations tools); they still accept only development and test databases and are the next delivery. Nothing is exposed; no tunnel was started.
+
 ## F30 sixth delivery complete - sign everyone out and change the MFA key
 
 Status: **locally complete and verified on 7 November 2026** (decisions 162-164); the full release check `20261107T195807Z-456a567f` on commit `456a567` passed every step: 1237 backend cases with none failed or skipped, all 32 browser journeys (no proxy `socket hang up` in the web log), Ruff, the secret scan, frontend checks and reports exit 0. See [the runbooks](RUNBOOKS.md). The first full release check (`20261107T180404Z-07fea8a1` on `07fea8a`) passed all 1237 backend cases, Ruff, the secret scan and the frontend checks, but 1 of 32 browser journeys failed: the web proxy hit `socket hang up` on two requests because the API and proxy both dropped idle connections after 5 seconds. The API now keeps idle connections for 75 seconds (decision 164) and the full release check on that commit passed (above).
