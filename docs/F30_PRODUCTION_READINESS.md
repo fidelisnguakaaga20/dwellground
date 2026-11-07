@@ -1,6 +1,6 @@
 # F30 production-readiness preparation
 
-Status: **first delivery locally complete and verified with targeted checks on 7 November 2026** (decision 157). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
+Status: **first and second deliveries locally complete; both verified by the full release check on 7 November 2026** (decisions 157-158). This is preparation only. Nothing here buys a service, connects a provider, deploys, opens a public address or collects real data; each of those needs the founder's explicit approval (AGENTS.md stop-and-ask list). Prices below are indicative estimates to be confirmed with real quotes before any purchase.
 
 ## What M1 requires (SRS sections 38-40)
 
@@ -14,7 +14,8 @@ Status: **first delivery locally complete and verified with targeted checks on 7
 - Leased, finite-retry background queues with visible failures (photos, documents, visit photos, notices).
 - Guarded recovery tool (`scripts/recovery_audit.py --backup-restore`): sealed snapshot of database, media and source, restored into a fresh disposable database and drill directory, with digest checks and recorded scheduled deletions. These snapshots stay on the same laptop, unencrypted; they are not off-device backups.
 - Retention job with a count-only report (`scripts/retention_worker.py`).
-- **New in this delivery: `scripts/ops_check.py`**, described below.
+- `scripts/ops_check.py` (first delivery), described below.
+- `scripts/release_check.py` (second delivery): one command for every release check, described under Release process.
 
 ## Operations check (this delivery)
 
@@ -81,10 +82,10 @@ Privacy rule for restores: files deleted under the retention schedule are record
 
 ## Release process
 
-1. All checks pass on the release commit: the full backend suite, all browser journeys, migration and drift, frontend lint/types/build, Ruff, secret scan, and the backup-restore drill. Today these run through local helper scripts; a single tracked `release_check` command is a planned delivery.
+1. All checks pass on the release commit through `scripts/release_check.py`: preflight, Ruff, secret scan, frontend lint/types/build, the full backend suite in resumable groups, all browser journeys and the count-only reports. The migration drift check and backup-restore drill still run separately before a release. Its first full run passed 1180 backend cases and 32 journeys in about 3 hours 45 minutes.
 2. The commit is on `main` of the private repository and tagged.
 3. Release steps: backup, apply migrations with the migration role, restart services, run the operations check and the health endpoints, watch for 30 minutes.
-4. **Automatic CI** (for example GitHub Actions on the private repository) would run the same checks on every push. GitHub's free plan includes a limited monthly allowance of private-repository minutes; the full suite takes about 2-3 hours, so it would use the allowance quickly. This needs the founder's choice before it is turned on.
+4. **Automatic CI** (for example GitHub Actions on the private repository) would run the same checks on every push. GitHub's free plan includes a limited monthly allowance of private-repository minutes; the full suite takes about 2-3 hours, so it would use the allowance quickly. No workflow file is added yet, because pushing one would switch it on; this needs the founder's choice first.
 
 ## Indicative monthly cost (to confirm with quotes)
 
@@ -102,11 +103,11 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 
 ## Planned F30 deliveries
 
-1. **This delivery:** operations check and this readiness design.
-2. **Production settings that fail closed:** a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off.
-3. **Tracked release check:** one command that runs every check and writes a redacted summary, replacing the untracked helper scripts; a CI workflow file prepared but not switched on.
-4. **Separate database roles and encrypted off-device backup tooling:** migration/application/read-only roles, and encryption plus copy of the existing snapshot format, tested locally with a stand-in destination folder.
-5. **Full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
+1. **Done:** operations check and this readiness design (decision 157).
+2. **Done:** tracked release check replacing the untracked helper scripts (decision 158).
+3. **Next: separate database roles and encrypted off-device backup tooling:** migration/application/read-only roles, and encryption plus copy of the existing snapshot format, tested locally with a stand-in destination folder.
+4. **Full incident runbooks**, the restore runbook timed against the 8-hour target, and the load-test plan for section 40 (measured in F31).
+5. **Production settings that fail closed**, after the hosting and provider choices: a `production` environment that refuses to start without HTTPS origins, secure cookies, required secrets and a configured scanner, and with every synthetic switch and local mail/SMS sink off. Today's settings already refuse to run outside local test mode.
 
 ## Founder decisions needed later (not now)
 

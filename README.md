@@ -319,6 +319,16 @@ Count waiting, overdue, stuck, blocked and failed background work, check the ret
 
 It prints counts only and changes nothing. Exit codes: 0 all well, 1 attention needed, 2 the check could not run. Add `--json` for machine-readable output or `--no-backups` to skip the snapshot age. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
 
+## Release check
+
+Run every release check on the current commit with one command (clean tree required; it takes about 3-4 hours, mostly the backend suite):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/release_check.py
+```
+
+It runs Ruff, the secret scan, frontend lint/types/build, the backend suite in resumable groups, all browser journeys and the count-only reports, and keeps redacted logs under `.cache/release/<run>/`. After an interruption, `--resume` continues the same commit; any code change starts over. A skipped test or step never counts as passed. Exit codes: 0 all passed, 1 a step failed, 2 the check could not start. Stop the preview first so its ports are free, and restore it afterwards.
+
 ## Install DWELLGROUND
 
 Visit `http://127.0.0.1:3000/install` on the laptop for Android/iPhone instructions. The manifest/icons and network-only service worker support installation; private account/API/photo data is not cached. A phone needs a reachable trusted HTTPS site for normal use, or the documented Android USB developer bridge. The current laptop-only preview is not remotely reachable, and no physical phone installation or deployment is claimed. See [access/setup limits](docs/PWA_AND_LOCAL_MAIL.md).

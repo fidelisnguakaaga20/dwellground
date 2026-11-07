@@ -2,6 +2,46 @@
 
 Last updated: 7 November 2026 (Africa/Lagos).
 
+## F30 second delivery complete - one-command release check
+
+Status: **locally complete and verified with the full suite on 7 November 2026** (decision 158). See [F30 readiness](F30_PRODUCTION_READINESS.md). Nothing bought, connected, pushed or deployed.
+
+- **Delivered:** `scripts/release_check.py` and the tracked `scripts/secret_scan.py`. One command runs:
+  - preflight: clean tree, commit fixed, no other test run from this project, database up, preview ports free
+  - Ruff
+  - the secret scan, which prints setting names only
+  - frontend lint, types and build
+  - the backend suite, in eleven resumable groups of eight files with JUnit results
+  - all browser journeys
+  - the count-only retention and operations reports
+
+  Each run is tied to one commit, and `--resume` continues only that commit. A skipped test or step never counts as a pass. Logs are redacted and kept under `.cache/release/<run>/`. The run fails if the tree changes while it is running. Exit codes: 0 passed, 1 a step failed, 2 the check could not start.
+- **New tests:** 7 cases:
+  - groups are contiguous and cover every test file
+  - JUnit parsing counts skips as problems
+  - longest-first secret redaction
+  - resume only on the same commit
+  - the secret scan includes database passwords and ignores short values
+  - only this project's own test processes count as overlaps
+- **Full verification, run `20261107T075446Z-88028d75` on commit `88028d7`:**
+  - all steps passed in one run (07:54-11:38 UTC)
+  - 1180 backend cases passed in 11 groups, with no failures, errors or skips. That is the 1168 earlier cases plus the 5 F30 operations cases (decision 157) and these 7. The visit-photo group took 1 hour 34 minutes, the slowest.
+  - all 32 browser journeys passed
+  - Ruff clean
+  - no configured secret in 507 tracked files or full history
+  - retention and operations reports all zero
+
+  The normal preview was restored afterwards. Development stays at migration 0044. This run is also the full-suite check for the first F30 delivery.
+- **Found and fixed while building:**
+  - the overlap check first matched shell wrappers and another project's browser processes, so it is now limited to this project's Python
+  - output was buffered when written to a file, so it is now line-buffered
+- **Not included:**
+  - production settings that fail closed (moved until after the hosting and provider choices)
+  - a CI workflow file (pushing it would switch on CI minutes, a founder decision)
+  - separate database roles
+  - encrypted off-device backup tooling
+  - full runbooks
+
 ## F30 first delivery complete - operations check and readiness design
 
 Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 157). See [F30 readiness](F30_PRODUCTION_READINESS.md). Preparation only: nothing bought, provisioned, connected or deployed.
