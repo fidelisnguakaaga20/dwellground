@@ -6,6 +6,10 @@ keeping up, checks the newest sealed local snapshot is within the 24-hour recove
 and, with --api, that the API's readiness endpoint answers. Prints counts only; never
 credentials, identifiers or personal data. Changes nothing.
 
+With --live-test it checks the separate live-test database and its snapshots in
+.local/live-test/recovery instead (decision 170), connecting as the schema owner from the
+ignored live-test settings file.
+
 Exit codes for a scheduler or monitor: 0 all well, 1 attention needed, 2 the check could
 not run.
 """
@@ -25,13 +29,29 @@ sys.path.insert(0, str(WORKSPACE / "backend"))
 from app.core.config import Settings
 from app.core.database import migration_heads
 from app.services import operations
-from app.services.local_staff import assert_owned_staff_database
+from app.services.local_staff import (
+    assert_owned_live_test_database,
+    assert_owned_staff_database,
+)
+from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 SNAPSHOTS = WORKSPACE / ".local/recovery"
+LIVE_SNAPSHOTS = WORKSPACE / ".local/live-test/recovery"
+LIVE_ENV = WORKSPACE / ".local/live-test/live-test.env"
+
+
+def live_owner():
+    """The schema owner's address for the live-test database, from its settings file."""
+    if LIVE_ENV.exists():
+        for line in LIVE_ENV.read_text(encoding="utf-8-sig").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "DWELLGROUND_MIGRATION_DATABASE_URL" and value.strip():
+                return SecretStr(value.strip())
+    raise RuntimeError("Run live_test.py setup first.")
 
 
 def api_ready(base: str) -> bool:
@@ -48,14 +68,18 @@ def api_ready(base: str) -> bool:
 
 
 async def run(arguments) -> int:
-    settings = Settings()
-    if settings.database_url is None:
+    live = getattr(arguments, "live_test", False)
+    if live and arguments.test_database:
+        raise ValueError("Choose either --live-test or --test-database.")
+    settings = None if live else Settings()
+    address = live_owner() if live else settings.database_url
+    if address is None:
         raise RuntimeError("Configure the project local database first.")
-    engine = create_async_engine(
-        settings.database_url.get_secret_value(), poolclass=NullPool
-    )
+    engine = create_async_engine(address.get_secret_value(), poolclass=NullPool)
     try:
-        if arguments.test_database:
+        if live:
+            await assert_owned_live_test_database(address, engine)
+        elif arguments.test_database:
             from tests.auth.support import assert_owned_auth_database
 
             if settings.environment != "test":
@@ -79,7 +103,9 @@ async def run(arguments) -> int:
         async with factory() as database:
             result = await operations.status(
                 database,
-                None if arguments.no_backups else SNAPSHOTS,
+                None
+                if arguments.no_backups
+                else (LIVE_SNAPSHOTS if live else SNAPSHOTS),
                 offsite=Path(arguments.offsite) if arguments.offsite else None,
             )
     finally:
@@ -93,7 +119,8 @@ async def run(arguments) -> int:
         print(json.dumps(result, indent=2))
     else:
         print(
-            f"Operations check at {result['checked_at']} (counts only; nothing changed)"
+            f"Operations check{' of the live test' if live else ''} at "
+            f"{result['checked_at']} (counts only; nothing changed)"
         )
         for name, counts in result["queues"].items():
             summary = ", ".join(
@@ -129,6 +156,11 @@ if __name__ == "__main__":
         "--offsite",
         metavar="FOLDER",
         help="Also check the newest encrypted off-device copy in this folder",
+    )
+    parser.add_argument(
+        "--live-test",
+        action="store_true",
+        help="Check the separate live-test database and its snapshots instead",
     )
     parser.add_argument(
         "--test-database",

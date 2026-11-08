@@ -7,6 +7,10 @@ truncation is refused rather than restored. Nothing is uploaded: the destination
 folder (in the pilot, one synchronised to a separate backup provider; locally, a
 stand-in folder).
 
+Development snapshots (.local/recovery) and live-test snapshots (.local/live-test/recovery,
+decision 170) are both accepted; a restored copy goes back beside its own kind. Keep each
+kind in its own destination folder so pruning and the operations check see one kind.
+
   keygen  --private-out FILE --public-out FILE [--passphrase-file FILE]
   seal    --snapshot DIR --public-key FILE --destination DIR
   restore --archive FILE --private-key FILE [--passphrase-file FILE]
@@ -44,6 +48,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 SNAPSHOTS = WORKSPACE / ".local/recovery"
+LIVE_SNAPSHOTS = WORKSPACE / ".local/live-test/recovery"
 MAGIC = b"DGBK\x01"
 HEADER = len(MAGIC) + 32 + 16
 CHUNK = 1024 * 1024
@@ -186,10 +191,18 @@ def chunks(parts):
     yield bytes(buffer), True
 
 
+def snapshot_roots():
+    # Read at call time: tests point them elsewhere.
+    return (SNAPSHOTS.resolve(), LIVE_SNAPSHOTS.resolve())
+
+
 def check_snapshot(directory):
     directory = Path(directory)
-    if not directory.is_dir() or directory.resolve().parent != SNAPSHOTS.resolve():
-        raise Refused("Choose a snapshot folder directly inside .local/recovery.")
+    if not directory.is_dir() or directory.resolve().parent not in snapshot_roots():
+        raise Refused(
+            "Choose a snapshot folder directly inside .local/recovery or "
+            ".local/live-test/recovery."
+        )
     if (
         not SNAPSHOT_NAME.fullmatch(directory.name)
         or not (directory / "snapshot.json").is_file()
@@ -203,7 +216,7 @@ def check_destination(destination):
     if not destination.is_dir():
         raise Refused("The destination folder does not exist.")
     resolved = destination.resolve()
-    if resolved == SNAPSHOTS.resolve() or resolved.is_relative_to(SNAPSHOTS.resolve()):
+    if any(resolved.is_relative_to(folder) for folder in snapshot_roots()):
         raise Refused(
             "The destination must be separate from the snapshots it protects."
         )
@@ -376,6 +389,17 @@ def read_index(reader):
     return snapshot, files
 
 
+def restored_root(working):
+    """Where a decrypted snapshot belongs: live-test ones beside live-test snapshots."""
+    try:
+        audit = json.loads((working / "audit.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return SNAPSHOTS
+    if isinstance(audit, dict) and audit.get("target") == "live_test":
+        return LIVE_SNAPSHOTS
+    return SNAPSHOTS
+
+
 def restore(archive, private_key, passphrase):
     archive = Path(archive)
     if not archive.is_file() or not ARCHIVE_NAME.fullmatch(archive.name):
@@ -390,7 +414,7 @@ def restore(archive, private_key, passphrase):
         )
     # Restored copies never use the snapshot name pattern, so they are not counted as
     # fresh backups by the operations check and never collide with the original.
-    final = SNAPSHOTS / f"restored-{snapshot}-{uuid.uuid4().hex[:8]}"
+    name = f"restored-{snapshot}-{uuid.uuid4().hex[:8]}"
     working = SNAPSHOTS / f".restoring-{uuid.uuid4().hex}"
     working.mkdir(mode=0o700)
     try:
@@ -421,11 +445,21 @@ def restore(archive, private_key, passphrase):
             raise Refused(
                 "The restored snapshot failed its own checks; nothing was kept."
             ) from error
+        folder = restored_root(working)
+        folder.mkdir(parents=True, exist_ok=True)
+        final = folder / name
         os.rename(working, final)
     finally:
         if working.exists():
             shutil.rmtree(working)
-    return {"restored": final.name, "files": len(files), "snapshot": snapshot}
+    return {
+        "restored": final.name,
+        "files": len(files),
+        "snapshot": snapshot,
+        "folder": ".local/live-test/recovery"
+        if folder == LIVE_SNAPSHOTS
+        else ".local/recovery",
+    }
 
 
 def prune(destination, keep_days, apply, moment=None):
@@ -466,7 +500,9 @@ def main(argv=None):
     encrypt.add_argument("--snapshot", required=True)
     encrypt.add_argument("--public-key", required=True)
     encrypt.add_argument("--destination", required=True)
-    back = commands.add_parser("restore", help="Decrypt a backup into .local/recovery")
+    back = commands.add_parser(
+        "restore", help="Decrypt a backup beside its own kind of snapshot"
+    )
     back.add_argument("--archive", required=True)
     back.add_argument("--private-key", required=True)
     back.add_argument("--passphrase-file")
@@ -496,7 +532,7 @@ def main(argv=None):
             result = restore(arguments.archive, arguments.private_key, passphrase)
             print(
                 f"Restored {result['files']} files of {result['snapshot']} into "
-                f".local/recovery/{result['restored']}; every digest matched."
+                f"{result['folder']}/{result['restored']}; every digest matched."
             )
             print(
                 "Next: scripts/recovery_audit.py --restore-snapshot on that folder restores "

@@ -2,6 +2,16 @@
 
 Last updated: 8 November 2026 (Africa/Lagos).
 
+## F30 eleventh delivery complete - off-device copies and health check for the live test
+
+Status: **locally complete and verified with targeted checks on 8 November 2026** (decision 170). The full release check covers it next.
+
+- **Delivered:** `offsite_backup.py` seals live-test snapshots too and restores each copy beside its own kind; `ops_check.py --live-test`; `live_test.py health [--offsite FOLDER]`.
+- **New tests:** 7 cases in `tests/test_live_operations.py`: live-test copies restore into the live-test folder and development copies into the development one; destinations inside either snapshot folder are refused; the live check needs setup first; it uses the live-test guard and never the development settings or guard; `--live-test` with `--test-database` is refused; `health` runs the check through loopback and passes `--offsite`.
+- **Checks:** 111 cases (new tests, off-device backup, live recovery, media recovery, live-test tool, operations, live servers, release check, health). Ruff clean; the secret scan checked 16 values and found none.
+- **Real local exercise (nothing exposed, nothing uploaded):** a new local-only stand-in key pair (`.local/backup-keys/live-standin.*`) encrypted live-test snapshot `20261108T143017Z-d6762216` into `.local/offsite-standin-live` (1,677,048 bytes); sealing into the live-test snapshot folder was refused; the copy restored into `.local/live-test/recovery/restored-...` with every digest matching, and `--restore-snapshot` on it passed (91 tables, 88 rows, counts match, history checks passed, schema current, 6.4 seconds, no recovery database left). `ops_check.py --live-test --offsite` gave "All well" (both 3.0 hours old). With the preview stopped, `live_test.py start` then `health --offsite` gave "All well" (exit 0); after `stop`, `health` reported that the API did not answer. A fresh development snapshot `20261108T173250Z-46a4e5b6` (91 tables, 37 rows) cleared the development check's 27-hour backup warning, and the normal preview was restored.
+- **Not included:** a scheduler for nightly live-test backups, copies and health checks (it needs the always-on machine); a way for testers to receive phone codes; starting a tunnel (founder's decision).
+
 ## F30 tenth delivery complete - the live-test database in recovery snapshots
 
 Status: **locally complete and verified on 8 November 2026** (decision 169): the full release check `20261108T143631Z-9b370a82` on commit `9b370a8` passed every step (1285 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0).

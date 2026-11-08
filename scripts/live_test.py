@@ -17,6 +17,10 @@
   backup       Take a checked, sealed snapshot of the live-test database, its files and
                settings in ignored .local/live-test/recovery (restored into a fresh
                recovery database and checked before it counts).
+  health       Check the running live test: the app answers, background work is not
+               stuck or failing, retention keeps up and the newest snapshot is under
+               24 hours old (--offsite FOLDER also checks the newest encrypted copy).
+               Counts only. Exit 0 all well, 1 attention needed, 2 could not run.
 
 Made-up example.org addresses only: no real personal data. Nothing is exposed; starting
 a tunnel is the founder's decision. Prints counts and paths, never secrets.
@@ -427,6 +431,25 @@ def backup():
     return 0
 
 
+def health(offsite=None):
+    """The operations check on the live test, including the API through loopback."""
+    import live_servers
+
+    command = [
+        sys.executable,
+        str(WORKSPACE / "scripts/ops_check.py"),
+        "--live-test",
+        "--api",
+        f"http://{live_servers.HOST}:{live_servers.API_PORT}",
+    ]
+    if offsite:
+        command += ["--offsite", offsite]
+    # ops_check prints counts only; its exit code is the result.
+    return subprocess.run(
+        command, cwd=WORKSPACE, check=False, timeout=10 * 60
+    ).returncode
+
+
 def servers(command):
     import live_servers
 
@@ -460,6 +483,7 @@ def main(argv=None):
     commands.add_parser("check")
     for name in ("start", "stop", "status", "backup"):
         commands.add_parser(name)
+    commands.add_parser("health").add_argument("--offsite", metavar="FOLDER")
     commands.add_parser("address").add_argument("url")
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
@@ -500,6 +524,8 @@ def main(argv=None):
         return servers(arguments.command)
     if arguments.command == "backup":
         return backup()
+    if arguments.command == "health":
+        return health(arguments.offsite)
     if arguments.command == "testers":
         if not 1 <= arguments.count <= 50:
             raise ValueError("Create between 1 and 50 testers at a time.")

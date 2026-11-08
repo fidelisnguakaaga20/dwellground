@@ -22,6 +22,7 @@ python scripts/ops_check.py --api https://<origin> --offsite <backup-folder>
 
 - Exit 0: all well. Exit 1: attention lines say what is wrong. Exit 2: the check could not run; usually the database is down.
 - `--json` gives the same counts for monitoring.
+- For the live test (decision 170): `python scripts/live_test.py health --offsite <live-test-backup-folder>`, the same check on the live-test database, its snapshots and the API on loopback.
 - Health endpoints: `/api/v1/health/live` answers when the API process runs; `/api/v1/health/ready` also needs the database reachable with current migrations.
 
 | What you see | Go to |
@@ -130,6 +131,7 @@ The local numbers prove the steps work end to end. They do **not** prove the 8-h
      2. `python scripts/offsite_backup.py seal --snapshot <snapshot> --public-key <founder-public-key> --destination <synchronised-folder>`
      3. `python scripts/offsite_backup.py prune --destination <synchronised-folder> --apply`, which keeps 35 days and always the newest copy.
    - If the copy is made but never arrives off-device, check the synchronisation to the backup provider.
+   - Live test: `python scripts/live_test.py stop`, `backup`, `start`, then seal the new snapshot from `.local/live-test/recovery` into the live-test backup folder (never the development one).
 3. **Check:** `ops_check.py --offsite <folder>` no longer reports backups.
 4. **Record.** Two missed nights in a row: tell the founder, because the 24-hour recovery point is broken.
 

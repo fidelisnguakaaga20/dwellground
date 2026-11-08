@@ -390,7 +390,13 @@ Back up the live-test database, its files and settings (checked by restoring int
 .\.venv\Scripts\python.exe scripts/live_test.py backup
 ```
 
-Snapshots go to ignored `.local/live-test/recovery/`; `recovery_audit.py --restore-snapshot` restores either kind.
+Snapshots go to ignored `.local/live-test/recovery/`; `recovery_audit.py --restore-snapshot` restores either kind. Stop the live test first for a quiet snapshot. `offsite_backup.py seal --snapshot .local\live-test\recovery\<snapshot>` makes an encrypted off-device copy; keep live-test copies in their own destination folder, and `restore` puts a live-test copy back in `.local/live-test/recovery/`.
+
+Check the running live test (counts only; exit 0 all well, 1 attention, 2 could not run):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/live_test.py health --offsite <live-test backup folder>
+```
 
 ## Database roles
 
