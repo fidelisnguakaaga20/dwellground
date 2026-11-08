@@ -4,7 +4,7 @@ Last updated: 8 November 2026 (Africa/Lagos).
 
 ## F30 ninth delivery complete - starting the live test on this machine
 
-Status: **locally complete and verified with targeted checks on 8 November 2026** (decision 168). The full release check covers it next.
+Status: **locally complete and verified on 8 November 2026** (decision 168): the full release check `20261108T113111Z-663e11e2` on commit `663e11e` passed every step (1278 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0).
 
 - **Delivered:** `scripts/live_test.py start | stop | status` (in `scripts/live_servers.py`); `DWELLGROUND_SETTINGS_FILE` so a process reads only one named settings file; servers get `.local/live-test/runtime.env` without the schema owner's address; `assert_owned_service_database` for the media, notice and retention workers; the API runs with `--no-proxy-headers`.
 - **New tests:** 7 cases in `tests/test_live_servers.py`: servers never get the owner address; servers get no other `DWELLGROUND_` values; settings read only the chosen file and refuse a relative or missing one; the built web app must send API requests to the live API; start refuses before writing anything (failed check, busy ports, already running); stop ends only processes the tool started; live-test workers refuse any other database or the owner role.
