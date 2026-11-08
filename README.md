@@ -384,6 +384,14 @@ Start, check and stop the live test on this computer (stop the development previ
 
 It listens only on `http://127.0.0.1:3000`, so nobody else can reach it until a tunnel is started. The servers read only `.local/live-test/runtime.env` (through `DWELLGROUND_SETTINGS_FILE`), never `backend/.env`. Logs are in `.local/live-test/logs/`.
 
+Back up the live-test database, its files and settings (checked by restoring into a fresh recovery database):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/live_test.py backup
+```
+
+Snapshots go to ignored `.local/live-test/recovery/`; `recovery_audit.py --restore-snapshot` restores either kind.
+
 ## Database roles
 
 The service needs no schema-owner rights. Migrations use the owner; the service uses an application role that reads and writes rows but cannot change the schema; reports can use a read-only role.

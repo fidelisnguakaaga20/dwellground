@@ -1,6 +1,10 @@
-"""Audit/snapshot/restore only DWELLGROUND's guarded local development database.
+"""Audit/snapshot/restore only DWELLGROUND's guarded local development database, or
+with --live-test the separate live-test database (decision 169).
 
 Stop the project's API/worker before --backup-restore for a quiescent snapshot.
+Development snapshots go to .local/recovery, live-test ones to .local/live-test/recovery;
+both use the same sealed format, so --verify-snapshot and --restore-snapshot accept
+either.
 --restore-snapshot DIRECTORY restores an existing sealed snapshot (for example one
 decrypted by offsite_backup.py restore) into a fresh recovery database and drill
 folder, checks it and times each phase; --keep leaves that database for switch-over.
@@ -38,7 +42,10 @@ from app.services.evidence_policy import (
 )
 from app.services.evidence_render import history_findings as evidence_render_findings
 from app.services.evidence_scan import history_findings as evidence_scan_findings
-from app.services.local_staff import assert_owned_staff_database
+from app.services.local_staff import (
+    assert_owned_live_test_database,
+    assert_owned_staff_database,
+)
 from app.services.media import MAX_DERIVATIVE_BYTES, derivative_directory
 from app.services.media_recovery import (
     archive_media,
@@ -53,6 +60,7 @@ from app.services.media_recovery import (
 )
 from app.services.photo import quarantine_directory
 from app.services.pilot import history_findings as pilot_history_findings
+from pydantic import SecretStr
 from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
@@ -60,6 +68,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+SNAPSHOTS = WORKSPACE / ".local/recovery"
+LIVE_SNAPSHOTS = WORKSPACE / ".local/live-test/recovery"
+LIVE_ENV = WORKSPACE / ".local/live-test/live-test.env"
 
 
 INVARIANT_NAMES = (
@@ -121,7 +132,28 @@ def complete_clean_snapshot(directory, result):
     verify_snapshot(directory)
 
 
-def source_snapshot(destination):
+def configuration_args(settings):
+    """The settings file a snapshot keeps: the live-test file for live-test snapshots."""
+    return (LIVE_ENV,) if settings.environment == "live_test" else ()
+
+
+def live_target():
+    """Live-test settings (its media folders) seen through the schema owner's address,
+    which only recovery and the account tools use; servers never get it."""
+    if not LIVE_ENV.exists():
+        raise RuntimeError("Run live_test.py setup first.")
+    owner = None
+    for line in LIVE_ENV.read_text(encoding="utf-8-sig").splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "DWELLGROUND_MIGRATION_DATABASE_URL" and value.strip():
+            owner = value.strip()
+    if owner is None:
+        raise RuntimeError("Run live_test.py setup first.")
+    live = Settings(_env_file=LIVE_ENV)
+    return live.model_copy(update={"database_url": SecretStr(owner)})
+
+
+def source_snapshot(destination, configuration=None):
     excluded = {"node_modules", ".next", "__pycache__", ".pytest_cache", ".ruff_cache"}
     candidates = [WORKSPACE / name for name in ("README.md", "AGENTS.md", ".gitignore")]
     for directory in ("backend", "frontend", "scripts", "docs"):
@@ -153,7 +185,9 @@ def source_snapshot(destination):
     (destination / "source-sha256.json").write_text(
         json.dumps(manifest, indent=2), encoding="utf-8"
     )
-    shutil.copyfile(WORKSPACE / "backend/.env", destination / "configuration.env")
+    shutil.copyfile(
+        configuration or WORKSPACE / "backend/.env", destination / "configuration.env"
+    )
     (destination / "configuration.env").chmod(0o600)
     return len(manifest)
 
@@ -258,7 +292,10 @@ async def rejection_findings(connection):
 
 
 async def audit(settings, engine):
-    await assert_owned_staff_database(settings, engine)
+    if settings.environment == "live_test":
+        await assert_owned_live_test_database(settings.database_url, engine)
+    else:
+        await assert_owned_staff_database(settings, engine)
     async with AsyncSession(engine) as database, database.begin():
         result = {"pilot_history_mismatch": await pilot_history_findings(database)}
         result[
@@ -677,7 +714,9 @@ async def capture_restore(
     expected = await connection_fingerprint(source_connection)
     references = await media_references(source_connection)
     manifest = await asyncio.to_thread(archive_media, settings, references, directory)
-    source_count = await asyncio.to_thread(source_snapshot, directory)
+    source_count = await asyncio.to_thread(
+        source_snapshot, directory, *configuration_args(settings)
+    )
     backup = directory / "development.dump"
     await asyncio.to_thread(
         run_pg,
@@ -721,10 +760,11 @@ async def capture_restore(
 
 
 def snapshot_directory(value):
-    root = WORKSPACE / ".local/recovery"
     directory = Path(value).resolve()
-    if directory.parent != root.resolve() or not root.resolve().is_relative_to(
-        WORKSPACE / ".local"
+    local = WORKSPACE / ".local"  # read at call time: tests point it elsewhere
+    roots = {(local / "recovery").resolve(), (local / "live-test/recovery").resolve()}
+    if directory.parent not in roots or not all(
+        root.is_relative_to(WORKSPACE / ".local") for root in roots
     ):
         raise ValueError("Select a direct project-owned recovery snapshot directory.")
     return directory
@@ -737,12 +777,21 @@ def pg_environment(url):
         "PGPORT": "15432",
         "PGUSER": url.username,
         "PGPASSWORD": url.password,
-        "PGDATABASE": "dwellground_dev",
+        "PGDATABASE": url.database,
         "PGCONNECT_TIMEOUT": "5",
     }
 
 
 async def main(arguments):
+    live = getattr(arguments, "live_test", False)
+    if live and (
+        getattr(arguments, "restore_snapshot", None)
+        or getattr(arguments, "verify_snapshot", None)
+    ):
+        raise ValueError(
+            "--live-test applies to the audit and --backup-restore; restore and verify "
+            "accept either kind of snapshot."
+        )
     if getattr(arguments, "keep", False) and not getattr(
         arguments, "restore_snapshot", None
     ):
@@ -790,7 +839,7 @@ async def main(arguments):
             )
         )
         return
-    settings = Settings()
+    settings = live_target() if live else Settings()
     if settings.database_url is None:
         raise RuntimeError("Configure the project-owned development database first.")
     engine = create_async_engine(
@@ -805,18 +854,15 @@ async def main(arguments):
         environment = pg_environment(url)
         directory = None
         if arguments.backup_restore:
-            directory = (
-                WORKSPACE
-                / ".local/recovery"
-                / (
-                    datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-                    + "-"
-                    + uuid.uuid4().hex[:8]
-                )
+            directory = (LIVE_SNAPSHOTS if live else SNAPSHOTS) / (
+                datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+                + "-"
+                + uuid.uuid4().hex[:8]
             )
             directory.mkdir(parents=True)
             directory.chmod(0o700)
             result["snapshot_id"] = directory.name
+            result["target"] = "live_test" if live else "development"
             result["backup_restore"] = await backup_restore(
                 settings, engine, directory, environment, binaries
             )
@@ -836,7 +882,7 @@ async def main(arguments):
                 binaries / "pg_amcheck.exe",
                 [
                     "-d",
-                    "dwellground_dev",
+                    url.database,
                     "--no-password",
                     "--heapallindexed",
                     "--parent-check",
@@ -856,7 +902,11 @@ async def main(arguments):
             (directory / "audit.json").write_text(
                 json.dumps(result, indent=2), encoding="utf-8"
             )
-        output = WORKSPACE / ".cache/recovery-audit.json"
+        output = WORKSPACE / (
+            ".cache/live-test-recovery-audit.json"
+            if live
+            else ".cache/recovery-audit.json"
+        )
         output.parent.mkdir(exist_ok=True)
         output.write_text(json.dumps(result, indent=2), encoding="utf-8")
         print(json.dumps(result, indent=2))
@@ -875,6 +925,11 @@ if __name__ == "__main__":
         "--keep",
         action="store_true",
         help="with --restore-snapshot: keep the checked recovery database for switch-over",
+    )
+    parser.add_argument(
+        "--live-test",
+        action="store_true",
+        help="audit or snapshot the separate live-test database instead (decision 169)",
     )
     parser.add_argument("--pg-bin", default=r"C:\Program Files\PostgreSQL\18\bin")
     try:

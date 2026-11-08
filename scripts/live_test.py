@@ -14,6 +14,9 @@
                only (http://127.0.0.1:3000), after running the retention schedule once.
   stop         Stop them.
   status       Say which are running and whether the app answers.
+  backup       Take a checked, sealed snapshot of the live-test database, its files and
+               settings in ignored .local/live-test/recovery (restored into a fresh
+               recovery database and checked before it counts).
 
 Made-up example.org addresses only: no real personal data. Nothing is exposed; starting
 a tunnel is the founder's decision. Prints counts and paths, never secrets.
@@ -389,6 +392,41 @@ async def with_database(step, path=ENV):
         await engine.dispose()
 
 
+def backup():
+    """Run the recovery tool on the live-test database; print only its summary."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(WORKSPACE / "scripts/recovery_audit.py"),
+            "--live-test",
+            "--backup-restore",
+        ],
+        cwd=WORKSPACE,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=3 * 60 * 60,
+    )
+    if result.returncode != 0:
+        # The recovery tool prints only a short, credential-free reason.
+        reason = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
+        raise RuntimeError(f"The live-test backup did not complete: {reason}")
+    report = json.loads(result.stdout)
+    drill = report["backup_restore"]
+    print(
+        f"Live-test snapshot {report['snapshot_id']} sealed in ignored "
+        ".local/live-test/recovery/."
+    )
+    print(
+        f"It was restored into a fresh recovery database and checked: "
+        f"{drill['restored_tables']} tables, {drill['restored_rows']} rows, "
+        f"{drill['restored_media_files']} files."
+    )
+    return 0
+
+
 def servers(command):
     import live_servers
 
@@ -420,7 +458,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup")
     commands.add_parser("check")
-    for name in ("start", "stop", "status"):
+    for name in ("start", "stop", "status", "backup"):
         commands.add_parser(name)
     commands.add_parser("address").add_argument("url")
     commands.add_parser("testers").add_argument("count", type=int)
@@ -460,6 +498,8 @@ def main(argv=None):
         return 0
     if arguments.command in {"start", "stop", "status"}:
         return servers(arguments.command)
+    if arguments.command == "backup":
+        return backup()
     if arguments.command == "testers":
         if not 1 <= arguments.count <= 50:
             raise ValueError("Create between 1 and 50 testers at a time.")

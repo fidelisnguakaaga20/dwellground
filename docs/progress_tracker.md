@@ -2,6 +2,16 @@
 
 Last updated: 8 November 2026 (Africa/Lagos).
 
+## F30 tenth delivery complete - the live-test database in recovery snapshots
+
+Status: **locally complete and verified with targeted checks on 8 November 2026** (decision 169). The full release check covers it next.
+
+- **Delivered:** `recovery_audit.py --live-test` (audit and `--backup-restore`) and `live_test.py backup`; live-test snapshots in ignored `.local/live-test/recovery/` with the live-test settings file kept as `configuration.env`; `--verify-snapshot` and `--restore-snapshot` accept either kind; database tools name the target database.
+- **New tests:** 7 cases in `tests/test_live_recovery.py`: live snapshots keep the live-test settings file; snapshot folders must be direct children of either recovery folder; database tools name the target database; `--live-test` is refused with restore/verify; the live target needs setup first; the live audit uses the live-test guard, never the development one; `backup` prints only the summary and a short reason on failure.
+- **Checks:** 101 cases (snapshot restore, media recovery, live-test tool, new tests, recovery settings, live servers, local recovery); one existing offline-verification case failed at first because the new folder check read the workspace at import, was fixed to read it at call time, and that file's 49 cases plus the new ones then passed (56). Ruff clean; the secret scan checked 16 values and found none.
+- **Real local exercise (nothing exposed):** `live_test.py backup` sealed snapshot `20261108T143017Z-d6762216` in 11 seconds, restored into a fresh recovery database and checked (91 tables, 88 rows, 0 files; heap/index check passed; audit `target: live_test`); its `configuration.env` matches the live-test file, not `backend/.env`. `--restore-snapshot` on it passed in 4.6 seconds (counts match the record, history checks passed, schema current), `--verify-snapshot` passed offline, `--live-test --restore-snapshot` was refused, the development audit still passed its heap/index check, and no recovery database was left.
+- **Not included:** off-device copies of live-test snapshots and a live-test operations check (next); a way for testers to receive phone codes; starting a tunnel (founder's decision).
+
 ## F30 ninth delivery complete - starting the live test on this machine
 
 Status: **locally complete and verified on 8 November 2026** (decision 168): the full release check `20261108T113111Z-663e11e2` on commit `663e11e` passed every step (1278 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0).

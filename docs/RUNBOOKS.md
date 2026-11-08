@@ -200,6 +200,8 @@ On the first working day of each month, using that night's off-device copy:
 ```
 python scripts/offsite_backup.py restore --archive <newest>.dgbk --private-key <key-file>
 python scripts/recovery_audit.py --restore-snapshot .local/recovery/restored-<snapshot>-<id>
+# a live-test snapshot (decision 169) restores the same way:
+python scripts/recovery_audit.py --restore-snapshot .local/live-test/recovery/<snapshot>
 ```
 
 Without `--keep`, the recovery database is removed after the checks. Record the date, snapshot name, the printed counts and every timing. A failed drill is an incident: the backups cannot be trusted until it passes.
