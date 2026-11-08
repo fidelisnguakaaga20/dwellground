@@ -392,6 +392,8 @@ Back up the live-test database, its files and settings (checked by restoring int
 
 Snapshots go to ignored `.local/live-test/recovery/`; `recovery_audit.py --restore-snapshot` restores either kind. Stop the live test first for a quiet snapshot. `offsite_backup.py seal --snapshot .local\live-test\recovery\<snapshot>` makes an encrypted off-device copy; keep live-test copies in their own destination folder, and `restore` puts a live-test copy back in `.local/live-test/recovery/`.
 
+The founder's step-by-step list for a live test through a free tunnel is [docs/LIVE_TEST_CHECKLIST.md](docs/LIVE_TEST_CHECKLIST.md).
+
 Check the running live test (counts only; exit 0 all well, 1 attention, 2 could not run):
 
 ```powershell

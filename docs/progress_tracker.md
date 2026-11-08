@@ -2,6 +2,14 @@
 
 Last updated: 8 November 2026 (Africa/Lagos).
 
+## F30 twelfth delivery complete - founder checklist for the free live test
+
+Status: **complete on 8 November 2026** (documentation only; no code changed, so no release check).
+
+- **Delivered:** `docs/LIVE_TEST_CHECKLIST.md`, a plain step-by-step list: the rules (made-up accounts only, nothing real, no sign-up, phone codes unavailable, laptop must stay on), installing the free tunnel program once, and in order each time: stop the preview, open a Quick Tunnel, record its address, `check`, `start`, `health`, try it on a phone; then `stop`, close the tunnel, `backup` and restore the preview; what to do if anything looks wrong.
+- **Checked:** every command and its wording against the tools (`check` says "The live-test settings would start." on this laptop; the preview helpers exist).
+- **Not done:** installing the tunnel program, opening a tunnel or exposing anything. That is the founder's decision; the live test has never run through a real tunnel.
+
 ## F30 eleventh delivery complete - off-device copies and health check for the live test
 
 Status: **locally complete and verified on 8 November 2026** (decision 170): the full release check `20261108T173430Z-a56d10ef` on commit `a56d10e` passed every step (1292 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0).
