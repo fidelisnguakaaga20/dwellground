@@ -1,10 +1,10 @@
 # DWELLGROUND progress tracker
 
-Last updated: 7 November 2026 (Africa/Lagos).
+Last updated: 8 November 2026 (Africa/Lagos).
 
 ## F30 eighth delivery complete - live-test database and invited accounts
 
-Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 166). The full release check covers the seventh and eighth deliveries next.
+Status: **locally complete and verified on 8 November 2026** (decision 166): the full release check `20261107T225233Z-372e42e1` on commit `372e42e` passed every step (1271 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0) on 8 November 2026, covering the seventh and eighth deliveries.
 
 - **Delivered:**
   - `scripts/live_test.py setup | address URL | check | testers N | reset EMAIL | staff --email --name --role`
@@ -19,7 +19,7 @@ Status: **locally complete and verified with targeted checks on 7 November 2026*
 
 ## F30 seventh delivery complete - live-test settings profile
 
-Status: **locally complete and verified with targeted checks on 7 November 2026** (decision 165). The full release check covers it with the eighth delivery.
+Status: **locally complete and verified on 8 November 2026** (decision 165): the full release check `20261107T225233Z-372e42e1` on commit `372e42e` passed every step (1271 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0) on 8 November 2026.
 
 - **Delivered:**
   - `DWELLGROUND_ENVIRONMENT=live_test`, which refuses to start unless secure cookies, public HTTPS origins and link origin, the separate `dwellground_live_test` database on this machine as the application role, both keys, sign-up off and API reference pages off are all in place; it lists every missing item at once and never echoes values
