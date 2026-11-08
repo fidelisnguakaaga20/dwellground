@@ -35,7 +35,23 @@ const nextConfig: NextConfig = {
     privatePages.push("/landlord/properties/:propertyId/visit-photos");
     privatePages.push("/landlord/properties/:propertyId/field-visit");
     privatePages.push("/landlord/properties/:propertyId/evidence");
-    return [...privatePages.map((source) => ({
+    // Every page (decision 171): no framing by other sites, no MIME sniffing, HTTPS only
+    // once seen over HTTPS (browsers ignore HSTS over plain HTTP), and no camera,
+    // microphone or location access. The API sends its own headers, so /api is skipped.
+    // Listed first: Next applies the last matching value, so the private pages'
+    // stricter Referrer-Policy below still wins.
+    const everyPage = {
+      source: "/:path((?!api/).*)",
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        { key: "Strict-Transport-Security", value: "max-age=31536000" },
+      ],
+    };
+    return [everyPage, ...privatePages.map((source) => ({
       source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },

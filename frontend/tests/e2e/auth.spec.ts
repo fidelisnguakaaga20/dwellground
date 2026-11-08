@@ -122,6 +122,13 @@ test("evidence policy and synthetic document quarantine stay private through los
     expect(ownerShell.headers()["cache-control"]).toContain("no-store");
     expect(ownerShell.headers()["referrer-policy"]).toBe("no-referrer");
     expect(ownerShell.headers()["x-content-type-options"]).toBe("nosniff");
+    // Decision 171: no page may be framed by another site.
+    expect(ownerShell.headers()["x-frame-options"]).toBe("DENY");
+    expect(ownerShell.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    const home = await ownerContext.request.get("/");
+    expect(home.headers()["x-frame-options"]).toBe("DENY");
+    expect(home.headers()["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(home.headers()["permissions-policy"]).toContain("camera=()");
     await page.getByLabel("Policy state", { exact: true }).selectOption("withdrawn");
     await page.getByLabel("Withdrawal reason", { exact: true }).selectOption("access_concern");
     await page.getByRole("button", { name: "Record policy revision", exact: true }).click();

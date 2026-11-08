@@ -2,7 +2,7 @@
 
 This is the step-by-step list for putting the app online for a short test, then taking it down again. It follows the free path in decision 163: a Cloudflare Quick Tunnel from this laptop. It costs nothing and needs no account, domain or card.
 
-**Putting the app online is your decision.** Nothing on this list has been done yet. The live test has run only on this laptop, never through a real tunnel.
+**Putting the app online is your decision.** The first supervised tunnel test was on 8 November 2026 (decision 171).
 
 Run every command in Git Bash, from the project folder:
 
@@ -18,13 +18,9 @@ cd ~/Desktop/DWELLGROUND
 - **Phone-number checks don't work yet.** No text-message service is connected, so testers can't receive phone codes.
 - **The laptop must stay on and awake.** The app is reachable only while the laptop and the tunnel are running.
 
-## Once only: install the tunnel program
+## Once only: the tunnel program
 
-```
-winget install --id Cloudflare.cloudflared
-```
-
-This is Cloudflare's free official program. Close and reopen Git Bash afterwards.
+Done on 8 November 2026: Cloudflare's free official program is saved as `.local/tools/cloudflared.exe`, so nothing needs installing.
 
 ## Each time: start
 
@@ -34,7 +30,7 @@ This is Cloudflare's free official program. Close and reopen Git Bash afterwards
    ```
 2. **Open the tunnel**, in a second Git Bash window that you leave open:
    ```
-   cloudflared tunnel --url http://127.0.0.1:3000
+   .local/tools/cloudflared.exe tunnel --no-autoupdate --url http://127.0.0.1:3000
    ```
    It prints an address like `https://some-random-words.trycloudflare.com`. The address is different every time.
 3. **Tell the app its address** (back in the first window):
