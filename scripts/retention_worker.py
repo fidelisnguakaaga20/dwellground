@@ -22,7 +22,7 @@ sys.path.insert(0, str(WORKSPACE / "backend"))
 from app.core.config import Settings
 from app.core.database import migration_heads
 from app.services import retention
-from app.services.local_staff import assert_owned_staff_database
+from app.services.local_staff import assert_owned_service_database
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -46,7 +46,7 @@ async def run(arguments):
                 )
             await assert_owned_auth_database(engine, settings.database_url)
         else:
-            await assert_owned_staff_database(settings, engine)
+            await assert_owned_service_database(settings, engine)
         async with engine.connect() as connection:
             heads = set(
                 (

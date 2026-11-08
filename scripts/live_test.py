@@ -10,9 +10,13 @@
   reset EMAIL  Give one tester a new password (same file) and sign them out everywhere.
   staff        Invite a staff member: --email, --name, --role. The password and setup
                token go to ignored files under .local/live-test/.
+  start        Start the API, web app and workers with these settings on 127.0.0.1
+               only (http://127.0.0.1:3000), after running the retention schedule once.
+  stop         Stop them.
+  status       Say which are running and whether the app answers.
 
 Made-up example.org addresses only: no real personal data. Nothing is exposed; starting
-a tunnel or server is the founder's decision. Prints counts and paths, never secrets.
+a tunnel is the founder's decision. Prints counts and paths, never secrets.
 """
 
 import argparse
@@ -385,6 +389,30 @@ async def with_database(step, path=ENV):
         await engine.dispose()
 
 
+def servers(command):
+    import live_servers
+
+    if command == "start":
+        live_servers.start(private_write, read_env, problems)
+        print(f"The live test is running on this computer only: {live_servers.WEB}")
+        print("Nothing is reachable from outside until a tunnel is started.")
+        print("Logs are in ignored .local/live-test/logs/. Stop it with: stop")
+        return 0
+    if command == "stop":
+        stopped = live_servers.stop()
+        print("Stopped: " + (", ".join(stopped) if stopped else "nothing was running."))
+        return 0
+    state = live_servers.status()
+    if not state["running"]:
+        print("The live test is not running.")
+        return 1
+    print("Running: " + ", ".join(state["running"]))
+    if state["stopped"]:
+        print("Not running: " + ", ".join(state["stopped"]))
+    print("The app answers." if state["ready"] else "The app does not answer yet.")
+    return 0 if state["ready"] and not state["stopped"] else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -392,6 +420,8 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup")
     commands.add_parser("check")
+    for name in ("start", "stop", "status"):
+        commands.add_parser(name)
     commands.add_parser("address").add_argument("url")
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
@@ -428,6 +458,8 @@ def main(argv=None):
             "The live-test settings would start. Nothing is exposed until a tunnel runs."
         )
         return 0
+    if arguments.command in {"start", "stop", "status"}:
+        return servers(arguments.command)
     if arguments.command == "testers":
         if not 1 <= arguments.count <= 50:
             raise ValueError("Create between 1 and 50 testers at a time.")

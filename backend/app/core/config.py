@@ -1,5 +1,6 @@
 """Environment-backed settings without embedded credentials."""
 
+import os
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -13,6 +14,16 @@ LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
 # The live-test profile (decision 165) runs on its own database, never the development one.
 LIVE_TEST_DATABASE = "dwellground_live_test"
 SCHEMA_OWNER = "dwellground"
+# Names the only settings file a process reads instead of backend/.env, so live-test
+# servers never fall back to development values (decision 168).
+SETTINGS_FILE_VARIABLE = "DWELLGROUND_SETTINGS_FILE"
+
+
+def chosen_settings_file(value: str) -> Path:
+    path = Path(value)
+    if not path.is_absolute() or not path.is_file():
+        raise RuntimeError(f"{SETTINGS_FILE_VARIABLE} must name an existing settings file.")
+    return path
 
 
 class Settings(BaseSettings):
@@ -23,6 +34,12 @@ class Settings(BaseSettings):
         extra="ignore",
         hide_input_in_errors=True,
     )
+
+    def __init__(self, **values):
+        chosen = os.environ.get(SETTINGS_FILE_VARIABLE)
+        if chosen and "_env_file" not in values:
+            values["_env_file"] = chosen_settings_file(chosen)
+        super().__init__(**values)
 
     environment: Literal["development", "test", "live_test"] = "development"
     database_url: SecretStr | None = None

@@ -372,7 +372,17 @@ Set `DWELLGROUND_ENVIRONMENT=live_test` with the lines shown in `backend/.env.ex
 .\.venv\Scripts\python.exe scripts/live_test.py staff --email admin@example.org --name "Live Admin" --role privileged_administrator
 ```
 
-Logins, staff passwords and setup tokens are saved only in ignored files under `.local/live-test/`; nothing secret is printed. Starting the servers with these settings comes in the next delivery.
+Logins, staff passwords and setup tokens are saved only in ignored files under `.local/live-test/`; nothing secret is printed.
+
+Start, check and stop the live test on this computer (stop the development preview first; ports 3000 and 8000 must be free):
+
+```powershell
+.\.venv\Scripts\python.exe scripts/live_test.py start
+.\.venv\Scripts\python.exe scripts/live_test.py status
+.\.venv\Scripts\python.exe scripts/live_test.py stop
+```
+
+It listens only on `http://127.0.0.1:3000`, so nobody else can reach it until a tunnel is started. The servers read only `.local/live-test/runtime.env` (through `DWELLGROUND_SETTINGS_FILE`), never `backend/.env`. Logs are in `.local/live-test/logs/`.
 
 ## Database roles
 

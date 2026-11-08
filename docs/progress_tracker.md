@@ -2,6 +2,16 @@
 
 Last updated: 8 November 2026 (Africa/Lagos).
 
+## F30 ninth delivery complete - starting the live test on this machine
+
+Status: **locally complete and verified with targeted checks on 8 November 2026** (decision 168). The full release check covers it next.
+
+- **Delivered:** `scripts/live_test.py start | stop | status` (in `scripts/live_servers.py`); `DWELLGROUND_SETTINGS_FILE` so a process reads only one named settings file; servers get `.local/live-test/runtime.env` without the schema owner's address; `assert_owned_service_database` for the media, notice and retention workers; the API runs with `--no-proxy-headers`.
+- **New tests:** 7 cases in `tests/test_live_servers.py`: servers never get the owner address; servers get no other `DWELLGROUND_` values; settings read only the chosen file and refuse a relative or missing one; the built web app must send API requests to the live API; start refuses before writing anything (failed check, busy ports, already running); stop ends only processes the tool started; live-test workers refuse any other database or the owner role.
+- **Checks:** 73 cases in one run (new tests, live-test tool, live-test profile, MFA settings, mail helper, release check), 58 settings/health cases; Ruff check and format clean; the development media, notice and retention workers still pass `--check`.
+- **Real local exercise (nothing exposed):** `check` passed, `start` ran the worker checks and the retention schedule (nothing due) and reported the app running; `status` showed all four running and the app answering. Through the web port: home page 200; API reference 404 directly and through the web app; self sign-up 403 with the invitation message; sign-in from another origin 403; an invited tester signed in (200) with a `__Host-` Secure cookie and opened their account (200). Sixty requests carrying `CF-Connecting-IP` 198.51.100.7 passed and the 61st got 429, while 198.51.100.8 straight after got 200 and `X-Forwarded-For` alone was ignored, so the web app passes the tunnel's visitor address through and the API uses it. `stop` stopped all four; nothing answered on 3000/8000 and no project Python or Node process remained.
+- **Not included:** the live-test database in recovery snapshots (next); a way for testers to receive phone codes; starting a tunnel (founder's decision).
+
 ## F30 eighth delivery complete - live-test database and invited accounts
 
 Status: **locally complete and verified on 8 November 2026** (decision 166): the full release check `20261107T225233Z-372e42e1` on commit `372e42e` passed every step (1271 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0) on 8 November 2026, covering the seventh and eighth deliveries.

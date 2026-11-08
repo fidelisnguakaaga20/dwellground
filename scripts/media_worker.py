@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.core.database import migration_heads
 from app.services.evidence_render import run_one as render_evidence
 from app.services.evidence_scan import run_one as scan_evidence
-from app.services.local_staff import assert_owned_staff_database
+from app.services.local_staff import assert_owned_service_database
 from app.services.media import run_one
 from app.services.visit_photo_render import run_one as render_visit_photos
 from app.services.visit_photo_scan import run_one as scan_visit_photos
@@ -39,7 +39,7 @@ async def run(arguments):
                 )
             await assert_owned_auth_database(engine, settings.database_url)
         else:
-            await assert_owned_staff_database(settings, engine)
+            await assert_owned_service_database(settings, engine)
         async with engine.connect() as connection:
             heads = set(
                 (
