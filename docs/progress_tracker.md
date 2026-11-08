@@ -4,7 +4,7 @@ Last updated: 8 November 2026 (Africa/Lagos).
 
 ## F30 eleventh delivery complete - off-device copies and health check for the live test
 
-Status: **locally complete and verified with targeted checks on 8 November 2026** (decision 170). The full release check covers it next.
+Status: **locally complete and verified on 8 November 2026** (decision 170): the full release check `20261108T173430Z-a56d10ef` on commit `a56d10e` passed every step (1292 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0).
 
 - **Delivered:** `offsite_backup.py` seals live-test snapshots too and restores each copy beside its own kind; `ops_check.py --live-test`; `live_test.py health [--offsite FOLDER]`.
 - **New tests:** 7 cases in `tests/test_live_operations.py`: live-test copies restore into the live-test folder and development copies into the development one; destinations inside either snapshot folder are refused; the live check needs setup first; it uses the live-test guard and never the development settings or guard; `--live-test` with `--test-database` is refused; `health` runs the check through loopback and passes `--offsite`.
