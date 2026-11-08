@@ -119,7 +119,7 @@ Roughly US$15-35 a month before SMS, which would be the founder's first paid com
 7. **Done:** a `live_test` settings profile that refuses to start without secure cookies, public HTTPS origins, the separate live-test database as the application role, both keys, sign-up off and API reference pages off, plus the Cloudflare visitor-address header (decision 165).
 8. **Done:** `scripts/live_test.py`: the separate live-test database and role, its settings file, the public address, a start check, invited tester accounts and resets, and staff invitations (decision 166).
 9. **Done:** `live_test.py start | stop | status` runs the API, web app and workers with the live-test settings on 127.0.0.1 only (decision 168); full release check `20261108T113111Z-663e11e2` passed (1278 backend cases, 32 browser journeys).
-10. **Done:** `live_test.py backup` and `recovery_audit.py --live-test` take checked, sealed live-test snapshots in `.local/live-test/recovery/` (decision 169).
+10. **Done:** `live_test.py backup` and `recovery_audit.py --live-test` take checked, sealed live-test snapshots in `.local/live-test/recovery/` (decision 169); full release check `20261108T143631Z-9b370a82` passed (1285 backend cases, 32 browser journeys).
 11. **Next:** off-device copies of live-test snapshots and a live-test operations check. Starting a tunnel stays the founder's decision. A full `production` profile (real email/SMS provider and a configured scanner) waits for the founder's provider choices.
 
 ## Founder decisions needed later (not now)

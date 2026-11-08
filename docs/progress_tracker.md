@@ -4,7 +4,7 @@ Last updated: 8 November 2026 (Africa/Lagos).
 
 ## F30 tenth delivery complete - the live-test database in recovery snapshots
 
-Status: **locally complete and verified with targeted checks on 8 November 2026** (decision 169). The full release check covers it next.
+Status: **locally complete and verified on 8 November 2026** (decision 169): the full release check `20261108T143631Z-9b370a82` on commit `9b370a8` passed every step (1285 backend cases in 12 groups with no failures or skips, all 32 browser journeys, Ruff, frontend, secret scan, reports exit 0).
 
 - **Delivered:** `recovery_audit.py --live-test` (audit and `--backup-restore`) and `live_test.py backup`; live-test snapshots in ignored `.local/live-test/recovery/` with the live-test settings file kept as `configuration.env`; `--verify-snapshot` and `--restore-snapshot` accept either kind; database tools name the target database.
 - **New tests:** 7 cases in `tests/test_live_recovery.py`: live snapshots keep the live-test settings file; snapshot folders must be direct children of either recovery folder; database tools name the target database; `--live-test` is refused with restore/verify; the live target needs setup first; the live audit uses the live-test guard, never the development one; `backup` prints only the summary and a short reason on failure.
