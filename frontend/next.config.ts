@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const backend = new URL(process.env.BACKEND_ORIGIN ?? "http://127.0.0.1:8000");
+const backend = new URL(process.env.BACKEND_ORIGIN ?? "http://127.0.0.1:8100");
 if (!["http:", "https:"].includes(backend.protocol) || backend.username || backend.password) {
   throw new Error("BACKEND_ORIGIN must be an HTTP origin without credentials.");
 }

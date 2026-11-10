@@ -205,7 +205,7 @@ def main() -> None:
     overrides = {
         "DWELLGROUND_DATABASE_URL": application.get_secret_value(),
         "DWELLGROUND_AUTH_COOKIE_SECURE": "false",
-        "DWELLGROUND_AUTH_ALLOWED_ORIGINS": '["http://127.0.0.1:3000","http://127.0.0.1:8000"]',
+        "DWELLGROUND_AUTH_ALLOWED_ORIGINS": '["http://127.0.0.1:3000","http://127.0.0.1:8100"]',
         "DWELLGROUND_LOCAL_MAILBOX": mailbox.name,
         "DWELLGROUND_LOCAL_SMS_MAILBOX": str(Path(mailbox.name) / "sms"),
         "DWELLGROUND_LOCAL_PHOTO_QUARANTINE": str(Path(mailbox.name) / "photos"),

@@ -48,7 +48,7 @@ def test_servers_get_no_other_dwellground_values(tmp_path):
     environment = servers().child_environment(base, tmp_path / "runtime.env")
     assert environment["PATH"] == "x"
     assert environment[SETTINGS_FILE_VARIABLE] == str(tmp_path / "runtime.env")
-    assert environment["BACKEND_ORIGIN"] == "http://127.0.0.1:8000"
+    assert environment["BACKEND_ORIGIN"] == "http://127.0.0.1:8100"
     leftover = {key for key in environment if key.upper().startswith("DWELLGROUND_")}
     assert leftover == {SETTINGS_FILE_VARIABLE}
 
@@ -73,13 +73,13 @@ def test_built_web_app_must_send_api_requests_to_the_live_api(tmp_path):
     module = servers()
     manifest = tmp_path / "routes-manifest.json"
     for rewrites in (
-        [{"source": "/api/v1/:path*", "destination": "http://127.0.0.1:8000/api/v1/:path*"}],
+        [{"source": "/api/v1/:path*", "destination": "http://127.0.0.1:8100/api/v1/:path*"}],
         {
             "beforeFiles": [],
             "afterFiles": [
                 {
                     "source": "/api/v1/:path*",
-                    "destination": "http://127.0.0.1:8000/api/v1/:path*",
+                    "destination": "http://127.0.0.1:8100/api/v1/:path*",
                 }
             ],
             "fallback": [],

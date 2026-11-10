@@ -240,7 +240,7 @@ def preflight(run: Run, arguments) -> None:
             "Start the project database first (scripts/dev_database.py start)."
         )
     if "browser" not in arguments.skip and not run.passed("browser"):
-        busy = [port for port in (3000, 8000) if port_open(port)]
+        busy = [port for port in (3000, 8100) if port_open(port)]
         if busy:
             raise CheckError(
                 f"Ports {busy} are in use; stop the local preview before the browser step."

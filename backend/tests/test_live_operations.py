@@ -143,6 +143,6 @@ def test_health_runs_the_live_check_through_loopback(monkeypatch):
 
     monkeypatch.setattr(tool.subprocess, "run", finished)
     assert tool.main(["health"]) == 1
-    assert seen[0][-3:] == ["--live-test", "--api", "http://127.0.0.1:8000"]
+    assert seen[0][-3:] == ["--live-test", "--api", "http://127.0.0.1:8100"]
     assert tool.main(["health", "--offsite", "D:/copies"]) == 1
     assert seen[1][-2:] == ["--offsite", "D:/copies"]

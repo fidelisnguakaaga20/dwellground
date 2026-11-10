@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     auth_allowed_origins: list[str] = [
         "http://127.0.0.1:3000",
         "http://localhost:3000",
-        "http://127.0.0.1:8000",
-        "http://localhost:8000",
+        "http://127.0.0.1:8100",
+        "http://localhost:8100",
     ]
     auth_csrf_ip_limit: int = Field(default=60, ge=1, le=1000)
     auth_register_ip_limit: int = Field(default=10, ge=1, le=100)

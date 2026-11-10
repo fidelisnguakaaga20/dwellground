@@ -24,7 +24,7 @@ Done on 8 November 2026: Cloudflare's free official program is saved as `.local/
 
 ## Each time: start
 
-1. **Stop the development preview.** Ports 3000 and 8000 must be free.
+1. **Stop the development preview.** Ports 3000 and 8100 must be free.
    ```
    .venv/Scripts/python.exe .cache/f20a_stop_preview.py
    ```

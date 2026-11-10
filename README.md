@@ -45,7 +45,7 @@ The local role owns this development cluster. It is not a production credential 
 Start the API in one terminal:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000 --timeout-keep-alive 75
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8100 --timeout-keep-alive 75
 ```
 
 Start the frontend in another:
@@ -67,9 +67,9 @@ npm.cmd --prefix frontend run dev
 - Administrator ordinary-account controls: http://127.0.0.1:3000/account/administration
 - Enable landlord capability: http://127.0.0.1:3000/account/landlord
 - Own private property drafts: http://127.0.0.1:3000/landlord/properties
-- API documentation: http://127.0.0.1:8000/api/v1/docs
-- Process liveness: http://127.0.0.1:8000/api/v1/health/live
-- Database/migration readiness: http://127.0.0.1:8000/api/v1/health/ready
+- API documentation: http://127.0.0.1:8100/api/v1/docs
+- Process liveness: http://127.0.0.1:8100/api/v1/health/live
+- Database/migration readiness: http://127.0.0.1:8100/api/v1/health/ready
 
 The frontend forwards `/api/v1/*` to the backend. Its optional server-only `BACKEND_ORIGIN` is documented in `frontend/.env.example`; it is not a browser secret.
 
@@ -320,7 +320,7 @@ The F10 offline physical checksum exercise passed after a clean project-cluster 
 Count waiting, overdue, stuck, blocked and failed background work, check the retention job is keeping up and that the newest sealed snapshot is within the 24-hour recovery point:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/ops_check.py --api http://127.0.0.1:8000
+.\.venv\Scripts\python.exe scripts/ops_check.py --api http://127.0.0.1:8100
 ```
 
 It prints counts only and changes nothing. Exit codes: 0 all well, 1 attention needed, 2 the check could not run. Add `--json` for machine-readable output or `--no-backups` to skip the snapshot age. See [F30 readiness](docs/F30_PRODUCTION_READINESS.md).
@@ -374,7 +374,7 @@ Set `DWELLGROUND_ENVIRONMENT=live_test` with the lines shown in `backend/.env.ex
 
 Logins, staff passwords and setup tokens are saved only in ignored files under `.local/live-test/`; nothing secret is printed.
 
-Start, check and stop the live test on this computer (stop the development preview first; ports 3000 and 8000 must be free):
+Start, check and stop the live test on this computer (stop the development preview first; ports 3000 and 8100 must be free):
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/live_test.py start
@@ -453,7 +453,7 @@ Use a fresh workspace-local pytest temporary directory: Windows can deny access 
 
 The browser helper uses installed headless Microsoft Edge by default (a new temporary browser profile, not your personal profile). It starts the built frontend/API plus a guarded test worker, runs thirty browser workflows and stops its processes. A test-only loopback scanner emulator exercises processing/private previews; this is not actual malware scanning. It creates synthetic staff invitations in a temporary ignored mailbox, then clears test records/messages/originals/derivatives. Registration/CSRF quotas are raised for the larger journey suite; default durable quotas are tested separately in the backend. Staff checks use an independent test-only TOTP client. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome instead. Logs/results are ignored under `.cache/`.
 
-The smoke check requires a built frontend, a started local database, a migrated development database, and free ports 3000/8000. It temporarily starts the API and frontend, verifies real readiness and API forwarding, then stops those two processes. Logs are in ignored `.cache/smoke/`.
+The smoke check requires a built frontend, a started local database, a migrated development database, and free ports 3000/8100. It temporarily starts the API and frontend, verifies real readiness and API forwarding, then stops those two processes. Logs are in ignored `.cache/smoke/`.
 
 After verification or development:
 

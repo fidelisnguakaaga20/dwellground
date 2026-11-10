@@ -27,7 +27,7 @@ RUNTIME = FOLDER / "runtime.env"
 STATE = FOLDER / "servers.json"
 LOGS = FOLDER / "logs"
 HOST = "127.0.0.1"
-API_PORT, WEB_PORT = 8000, 3000
+API_PORT, WEB_PORT = 8100, 3000
 WEB = f"http://{HOST}:{WEB_PORT}"
 # The schema owner's address stays with the account tools; servers never get it.
 OWNER_ONLY = {"DWELLGROUND_MIGRATION_DATABASE_URL"}

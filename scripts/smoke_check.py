@@ -46,7 +46,7 @@ def temporary_servers(environment_overrides=None):
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node.js is required for the web smoke check.")
-    for port in (8000, 3000):
+    for port in (8100, 3000):
         with socket.socket() as connection:
             if connection.connect_ex(("127.0.0.1", port)) == 0:
                 raise RuntimeError(
@@ -77,7 +77,7 @@ def temporary_servers(environment_overrides=None):
                     "--host",
                     "127.0.0.1",
                     "--port",
-                    "8000",
+                    "8100",
                     # Outlast the web proxy's idle connections so it never reuses
                     # one the API is closing (decision 164).
                     "--timeout-keep-alive",
@@ -107,7 +107,7 @@ def temporary_servers(environment_overrides=None):
                 creationflags=NO_WINDOW,
             )
             processes.append(web)
-            wait_for("http://127.0.0.1:8000/api/v1/health/live", api)
+            wait_for("http://127.0.0.1:8100/api/v1/health/live", api)
             wait_for("http://127.0.0.1:3000", web)
             yield
         finally:
@@ -123,14 +123,14 @@ def temporary_servers(environment_overrides=None):
 
 def main() -> None:
     with temporary_servers():
-        for origin in ("http://127.0.0.1:8000", "http://127.0.0.1:3000"):
+        for origin in ("http://127.0.0.1:8100", "http://127.0.0.1:3000"):
             status, body = request(f"{origin}/api/v1/health/ready")
             if status != 200 or json.loads(body)["status"] != "ready":
                 raise RuntimeError("Database readiness or API forwarding failed.")
         _, page = request("http://127.0.0.1:3000")
         if "DWELLGROUND" not in page or "not available yet" not in page:
             raise RuntimeError("The frontend did not render the expected local shell.")
-        _, schema = request("http://127.0.0.1:8000/api/v1/openapi.json")
+        _, schema = request("http://127.0.0.1:8100/api/v1/openapi.json")
         if set(json.loads(schema)["paths"]) != {
             "/api/v1/health/live",
             "/api/v1/health/ready",

@@ -10,6 +10,7 @@ Status: **locally complete on 10 November 2026; full release check running** (de
 - **Fixed (D1):** a bottom menu on every page (Home, Rent, Areas, Saved, Account) and a Renting list on the account page, which no longer says listings are unavailable. Checked at 360 px with no sideways scroll; a browser journey checks the menu, `aria-current` and the account links.
 - **Fixed (D2):** three new backend tests (expired availability blocks contact and viewings; an administrator cannot assign themselves). They passed with the config tests (11 passed).
 - **Found (D9):** the release check for decision 171 hit a laptop database stall three times (10:11, 13:01 and 13:35 UTC); the harness now waits longer. Earlier runs of that check passed everything else that ran.
+- **Port change (decision 173):** the backend part of release check `20261110T142303Z-1839d9bf` passed (1295 cases, ruff, secret scan, frontend and reports), but its browser step could not run because the founder's other project uses port 8000. DWELLGROUND's API now uses 8100 (the web stays on 3000), and a fresh full check covers decisions 171-173.
 - **Next in F31:** accessibility and 360 px checks on every page, laptop load measurement with a 10,000-listing synthetic dataset, and the founder rehearsal script.
 
 ## Live test through a real Quick Tunnel, and site-wide security headers
