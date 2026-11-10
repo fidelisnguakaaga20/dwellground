@@ -1974,8 +1974,13 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     expect(publicListing.headers()["cache-control"]).toContain("no-store");
     const visitor = await page.context().newPage();
     await visitor.goto("/");
+    // SRS 32: a bottom menu on every page marks the current section by weight and underline, not colour alone.
+    const menu = visitor.getByRole("navigation", { name: "Main", exact: true });
+    await expect(menu.getByRole("link")).toHaveText(["Home", "Rent", "Areas", "Saved", "Account"]);
+    await expect(menu.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
     await visitor.getByRole("link", { name: "Browse rentals", exact: true }).click();
     await expect(visitor.getByRole("heading", { name: "Rentals", exact: true })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Rent", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(visitor.getByText("No rentals are published yet.", { exact: false })).toBeVisible();
     // Filters are a plain GET form; an empty filtered search says so honestly.
     const searchForm = visitor.getByRole("form", { name: "Search rentals" });
@@ -1990,6 +1995,7 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     const savedShell = await visitor.goto("/account/saved-listings");
     expect(savedShell?.headers()["cache-control"]).toContain("no-store");
     await expect(visitor.getByRole("heading", { name: "Saved rentals", exact: true })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Saved", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(visitor.getByText("You have not saved any rentals.", { exact: false })).toBeVisible();
     const enquiriesShell = await visitor.goto("/account/enquiries");
     expect(enquiriesShell?.headers()["cache-control"]).toContain("no-store");
@@ -2003,6 +2009,13 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(visitor.getByText("You have no viewings yet.", { exact: false })).toBeVisible();
     await visitor.goto(`/account/viewings/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This viewing is not available.");
+    // The account page links straight to renting pages instead of hiding them under security.
+    await visitor.goto("/account");
+    const renting = visitor.getByRole("navigation", { name: "Renting", exact: true });
+    await expect(renting.getByRole("link", { name: "Enquiries", exact: true })).toBeVisible();
+    await expect(renting.getByRole("link", { name: "Viewings", exact: true })).toBeVisible();
+    await expect(visitor.getByText("Property listings are not available yet", { exact: false })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("aria-current", "page");
     const reportsShell = await visitor.goto("/account/reports");
     expect(reportsShell?.headers()["cache-control"]).toContain("no-store");
     await expect(visitor.getByRole("heading", { name: "Your reports", exact: true })).toBeVisible();

@@ -276,3 +276,26 @@ def test_only_ordinary_tenants_can_ask():
     assert "enquiries:ask" in permissions_for(["tenant", "landlord"])
     for roles in (["landlord"], ["administrator"], ["tenant", "administrator"]):
         assert "enquiries:ask" not in permissions_for(roles)
+
+
+async def test_expired_availability_blocks_new_contact(auth_env, monkeypatch):
+    # SRS 17 and 41: once availability expires, new enquiries and phone reveals stop.
+    with synthetic_scanner() as (port, _):
+        async with (
+            auth_env.client(**options(port)) as owner,
+            auth_env.client(**options(port)) as admin,
+            auth_env.client(**options(port)) as verifier,
+            auth_env.client(**options(port)) as renter,
+        ):
+            parent = await published(auth_env, owner, admin, verifier, monkeypatch)
+            await tenant(auth_env, renter)
+            assert (await renter.get(f"/api/v1/listings/{parent}")).status_code == 200
+            later = datetime.now(UTC) + timedelta(days=8)
+            monkeypatch.setattr(publication_service, "now", lambda: later)
+            response = await ask(renter, parent)
+            assert response.status_code == 404
+            assert response.json() == {"detail": "Listing not found."}
+            assert (await reveal(renter, parent)).status_code == 404
+            async with auth_env.engine.begin() as db:
+                assert await db.scalar(select(func.count()).select_from(EnquiryMessage)) == 0
+                assert await db.scalar(select(func.count()).select_from(ContactReveal)) == 0

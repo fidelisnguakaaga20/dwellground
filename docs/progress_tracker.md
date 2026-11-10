@@ -1,10 +1,20 @@
 # DWELLGROUND progress tracker
 
-Last updated: 8 November 2026 (Africa/Lagos).
+Last updated: 10 November 2026 (Africa/Lagos).
+
+## F31 first delivery - M1 acceptance checklist, bottom menu and three direct acceptance tests
+
+Status: **locally complete on 10 November 2026; full release check running** (decision 172). The founder's "continue" on 10 November started F31.
+
+- **Checklist:** `docs/M1_ACCEPTANCE.md` maps every SRS 41 test and each M1 section to code and tests. Of the 21 SRS 41 rows, 16 are met, the backup exercise is met locally (an off-device provider is a founder step) and 4 belong to modules that are not built by design (paid service and duplicate payment event, founder-private workspace, commute estimates). Founder decisions before F32 are listed.
+- **Fixed (D1):** a bottom menu on every page (Home, Rent, Areas, Saved, Account) and a Renting list on the account page, which no longer says listings are unavailable. Checked at 360 px with no sideways scroll; a browser journey checks the menu, `aria-current` and the account links.
+- **Fixed (D2):** three new backend tests (expired availability blocks contact and viewings; an administrator cannot assign themselves). They passed with the config tests (11 passed).
+- **Found (D9):** the release check for decision 171 hit a laptop database stall three times (10:11, 13:01 and 13:35 UTC); the harness now waits longer. Earlier runs of that check passed everything else that ran.
+- **Next in F31:** accessibility and 360 px checks on every page, laptop load measurement with a 10,000-listing synthetic dataset, and the founder rehearsal script.
 
 ## Live test through a real Quick Tunnel, and site-wide security headers
 
-Status: **test session ended; header and banner change locally complete on 10 November 2026** (decision 171). The founder approved a short supervised test with made-up tester accounts and used it from a phone and a laptop (phone-sized view, a second tester); the API log showed no server errors. The tunnel stopped by itself at 01:48 UTC on 9 November (`no more connections active`, most likely the laptop sleeping), and the live servers were no longer running afterwards. The full release check covers the change next.
+Status: **test session ended; header and banner change locally complete on 10 November 2026** (decision 171). The founder approved a short supervised test with made-up tester accounts and used it from a phone and a laptop (phone-sized view, a second tester); the API log showed no server errors. The tunnel stopped by itself at 01:48 UTC on 9 November (`no more connections active`, most likely the laptop sleeping), and the live servers were no longer running afterwards. Its full release check stopped three times on a laptop database stall (decision 172), so one fresh full check covers this change together with the F31 first delivery.
 
 - **Tunnel:** Cloudflare's signed single-file `cloudflared` 2026.10.7 in ignored `.local/tools/` (the `winget` installer wanted administrator approval and was cancelled). The live test ran through a Quick Tunnel `trycloudflare.com` address.
 - **Found and fixed:** the web pages sent no framing, HSTS or permissions headers. Every page outside `/api/` now sends them (decision 171); a browser journey checks them.

@@ -96,7 +96,19 @@ export function AccountView() {
           {!staff && <Link href={account.roles.includes("landlord") ? "/landlord/properties" : "/account/landlord"} className="mt-4 block text-sm text-emerald-900 underline">{account.roles.includes("landlord") ? "My property drafts" : "Enable landlord capability"}</Link>}
           <Link href="/account/privacy" className="mt-4 block text-sm text-emerald-900 underline">Your data and privacy</Link>
           {!staff && <Link href="/account/closure" className="mt-4 block text-sm text-red-900 underline">Request account closure</Link>}
-          <p className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">Property listings are not available yet. <Link href="/areas" className="text-emerald-900 underline">Explore areas</Link></p>
+          {!staff && (
+            <nav aria-label="Renting" className="mt-6 rounded-lg bg-stone-50 p-4">
+              <h2 className="text-sm font-semibold text-stone-700">Renting</h2>
+              <ul className="mt-2 space-y-3 text-sm">
+                <li><Link href="/listings" className="text-emerald-900 underline">Browse rentals</Link></li>
+                {account.roles.includes("tenant") && <li><Link href="/account/saved-listings" className="text-emerald-900 underline">Saved rentals</Link></li>}
+                <li><Link href="/account/enquiries" className="text-emerald-900 underline">Enquiries</Link></li>
+                <li><Link href="/account/viewings" className="text-emerald-900 underline">Viewings</Link></li>
+                <li><Link href="/account/reports" className="text-emerald-900 underline">Your reports</Link></li>
+                <li><Link href="/areas" className="text-emerald-900 underline">Explore areas</Link></li>
+              </ul>
+            </nav>
+          )}
           <div className="mt-6 flex flex-wrap gap-3" aria-busy={busy}>
             <button onClick={() => void signOut(false)} disabled={busy} className="rounded-lg bg-emerald-900 px-5 py-3 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60">{busy ? "Please wait…" : "Sign out"}</button>
             <button onClick={() => void signOut(true)} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60">Sign out everywhere</button>

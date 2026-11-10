@@ -616,3 +616,20 @@ async def test_verifier_mfa_change_while_assignment_waits_is_rechecked_after_loc
                     await asyncio.gather(pending, return_exceptions=True)
         async with auth_env.engine.connect() as db:
             assert await db.scalar(select(func.count()).select_from(VerificationAssignment)) == 0
+
+
+async def test_administrator_cannot_assign_self(auth_env):
+    # SRS 41: staff self-assignment is blocked, even by an administrator.
+    async with (
+        auth_env.client() as owner,
+        auth_env.client() as admin,
+        auth_env.client() as verifier,
+    ):
+        parent, _ = await prepare(auth_env, owner, admin, verifier)
+        admin_id = (await admin.get("/api/v1/auth/me")).json()["id"]
+        response = await assign(admin, parent, admin_id)
+        assert response.status_code == 404
+        assert response.json() == {"detail": "Eligible verifier not found."}
+        assert (await read(admin, parent))["state"] == "unassigned"
+        async with auth_env.engine.begin() as db:
+            assert await db.scalar(select(func.count()).select_from(VerificationAssignment)) == 0

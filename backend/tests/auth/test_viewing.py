@@ -331,3 +331,25 @@ def test_viewing_times_follow_daylight_quarter_hours():
     ):
         with pytest.raises(HTTPException):
             viewing_service.valid_time(bad, moment)
+
+
+async def test_expired_availability_blocks_new_viewings(auth_env, monkeypatch):
+    # SRS 17 and 41: once availability expires, no new viewing can be requested or confirmed.
+    with synthetic_scanner() as (port, _):
+        async with (
+            auth_env.client(**options(port)) as owner,
+            auth_env.client(**options(port)) as admin,
+            auth_env.client(**options(port)) as verifier,
+            auth_env.client(**options(port)) as renter,
+        ):
+            parent = await publish_sharing_address(auth_env, owner, admin, verifier, monkeypatch)
+            await tenant(auth_env, renter)
+            first = await request(renter, parent)
+            assert first.status_code == 200
+            later = datetime.now(UTC) + timedelta(days=8)
+            monkeypatch.setattr(publication_service, "now", lambda: later)
+            assert (await request(renter, parent, slot(days=3))).status_code == 404
+            assert (await act(owner, first.json()["id"], "confirm", 1)).status_code == 404
+            async with auth_env.engine.begin() as db:
+                assert await db.scalar(select(func.count()).select_from(Viewing)) == 1
+                assert await db.scalar(select(func.count()).select_from(ViewingAddressReveal)) == 0

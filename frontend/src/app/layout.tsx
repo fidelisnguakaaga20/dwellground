@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { MainNav } from "@/components/main-nav";
 import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
 
@@ -17,7 +18,7 @@ export const viewport: Viewport = { themeColor: "#064e3b", width: "device-width"
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en-NG">
-      <body>{children}<PwaRegistration /></body>
+      <body>{children}<MainNav /><PwaRegistration /></body>
     </html>
   );
 }
