@@ -4,10 +4,11 @@ Last updated: 8 November 2026 (Africa/Lagos).
 
 ## Live test through a real Quick Tunnel, and site-wide security headers
 
-Status: **in progress on 8 November 2026** (decision 171). The founder approved a short supervised test with made-up tester accounts; the header change needs the full release check after the test.
+Status: **test session ended; header and banner change locally complete on 10 November 2026** (decision 171). The founder approved a short supervised test with made-up tester accounts and used it from a phone and a laptop (phone-sized view, a second tester); the API log showed no server errors. The tunnel stopped by itself at 01:48 UTC on 9 November (`no more connections active`, most likely the laptop sleeping), and the live servers were no longer running afterwards. The full release check covers the change next.
 
 - **Tunnel:** Cloudflare's signed single-file `cloudflared` 2026.10.7 in ignored `.local/tools/` (the `winget` installer wanted administrator approval and was cancelled). The live test ran through a Quick Tunnel `trycloudflare.com` address.
 - **Found and fixed:** the web pages sent no framing, HSTS or permissions headers. Every page outside `/api/` now sends them (decision 171); a browser journey checks them.
+- **Banner:** "Local prototype — use synthetic details only." is now "Test version — use made-up details only. Do not enter your real name, phone number, address, photos or documents.", which is plainer for invited testers.
 - **Checked through the public address:** home, sign-in and readiness answer; API reference pages 404; sign-up refused (403); sign-in from another site refused (403); tester sign-in 200 with a Secure HttpOnly `__Host-` cookie; sign-out works; all headers present, private pages keep `no-referrer`.
 
 ## F30 twelfth delivery complete - founder checklist for the free live test
