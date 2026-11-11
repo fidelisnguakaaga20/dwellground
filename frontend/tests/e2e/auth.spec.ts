@@ -2109,13 +2109,15 @@ test("area guides stay honest when empty, show only reviewed notes and reject fa
     const second = await place("neighborhood", region.id, "Area Browser Gwarinpa");
     await mutate("/api/v1/auth/pilot", { state: "approved", region_id: region.id, neighborhood_ids: [first.id, second.id], property_types: ["flat"], information_categories: ["road_access", "commuting", "water"], coverage_reference: "SYNTH-COVERAGE-01", verification_reference: "SYNTH-VERIFY-01", responsibility_reference: "SYNTH-ROLES-01", privacy_reference: "SYNTH-PRIVACY-01", fct_confirmed: true, operating_decision_confirmed: true, valid_from: new Date(Date.now() - 60_000).toISOString(), valid_until: new Date(Date.now() + 86_400_000).toISOString(), expected_version: await pilotVersion() });
     await activate(page, "area-reporter-invite.json");
+    // Other journeys also create field reporters; assign this journey's own one.
+    const reporterId = (await (await page.request.get("/api/v1/auth/me")).json()).id as string;
     await page.getByRole("link", { name: "Area observations", exact: true }).click();
     const shell = await page.goto("/account/area-observations");
     expect(shell?.headers()["cache-control"]).toContain("no-store");
     await expect(page.getByText("You have no open assignments", { exact: false })).toBeVisible();
     await activate(admin, "area-admin-invite.json");
     await admin.getByRole("link", { name: "Reporter assignments", exact: true }).click();
-    await admin.getByLabel("Field reporter").selectOption({ index: 1 });
+    await admin.getByLabel("Field reporter").selectOption(reporterId);
     await admin.getByLabel("Place").selectOption({ label: "Area Browser Dawaki" });
     await admin.getByLabel("Category").selectOption("commuting");
     await admin.getByLabel("Due date").fill(lagosDate(14));
@@ -2183,7 +2185,7 @@ test("area guides stay honest when empty, show only reviewed notes and reject fa
     await expect(reader.locator("article")).toContainText("Corroboration: One source");
     await admin.goto("/account/area-assignments");
     await admin.getByRole("button", { name: "Assign a recheck", exact: true }).click();
-    await admin.getByLabel("Field reporter").selectOption({ index: 1 });
+    await admin.getByLabel("Field reporter").selectOption(reporterId);
     await admin.getByLabel("Due date").fill(lagosDate(7));
     await admin.getByRole("button", { name: "Assign recheck", exact: true }).click();
     await expect(admin.getByRole("status")).toContainText("Assignment created");
