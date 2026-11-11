@@ -172,7 +172,7 @@ Test paths are under `backend/tests/` unless they start with `frontend/`. The fu
 | Retention by record type; closure revokes, withdraws and anonymises; clean audit logs | Met | F29 `docs/F29_PRIVACY.md` |
 | 360 px without horizontal scrolling | Met | `frontend/tests/e2e/accessibility.spec.ts` opens all 60 pages (135 visits across visitor, tenant, landlord and the four staff roles) at 360 px and fails on any page wider than the screen (D3, fixed in F31) |
 | Main public page p75 LCP ≤ 2.5 s on a mobile profile | Gap | D5: to be measured in F31 (laptop figures, labelled) |
-| Search p95 < 800 ms; mutations p95 < 1 s; 10,000 listings; 50 reads/s and 5 writes/s for 15 minutes | Gap | D5: `docs/LOAD_TEST_PLAN.md`, measured in F31 |
+| Search p95 < 800 ms; mutations p95 < 1 s; 10,000 listings; 50 reads/s and 5 writes/s for 15 minutes | Gap | D5/D10: laptop baseline far below target (`docs/F31_LOAD_TEST.md`); fix in progress |
 | Eligibility checked on every contact or viewing request | Met | F24, F25 |
 | 99.5% availability; recovery point 24 h; recovery time 8 h | Founder | Needs real hosting; runbooks set an 8-hour restore budget (decision 161) |
 | Backups, media recovery, monitoring, failed-job alerts, health checks and tested restoration | Met locally | F11, F30; off-device provider and alert channel are founder steps |
@@ -186,11 +186,12 @@ Test paths are under `backend/tests/` unless they start with `frontend/`. The fu
 | D2 | The SRS 41 rows for expired availability (contact, viewings) and staff self-assignment had no test aimed at them | Medium (behaviour was already correct) | **Fixed**: three tests added in the F31 first delivery |
 | D3 | 360 px layout not checked on every page | Medium | **Fixed** in F31: every page checked at 360 px in a browser journey; none scrolls sideways |
 | D4 | Accessibility not checked page by page | Medium | **Automated part fixed** in F31 (axe on every page; one contrast failure fixed). Manual keyboard and screen-reader pass remains in the founder rehearsal. Pages were checked in their empty, refused and not-found states; pages full of data are covered by the other journeys but not by axe yet |
-| D5 | Performance and load not measured | Medium | Laptop measurement in F31; real numbers need a real server |
-| D6 | Search scans at most 500 published listings per query | Low for the pilot | Measured in D5; an indexed search table is later scaling work |
+| D5 | Performance and load not measured | Medium | **Tool built** in F31 (`scripts/load_test.py`, `docs/F31_LOAD_TEST.md`); the laptop baseline found D10. Targets are measured again after the D10 fix; real numbers need a real server |
+| D6 | Search scans at most 500 published listings per query | Medium | Replaced by D10: the indexed search table is now the next F31 delivery |
 | D7 | No full script-source content policy (Next.js inline scripts need per-request nonces) | Low | Later hardening (decision 171) |
 | D8 | Physical phone installation and a real secure origin not yet tested | Founder | Needs a live test (F32) |
 | D9 | On this laptop, PostgreSQL sometimes takes more than 3 seconds to start a new connection (a checkpoint sync stall, or Windows error 487 retries), so a test's setup got a clean 503 three times on 10 November | Low (test environment only) | **Fixed for tests** (decision 172): the test harness waits up to 15 seconds; the application keeps 3 seconds. A real server needs its own measurement (D5). |
+| D10 | Search re-runs the full publication check for every candidate on every request (about 60 ms and 100 queries each): one search takes about 6 s at 100 listings, and at 50 reads/s the API ran out of database connections. Staff check-finding actions take about 0.5 s each | High before any real pilot | Next F31 delivery: checked public listing index (`docs/F31_PUBLIC_INDEX.md`, decision 177). Staff action speed is re-measured after it |
 
 ## Founder decisions before a real pilot (F32)
 

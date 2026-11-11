@@ -1,6 +1,13 @@
 # DWELLGROUND progress tracker
 
-Last updated: 11 November 2026 (Africa/Lagos).
+Last updated: 12 November 2026 (Africa/Lagos).
+
+## F31 third delivery - laptop load-test tool and baseline
+
+Status: **tool built and baseline measured on 11-12 November 2026** (decisions 176-177); tooling only, no application change. `scripts/load_test.py` seeds made-up published listings through the real owner/staff steps in the guarded auth test database, serves a separate API on 127.0.0.1:8200 and sends open-loop traffic with per-visitor addresses. See `docs/F31_LOAD_TEST.md`. Checked: Ruff and format on the scripts, secret scan (16 values, 531 files, full history: none), 8 release-check tests; the seeding of 100 listings and 400 tenants and two load runs actually ran. The release check and the load tool now ask Windows not to idle into standby (`scripts/keep_awake.py`).
+
+- **Found (D10):** search re-runs the full publication check for every candidate, about 60 ms and 100 queries per listing: one search takes about 6 s at 100 listings. At 1 read/s and 0.5 writes/s (run `20261111T223502Z`, valid) every search timed out at 30 s and 92% of requests failed. The 50 reads/s run `20261111T212457Z` is invalid for latency (connected standby for about an hour) but shows total overload (8 of 6,600 succeeded).
+- **Next in F31:** the checked public listing index (`docs/F31_PUBLIC_INDEX.md`), then the baseline and the 10,000-listing run again, then the founder rehearsal script.
 
 ## F31 second delivery - every page at 360 px with automated accessibility checks
 

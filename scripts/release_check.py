@@ -463,8 +463,13 @@ if __name__ == "__main__":
         choices=STEPS[1:],
         help="Skip a step (recorded as skipped, never as passed); repeatable",
     )
+    from keep_awake import keep_awake
+
     try:
-        raise SystemExit(main(parser.parse_args()))
+        # Long runs must not be cut by idle standby (lid and power button still work).
+        with keep_awake():
+            code = main(parser.parse_args())
+        raise SystemExit(code)
     except CheckError as error:
         print(f"Release check stopped: {error}", file=sys.stderr)
         raise SystemExit(2) from None
