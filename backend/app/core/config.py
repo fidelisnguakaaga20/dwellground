@@ -106,6 +106,9 @@ class Settings(BaseSettings):
     area_observations_synthetic: bool = False
     area_public_read_ip_limit: int = Field(default=120, ge=1, le=1000)
     listing_public_read_ip_limit: int = Field(default=300, ge=1, le=2000)
+    # Seconds between background re-checks of changed public listings; 0 turns the
+    # background task off (reads still re-check what they show; decision 177).
+    public_index_refresh_seconds: float = Field(default=2.0, ge=0, le=60)
     saved_listing_write_limit: int = Field(default=60, ge=1, le=1000)
     enquiry_write_limit: int = Field(default=30, ge=1, le=1000)
     viewing_write_limit: int = Field(default=30, ge=1, le=1000)

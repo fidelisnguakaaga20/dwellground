@@ -60,6 +60,7 @@ from app.models.notice import Notice, NoticeDelivery, NotificationPreference
 from app.models.photo import PhotoEvent, PropertyPhoto
 from app.models.pilot import PilotHead, PilotRevision
 from app.models.property import LandlordActivation, Property, PropertyEvent
+from app.models.public_index import PublicListingChange, PublicListingRow
 from app.models.publication import ListingPublication, ListingPublicationEvent
 from app.models.rejection import ReviewRejection
 from app.models.rental import RentalCharge, RentalEvent, RentalOffer
@@ -165,6 +166,7 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             AreaObservationEvent,
             AreaObservation,
             AreaAssignment,
+            PublicListingRow,
             ListingPublicationEvent,
             ListingPublication,
             VerificationCompensationEvent,
@@ -233,6 +235,7 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             GeographyNode,
             User,
             AuthRateLimit,
+            PublicListingChange,
         ):
             exists = await connection.scalar(
                 text("SELECT to_regclass(:name)"), {"name": model.__tablename__}
@@ -318,6 +321,9 @@ class AuthEnvironment:
             # backend (checkpoint sync stalls, Windows error 487 retries; decision 172).
             # The application default stays 3 seconds; tests may set their own.
             database_timeout_seconds=15,
+            # Tests rely on reads re-checking what they show; a background task would
+            # race with the per-test cleanup (decision 177).
+            public_index_refresh_seconds=0,
         )
         values.update(overrides)
         return Settings(_env_file=None, **values)

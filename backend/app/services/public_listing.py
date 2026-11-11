@@ -1,12 +1,16 @@
 """Public search and reads of published listings, and tenants' saved listings.
 
-Eligibility is recomputed on every request.
+Search, listing pages, photographs and saved lists read the checked public listing
+index (decision 177): a row is the result of the full publication check, hidden at once
+when any of its data changes (a database trigger marks it), when a deadline passes or
+when it has not been checked for ``MAX_AGE``. Pilot coverage is applied live on every
+read. Saving, contact, enquiries and viewings still run the full check every time.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, exists, false, func, or_, select
 
 from app.models.auth import User
 from app.models.availability import RentalAvailability
@@ -15,7 +19,7 @@ from app.models.listing_details import AMENITIES, ListingDetails
 from app.models.media import MediaJob
 from app.models.photo import PropertyPhoto
 from app.models.property import Property
-from app.models.publication import ListingPublication
+from app.models.public_index import PublicListingChange, PublicListingRow
 from app.models.rental import RentalOffer
 from app.models.saved_listing import SavedListing
 from app.models.verification_finding import VerificationFinding
@@ -30,13 +34,16 @@ from app.schemas.public_listing import (
     SearchFilters,
 )
 from app.services import area_observation as areas
-from app.services import publication
+from app.services import pilot, publication
 from app.services import verification_finding as findings
 from app.services.rental import detail as rental_detail
 
 PAGE_SIZE = 50
-MAX_SCANNED = 500
 MAX_SAVED = 200
+# A row not checked again within MAX_AGE is hidden until it is. The API re-checks rows
+# older than SWEEP_AGE, so this happens only if re-checking stops or falls behind.
+MAX_AGE = timedelta(hours=3)
+SWEEP_AGE = timedelta(hours=1)
 NOT_FOUND = "Listing not found."
 
 
@@ -55,7 +62,10 @@ CHARGE_FIELDS = {
 
 
 async def published(database, property_id, timestamp):
-    """The property and its approval, or the same 404 for unknown and unpublished listings."""
+    """The property and its approval, or the same 404 for unknown and unpublished listings.
+
+    The full check, for actions that must see the current state (SRS 40).
+    """
     parent = await database.get(Property, property_id)
     if parent is None:
         raise HTTPException(404, NOT_FOUND)
@@ -97,21 +107,30 @@ async def photo_ids(database, parent):
     )
 
 
-async def build(database, parent, event):
+async def assemble(database, parent, event):
+    """The public listing for an approved event, and the time it stops being valid.
+
+    The deadline is the earliest of the availability confirmation's expiry and each
+    accepted check's expiry; the pilot decision's end is applied live by reads.
+    """
     from app.services.enquiry import contact_options
 
     offer = await database.get(RentalOffer, event.offer_id)
     terms = await rental_detail(database, offer)
     details = await database.get(ListingDetails, parent.id)
     declaration = await database.get(RentalAvailability, offer.id)
+    if declaration is None or declaration.expires_at is None:
+        raise HTTPException(404, NOT_FOUND)
+    deadlines = [declaration.expires_at]
     checks = []
     for category in publication.CHECKS:
         head = await database.get(VerificationFinding, (parent.id, category))
         accepted = await findings.history(database, head)
+        deadlines.append(accepted.expires_at)
         checks.append(
             PublicCheck(category=category, checked_month=accepted.created_at.strftime("%Y-%m"))
         )
-    return PublicListing(
+    listing = PublicListing(
         id=parent.id,
         neighbourhood=await neighbourhood(database, parent),
         property_type=parent.property_type,
@@ -133,11 +152,60 @@ async def build(database, parent, event):
         contact_options=await contact_options(database, parent),
         viewing_address_shared=details.share_viewing_address is True,
     )
+    return listing, min(deadlines)
+
+
+def visible(timestamp):
+    """Index rows unchanged since their check, unexpired and checked recently."""
+    return and_(
+        PublicListingRow.valid_until > timestamp,
+        PublicListingRow.checked_at > timestamp - MAX_AGE,
+        ~exists().where(PublicListingChange.property_id == PublicListingRow.property_id),
+    )
+
+
+async def covered(database):
+    """Coverage by the current pilot decision, read live on every request."""
+    record = await pilot.current(database)
+    return coverage_clause(pilot.values(record) if record else None, pilot.utc_now())
+
+
+def coverage_clause(decision, now):
+    """``pilot.coverage_reason(...) == "supported"`` as SQL over index rows."""
+    if pilot.effective(decision, now) != "approved":
+        return false()
+    areas_ = list(decision.neighborhood_ids)
+    place = and_(
+        PublicListingRow.location_kind == "neighborhood",
+        PublicListingRow.location_node_id.in_(areas_),
+    )
+    if decision.include_localities:
+        place = or_(
+            place,
+            and_(
+                PublicListingRow.location_kind == "locality",
+                PublicListingRow.location_parent_id.in_(areas_),
+            ),
+        )
+    return and_(place, PublicListingRow.property_type.in_(list(decision.property_types)))
+
+
+async def shown(database, property_id):
+    """The public listing from the index, or the same 404 for unknown and hidden ones."""
+    listing = await database.scalar(
+        select(PublicListingRow.listing).where(
+            PublicListingRow.property_id == property_id,
+            visible(publication.now()),
+            await covered(database),
+        )
+    )
+    if listing is None:
+        raise HTTPException(404, NOT_FOUND)
+    return PublicListing.model_validate(listing)
 
 
 async def detail(database, property_id):
-    parent, event = await published(database, property_id, publication.now())
-    return await build(database, parent, event)
+    return await shown(database, property_id)
 
 
 def summary(listing, saved_at=None):
@@ -158,13 +226,8 @@ def summary(listing, saved_at=None):
     )
 
 
-def within(value, limit):
-    """A missing figure never matches a budget; it is not treated as zero."""
-    return limit is None or (value is not None and value <= limit)
-
-
 async def search(database, filters: SearchFilters, page):
-    """Published listings matching the filters. Eligibility is recomputed for every candidate."""
+    """Published listings matching the filters, read from the checked index."""
     timestamp = publication.now()
     if filters.area is not None:
         decision = await areas.public_decision(database)
@@ -173,50 +236,36 @@ async def search(database, filters: SearchFilters, page):
             return PublicListingPage(
                 items=[], page=page, has_more=False, complete=True, area_supported=False
             )
-    query = select(Property).join(ListingPublication, ListingPublication.property_id == Property.id)
+    row = PublicListingRow
+    query = select(row.listing).where(visible(timestamp), await covered(database))
     if filters.area is not None:
-        query = (
-            query.join(PropertyLocation, PropertyLocation.property_id == Property.id)
-            .join(GeographyNode, GeographyNode.id == PropertyLocation.node_id)
-            .where(or_(GeographyNode.id == filters.area, GeographyNode.parent_id == filters.area))
+        query = query.where(
+            or_(row.location_node_id == filters.area, row.location_parent_id == filters.area)
         )
     if filters.property_type is not None:
-        query = query.where(Property.property_type == filters.property_type)
+        query = query.where(row.property_type == filters.property_type)
     if filters.min_bedrooms is not None:
-        query = query.where(Property.bedrooms >= filters.min_bedrooms)
+        query = query.where(row.bedrooms >= filters.min_bedrooms)
     if filters.furnishing is not None:
-        query = query.where(Property.furnishing == filters.furnishing)
-    candidates = (await database.scalars(query.order_by(Property.id).limit(MAX_SCANNED + 1))).all()
-    complete = len(candidates) <= MAX_SCANNED
-    rent_limit = filters.max_annual_rent * 100 if filters.max_annual_rent is not None else None
-    move_in_limit = filters.max_move_in * 100 if filters.max_move_in is not None else None
-    found = []
-    for parent in candidates[:MAX_SCANNED]:
-        state, _, event = await publication.current_status(database, parent, timestamp)
-        if state != "published":
-            continue
-        terms = await rental_detail(database, await database.get(RentalOffer, event.offer_id))
-        if not (
-            within(terms.costs.annual_equivalent_rent_kobo, rent_limit)
-            and within(terms.costs.total_mandatory_move_in_kobo, move_in_limit)
-            and within(terms.available_from, filters.available_by)
-        ):
-            continue
-        found.append((event, parent, terms))
+        query = query.where(row.furnishing == filters.furnishing)
+    # A missing figure never matches a budget: SQL comparisons with NULL are not true.
+    if filters.max_annual_rent is not None:
+        query = query.where(row.annual_rent_kobo <= filters.max_annual_rent * 100)
+    if filters.max_move_in is not None:
+        query = query.where(row.move_in_kobo <= filters.max_move_in * 100)
+    if filters.available_by is not None:
+        query = query.where(row.available_from <= filters.available_by)
     if filters.sort == "move_in":
-        found.sort(key=lambda item: (item[2].costs.total_mandatory_move_in_kobo, item[1].id))
+        query = query.order_by(row.move_in_kobo.asc().nulls_last(), row.property_id)
     else:
-        found.sort(key=lambda item: (item[0].created_at, item[1].id), reverse=True)
+        query = query.order_by(row.approved_at.desc(), row.property_id.desc())
     start = (page - 1) * PAGE_SIZE
-    items = [
-        summary(await build(database, parent, event))
-        for event, parent, _ in found[start : start + PAGE_SIZE]
-    ]
+    listings = (await database.scalars(query.offset(start).limit(PAGE_SIZE + 1))).all()
     return PublicListingPage(
-        items=items,
+        items=[summary(PublicListing.model_validate(item)) for item in listings[:PAGE_SIZE]],
         page=page,
-        has_more=len(found) > start + PAGE_SIZE,
-        complete=complete,
+        has_more=len(listings) > PAGE_SIZE,
+        complete=True,
         area_supported=True,
     )
 
@@ -244,9 +293,18 @@ async def unsave(database, user, property_id):
     )
 
 
+async def saved_ids(database, user):
+    return list(
+        (
+            await database.scalars(
+                select(SavedListing.property_id).where(SavedListing.user_id == user.id)
+            )
+        ).all()
+    )
+
+
 async def saved(database, user):
-    """Saved listings; ones no longer published show only that they are unavailable."""
-    timestamp = publication.now()
+    """Saved listings; ones not shown publicly now say only that they are unavailable."""
     rows = (
         await database.scalars(
             select(SavedListing)
@@ -254,20 +312,38 @@ async def saved(database, user):
             .order_by(SavedListing.created_at.desc(), SavedListing.property_id)
         )
     ).all()
-    items = []
-    for row in rows:
-        parent = await database.get(Property, row.property_id)
-        state, _, event = await publication.current_status(database, parent, timestamp)
-        listing = summary(await build(database, parent, event)) if state == "published" else None
-        items.append(
-            SavedListingItem(property_id=row.property_id, saved_at=row.created_at, listing=listing)
+    found = dict(
+        (
+            await database.execute(
+                select(PublicListingRow.property_id, PublicListingRow.listing).where(
+                    PublicListingRow.property_id.in_([row.property_id for row in rows]),
+                    visible(publication.now()),
+                    await covered(database),
+                )
+            )
+        ).all()
+    )
+    items = [
+        SavedListingItem(
+            property_id=row.property_id,
+            saved_at=row.created_at,
+            listing=(
+                summary(PublicListing.model_validate(found[row.property_id]))
+                if row.property_id in found
+                else None
+            ),
         )
+        for row in rows
+    ]
     return SavedListingList(items=items, limit=MAX_SAVED)
 
 
 async def photo(database, property_id, photo_id):
-    """The job for an approved photograph of a currently published listing."""
-    parent, _ = await published(database, property_id, publication.now())
-    if photo_id not in await photo_ids(database, parent):
+    """The job for an approved photograph of a listing shown publicly now."""
+    listing = await shown(database, property_id)
+    if photo_id not in listing.photo_ids:
         raise HTTPException(404, "Photo not found.")
-    return await database.get(MediaJob, photo_id)
+    job = await database.get(MediaJob, photo_id)
+    if job is None or job.status != "ready":
+        raise HTTPException(404, "Photo not found.")
+    return job

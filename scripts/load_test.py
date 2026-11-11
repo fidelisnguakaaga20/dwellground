@@ -463,6 +463,8 @@ def serve() -> None:
         auth_allowed_origins=[ORIGIN],
         client_address_header="cf-connecting-ip",
         database_timeout_seconds=3,
+        # The application's default; the test profile turns background re-checks off.
+        public_index_refresh_seconds=2,
     )
     print(f"Load-test API on http://{HOST}:{PORT} (auth test database).", flush=True)
     uvicorn.run(

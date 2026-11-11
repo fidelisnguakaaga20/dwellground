@@ -184,6 +184,32 @@ async def save(database, actor, payload):
     return detail(record)
 
 
+def coverage_reason(decision, node_id, node_kind, node_parent_id, property_type, now):
+    """Whether a listing in this place and of this type is inside the pilot now.
+
+    The public listing index applies the same rule as SQL (``public_listing.covered``).
+    """
+    area_id = (
+        node_id
+        if node_kind == "neighborhood"
+        else (
+            node_parent_id
+            if node_kind == "locality" and decision and decision.include_localities
+            else None
+        )
+    )
+    state = effective(decision, now)
+    if state != "approved":
+        return state
+    if node_id is None:
+        return "area_unknown"
+    if area_id not in decision.neighborhood_ids:
+        return "outside_coverage"
+    if property_type not in decision.property_types:
+        return "unsupported_type"
+    return "supported"
+
+
 async def coverage(database, parent, location, record):
     decision = values(record) if record else None
     # All awaited location reads precede the final time evaluation.
@@ -192,27 +218,15 @@ async def coverage(database, parent, location, record):
         if location and location.node_id
         else None
     )
-    area_id = (
-        selected.id
-        if selected and selected.kind == "neighborhood"
-        else (
-            selected.parent_id
-            if selected and selected.kind == "locality" and decision and decision.include_localities
-            else None
-        )
-    )
     now = utc_now()
-    state = effective(decision, now)
-    if state != "approved":
-        reason = state
-    elif selected is None:
-        reason = "area_unknown"
-    elif area_id not in decision.neighborhood_ids:
-        reason = "outside_coverage"
-    elif parent.property_type not in decision.property_types:
-        reason = "unsupported_type"
-    else:
-        reason = "supported"
+    reason = coverage_reason(
+        decision,
+        selected.id if selected else None,
+        selected.kind if selected else None,
+        selected.parent_id if selected else None,
+        parent.property_type,
+        now,
+    )
     return CoverageDetail(
         version=record.version if record else 0,
         supported=reason == "supported",

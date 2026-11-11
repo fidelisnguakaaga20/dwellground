@@ -11,6 +11,7 @@ from app.schemas.public_listing import (
     SavedListingList,
     SearchFilters,
 )
+from app.services import public_index as index
 from app.services import public_listing as listings
 from app.services.auth import (
     enforce_limits,
@@ -47,6 +48,8 @@ async def public_listings(
     page: int = Query(1, ge=1, le=10),
 ):
     await public_quota(request)
+    # Re-check a few changed listings first so a change shows at once (decision 177).
+    await index.catch_up(session_factory(request), index.SEARCH_CATCH_UP)
     async with session_factory(request)() as database, database.begin():
         return await listings.search(database, filters, page)
 
@@ -72,6 +75,9 @@ async def save_quota(request):
 async def saved_listings(request: Request):
     async with session_factory(request)() as database, database.begin():
         context = require_permission(await lookup_session(request, database), SAVE)
+        saved = await listings.saved_ids(database, context.user)
+    await index.catch_up(session_factory(request), index.SAVED_CATCH_UP, property_ids=saved)
+    async with session_factory(request)() as database, database.begin():
         return await listings.saved(database, context.user)
 
 
@@ -96,6 +102,7 @@ async def remove_saved_listing(property_id: uuid.UUID, request: Request):
 @router.get("/{property_id}", response_model=PublicListing)
 async def public_listing(property_id: uuid.UUID, request: Request):
     await public_quota(request)
+    await index.catch_up(session_factory(request), 1, property_ids=[property_id], wait=True)
     async with session_factory(request)() as database, database.begin():
         return await listings.detail(database, property_id)
 
@@ -109,6 +116,7 @@ async def public_listing(property_id: uuid.UUID, request: Request):
 )
 async def public_photo(property_id: uuid.UUID, photo_id: uuid.UUID, request: Request):
     await public_quota(request)
+    await index.catch_up(session_factory(request), 1, property_ids=[property_id], wait=True)
     async with session_factory(request)() as database, database.begin():
         job = await listings.photo(database, property_id, photo_id)
         content = await read_derivative(request.app.state.settings, job)

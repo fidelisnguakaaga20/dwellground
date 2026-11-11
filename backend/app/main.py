@@ -1,8 +1,9 @@
 """Application factory with explicit resource ownership."""
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from anyio import CapacityLimiter, Semaphore, to_thread
 from fastapi import FastAPI, Request
@@ -51,6 +52,7 @@ from app.core.auth_security import PASSWORD_HASHER, new_session_secret
 from app.core.config import Settings
 from app.core.database import create_database_engine, migration_heads
 from app.core.logging import configure_logging
+from app.services import public_index
 from app.services.local_mail import LocalMailbox
 from app.services.local_sms import LocalSmsMailbox
 
@@ -76,9 +78,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             new_session_secret(),
             limiter=application.state.password_limiter,
         )
+        # Re-checks changed public listings in the background (decision 177).
+        maintainer = (
+            asyncio.create_task(
+                public_index.maintain(
+                    application.state.session_factory, configured.public_index_refresh_seconds
+                )
+            )
+            if engine is not None and configured.public_index_refresh_seconds > 0
+            else None
+        )
         try:
             yield
         finally:
+            if maintainer is not None:
+                maintainer.cancel()
+                with suppress(asyncio.CancelledError):
+                    await maintainer
             if engine is not None:
                 await engine.dispose()
 

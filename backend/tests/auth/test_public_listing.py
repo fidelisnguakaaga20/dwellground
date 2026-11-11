@@ -264,9 +264,10 @@ async def test_search_filters_use_backend_costs_and_never_substitute_areas(auth_
             assert await found(visitor, **matching) == []
 
 
-async def test_search_reports_an_incomplete_scan(auth_env, monkeypatch):
+async def test_search_pages_report_further_results(auth_env, monkeypatch):
+    # The checked index has no scan cap, so every page is complete (decision 177).
     monkeypatch.setattr(publication_service, "supports", passed_without_outcome)
-    monkeypatch.setattr(listing_service, "MAX_SCANNED", 0)
+    monkeypatch.setattr(listing_service, "PAGE_SIZE", 0)
     with synthetic_scanner() as (port, _):
         async with (
             auth_env.client(**options(port)) as owner,
@@ -275,11 +276,12 @@ async def test_search_reports_an_incomplete_scan(auth_env, monkeypatch):
             auth_env.client(**options(port)) as visitor,
         ):
             page = await search(visitor)
-            assert page["items"] == [] and page["complete"] is True
+            assert page["items"] == [] and page["has_more"] is False
             parent = await prepare(auth_env, owner, admin, verifier)
             assert (await decide(admin, parent)).status_code == 200
             page = await search(visitor)
-            assert page["items"] == [] and page["complete"] is False
+            assert page["items"] == [] and page["has_more"] is True
+            assert page["complete"] is True
 
 
 async def saved(client):
