@@ -4,7 +4,7 @@ Last updated: 10 November 2026 (Africa/Lagos).
 
 ## F31 first delivery - M1 acceptance checklist, bottom menu and three direct acceptance tests
 
-Status: **locally complete on 10 November 2026; full release check running** (decision 172). The founder's "continue" on 10 November started F31.
+Status: **locally complete and verified** (decisions 172-173): full release check `20261110T175732Z-70540c12` on commit `70540c1` passed every step on 11 November 2026 (1295 backend cases, 32 browser journeys, Ruff, secret scan, frontend and reports). Backend group 3 first failed one evidence-upload test (422 from the file-inspection child) while the laptop was unplugged, hit critical battery and slept (Windows power log, 19:32-19:54); that test then passed three times alone and the whole group passed on resume with no code change. The founder's "continue" on 10 November started F31.
 
 - **Checklist:** `docs/M1_ACCEPTANCE.md` maps every SRS 41 test and each M1 section to code and tests. Of the 21 SRS 41 rows, 16 are met, the backup exercise is met locally (an off-device provider is a founder step) and 4 belong to modules that are not built by design (paid service and duplicate payment event, founder-private workspace, commute estimates). Founder decisions before F32 are listed.
 - **Fixed (D1):** a bottom menu on every page (Home, Rent, Areas, Saved, Account) and a Renting list on the account page, which no longer says listings are unavailable. Checked at 360 px with no sideways scroll; a browser journey checks the menu, `aria-current` and the account links.
