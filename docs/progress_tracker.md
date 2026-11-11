@@ -1,6 +1,14 @@
 # DWELLGROUND progress tracker
 
-Last updated: 10 November 2026 (Africa/Lagos).
+Last updated: 11 November 2026 (Africa/Lagos).
+
+## F31 second delivery - every page at 360 px with automated accessibility checks
+
+Status: **locally complete on 11 November 2026; focused journey passed (3.3 minutes, 135 page visits, no problems); full release check next** (decision 174).
+
+- **Fixed (D3):** a browser journey opens all 60 pages at 360 px as a visitor, tenant, landlord and each of the four staff roles; no page scrolls sideways.
+- **Automated part fixed (D4):** axe WCAG 2.2 A/AA rules run on every visit; one contrast failure (light grey text) was fixed on the home, account and drafts pages. A broken control page proves the checker catches problems.
+- **Still open:** keyboard-only and screen-reader passes (founder rehearsal), axe on pages full of data, laptop load measurement (D5) and the rehearsal script.
 
 ## F31 first delivery - M1 acceptance checklist, bottom menu and three direct acceptance tests
 

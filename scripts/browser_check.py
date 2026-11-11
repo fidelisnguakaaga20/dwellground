@@ -133,6 +133,26 @@ async def seed_staff(secret, mailbox):
                 ),
                 ("browser-staff@example.com", "staff-invite.json", "administrator"),
                 (
+                    "browser-a11y-privileged@example.com",
+                    "a11y-privileged-invite.json",
+                    "privileged_administrator",
+                ),
+                (
+                    "browser-a11y-admin@example.com",
+                    "a11y-admin-invite.json",
+                    "administrator",
+                ),
+                (
+                    "browser-a11y-verifier@example.com",
+                    "a11y-verifier-invite.json",
+                    "property_verifier",
+                ),
+                (
+                    "browser-a11y-reporter@example.com",
+                    "a11y-reporter-invite.json",
+                    "field_reporter",
+                ),
+                (
                     "browser-area-reporter@example.com",
                     "area-reporter-invite.json",
                     "field_reporter",
@@ -239,7 +259,9 @@ def main() -> None:
                 synthetic_media_worker(overrides) as worker,
                 temporary_servers(overrides),
             ):
-                run_browser(node, environment)
+                # Optional Playwright file/filter arguments for focused runs;
+                # the release check passes none and runs every journey.
+                run_browser(node, environment, sys.argv[1:])
                 if worker.poll() is not None:
                     raise RuntimeError(
                         "The synthetic media worker stopped during browser checks."
@@ -260,7 +282,7 @@ def console_diagnostics(output):
     )
 
 
-def run_browser(node, environment):
+def run_browser(node, environment, extra=()):
     log_path = WORKSPACE / ".cache" / "playwright-run.log"
     with log_path.open("w", encoding="utf-8") as log:
         result = subprocess.run(
@@ -268,13 +290,14 @@ def run_browser(node, environment):
                 node,
                 str(WORKSPACE / "frontend/node_modules/@playwright/test/cli.js"),
                 "test",
+                *extra,
             ],
             cwd=WORKSPACE / "frontend",
             env=environment,
             check=False,
             # Full serial suite on slower laptops; individual journey limits
             # and zero retries remain enforced by Playwright.
-            timeout=1500,
+            timeout=2400,
             stdout=log,
             stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,

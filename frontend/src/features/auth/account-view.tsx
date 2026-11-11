@@ -85,9 +85,9 @@ export function AccountView() {
       ) : (
         <>
           <dl className="mt-6 space-y-5">
-            <div><dt className="text-sm text-stone-500">Name</dt><dd className="mt-1 break-words font-medium">{account.full_name}</dd></div>
-            <div><dt className="text-sm text-stone-500">Email address</dt><dd className="mt-1 break-all">{account.email}</dd></div>
-            <div><dt className="text-sm text-stone-500">Verification</dt><dd className="mt-1 text-sm">Email {account.email_verified ? "verified" : "unverified"} · Phone {account.phone_verified ? "verified" : "unverified"}</dd></div>
+            <div><dt className="text-sm text-stone-600">Name</dt><dd className="mt-1 break-words font-medium">{account.full_name}</dd></div>
+            <div><dt className="text-sm text-stone-600">Email address</dt><dd className="mt-1 break-all">{account.email}</dd></div>
+            <div><dt className="text-sm text-stone-600">Verification</dt><dd className="mt-1 text-sm">Email {account.email_verified ? "verified" : "unverified"} · Phone {account.phone_verified ? "verified" : "unverified"}</dd></div>
           </dl>
           {!staff && !account.email_verified && <Link href="/verify-email" className="mt-5 inline-block text-sm text-emerald-900 underline">Verify your email</Link>}
           {!staff && <Link href="/verify-phone" className="mt-5 block text-sm text-emerald-900 underline">{account.phone_verified ? "View verified phone" : "Verify your phone"}</Link>}

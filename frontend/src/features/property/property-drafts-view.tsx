@@ -120,7 +120,7 @@ export function PropertyDraftsView() {
       <div className="mt-4 flex gap-4 text-sm"><button disabled={busy || list.page <= 1} onClick={() => void reload(list.page - 1)} className="underline disabled:opacity-40">Previous drafts</button><button disabled={busy || !list.has_more} onClick={() => void reload(list.page + 1)} className="underline disabled:opacity-40">Next drafts</button></div>
       {editing && <section className="mt-8 border-t border-stone-200 pt-6" aria-label="Draft editor">
         <h2 className="text-xl font-semibold">{selected ? (readOnly ? "Archived property draft" : "Edit property draft") : "New property draft"}</h2>
-        {selected && <><p className="mt-2 break-all text-xs text-stone-500">Reference: {selected.id} · Version {selected.version}</p><button disabled={busy} onClick={() => void open(selected.id)} className="mt-3 text-sm underline">Reload selected draft</button></>}
+        {selected && <><p className="mt-2 break-all text-xs text-stone-600">Reference: {selected.id} · Version {selected.version}</p><button disabled={busy} onClick={() => void open(selected.id)} className="mt-3 text-sm underline">Reload selected draft</button></>}
         {selected && <Link href={`/landlord/properties/${selected.id}/costs`} className="mt-4 block text-sm text-emerald-900 underline">Rental terms and costs</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/photos`} className="mt-4 block text-sm text-emerald-900 underline">Property photos</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/availability`} className="mt-4 block text-sm text-emerald-900 underline">Rental availability</Link>}

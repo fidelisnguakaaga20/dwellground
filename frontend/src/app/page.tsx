@@ -25,7 +25,7 @@ export default function HomePage() {
       <Link href="/listings" className="mt-6 w-fit font-medium text-emerald-900 underline underline-offset-4">Browse rentals</Link>
       <Link href="/areas" className="mt-3 w-fit font-medium text-emerald-900 underline underline-offset-4">Explore areas</Link>
       <Link href="/install" className="mt-3 w-fit font-medium text-emerald-900 underline underline-offset-4">Install DWELLGROUND</Link>
-      <p className="mt-14 text-sm text-stone-500">Abuja, Nigeria</p>
+      <p className="mt-14 text-sm text-stone-600">Abuja, Nigeria</p>
     </main>
   );
 }

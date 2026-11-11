@@ -145,7 +145,7 @@ Test paths are under `backend/tests/` unless they start with `frontend/`. The fu
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Mobile-first, accessible, usable on average connections | Partly | Built for phone width; the 360 px and accessibility review is part of F31 (defects D3, D4) |
+| Mobile-first, accessible, usable on average connections | Partly | Every page fits 360 px and passes automated WCAG 2.2 AA checks (`frontend/tests/e2e/accessibility.spec.ts`); speed on average connections is D5 |
 | Navigation emphasising Home, Rent, Explore Areas, Saved and Account | Met | A bottom menu on every page (Home, Rent, Areas, Saved, Account; `frontend/src/components/main-nav.tsx`) and a Renting list on the account page, checked in `frontend/tests/e2e/auth.spec.ts` (D1, fixed in F31) |
 | Tenant, owner, field staff and administrator journeys | Met locally | 32 browser journeys; the founder rehearsal is part of F31 |
 | Loading, empty, validation, access-denied, offline and failure states | Met | Browser journeys; the network-only service worker shows a generic offline screen |
@@ -170,13 +170,13 @@ Test paths are under `backend/tests/` unless they start with `frontend/`. The fu
 |---|---|---|
 | Legal entity, notice, terms, procedures, retention, providers and incident handling approved before real data | Founder | The retention periods are labelled proposed until a Nigerian data-protection (NDPA) review (F29) |
 | Retention by record type; closure revokes, withdraws and anonymises; clean audit logs | Met | F29 `docs/F29_PRIVACY.md` |
-| 360 px without horizontal scrolling | Gap | D3: to be measured on every page in F31 |
+| 360 px without horizontal scrolling | Met | `frontend/tests/e2e/accessibility.spec.ts` opens all 60 pages (135 visits across visitor, tenant, landlord and the four staff roles) at 360 px and fails on any page wider than the screen (D3, fixed in F31) |
 | Main public page p75 LCP ≤ 2.5 s on a mobile profile | Gap | D5: to be measured in F31 (laptop figures, labelled) |
 | Search p95 < 800 ms; mutations p95 < 1 s; 10,000 listings; 50 reads/s and 5 writes/s for 15 minutes | Gap | D5: `docs/LOAD_TEST_PLAN.md`, measured in F31 |
 | Eligibility checked on every contact or viewing request | Met | F24, F25 |
 | 99.5% availability; recovery point 24 h; recovery time 8 h | Founder | Needs real hosting; runbooks set an 8-hour restore budget (decision 161) |
 | Backups, media recovery, monitoring, failed-job alerts, health checks and tested restoration | Met locally | F11, F30; off-device provider and alert channel are founder steps |
-| Keyboard access, visible focus, labels, contrast, useful errors, not colour alone | Partly | D4: focus styles and labels exist; a full page-by-page check is part of F31 |
+| Keyboard access, visible focus, labels, contrast, useful errors, not colour alone | Partly | Automated part met: the same journey runs axe WCAG 2.2 A/AA rules on every visit, with a broken-page control proving the checker works; it found and fixed one contrast failure (grey text on the off-white background). Automated rules catch only part of WCAG, so keyboard-only and screen-reader passes stay in the founder rehearsal (D4) |
 
 ## Defects and gaps found by this review
 
@@ -184,8 +184,8 @@ Test paths are under `backend/tests/` unless they start with `frontend/`. The fu
 |---|---|---|---|
 | D1 | No shared bottom menu; the tenant account page has no links to saved listings, enquiries, viewings or reports and still says "Property listings are not available yet" | High for usability | **Fixed** in the F31 first delivery |
 | D2 | The SRS 41 rows for expired availability (contact, viewings) and staff self-assignment had no test aimed at them | Medium (behaviour was already correct) | **Fixed**: three tests added in the F31 first delivery |
-| D3 | 360 px layout not checked on every page | Medium | Browser check in F31 |
-| D4 | Accessibility not checked page by page | Medium | Automated and manual check in F31 |
+| D3 | 360 px layout not checked on every page | Medium | **Fixed** in F31: every page checked at 360 px in a browser journey; none scrolls sideways |
+| D4 | Accessibility not checked page by page | Medium | **Automated part fixed** in F31 (axe on every page; one contrast failure fixed). Manual keyboard and screen-reader pass remains in the founder rehearsal. Pages were checked in their empty, refused and not-found states; pages full of data are covered by the other journeys but not by axe yet |
 | D5 | Performance and load not measured | Medium | Laptop measurement in F31; real numbers need a real server |
 | D6 | Search scans at most 500 published listings per query | Low for the pilot | Measured in D5; an indexed search table is later scaling work |
 | D7 | No full script-source content policy (Next.js inline scripts need per-request nonces) | Low | Later hardening (decision 171) |
