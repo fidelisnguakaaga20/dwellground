@@ -247,6 +247,10 @@ def main() -> None:
         # user; default quota behavior remains covered by backend security tests.
         "DWELLGROUND_AUTH_REGISTER_IP_LIMIT": "100",
         "DWELLGROUND_AUTH_CSRF_IP_LIMIT": "1000",
+        # All journeys share one loopback address; the accessibility journey
+        # alone activates four staff accounts (decision 175).
+        "DWELLGROUND_AUTH_MFA_ENROLL_IP_LIMIT": "100",
+        "DWELLGROUND_AUTH_MFA_CONFIRM_IP_LIMIT": "100",
     }
     try:
         asyncio.run(seed_staff(secret, Path(mailbox.name)))
