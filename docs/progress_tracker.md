@@ -2,6 +2,14 @@
 
 Last updated: 12 November 2026 (Africa/Lagos).
 
+## F31 fourth delivery - checked public listing index for fast search
+
+Status: **locally complete and verified on 12 November 2026** (decision 177). Full release check `20261111T233310Z-99905ff9` on commit `99905ff` passed preflight, Ruff, secret scan, frontend, all 1303 backend cases in 12 groups (none failed or skipped) and all 33 browser journeys. Its reports step first failed because the development database was still at migration 0044 (the retention and operations reports refuse a database that is not at the current migration); after `alembic upgrade head` on the development database it passed on resume (retention exit 0, operations exit 0). Snapshot `20261112T022550Z-e393ba84` restored 93 tables/37 rows with matching fingerprints, media references and heap/index checks. The 0044 snapshot `20261108T173250Z-46a4e5b6` is the rollback point. See `docs/F31_PUBLIC_INDEX.md`.
+
+- **Fixed in code (D10):** search, listing pages, photographs and saved lists read `public_listings` (migration 0045), kept current by database-trigger change marks and in-process re-checks; pilot coverage applied live. Saving, contact, enquiries and viewings keep the full check.
+- **Lesson:** after a delivery adds a migration, upgrade the development database before the release check's reports step (or resume it after upgrading).
+- **Next in F31:** the load test again on this code (100 listings, then a larger set), then the founder rehearsal script.
+
 ## F31 third delivery - laptop load-test tool and baseline
 
 Status: **tool built and baseline measured on 11-12 November 2026** (decisions 176-177); tooling only, no application change. `scripts/load_test.py` seeds made-up published listings through the real owner/staff steps in the guarded auth test database, serves a separate API on 127.0.0.1:8200 and sends open-loop traffic with per-visitor addresses. See `docs/F31_LOAD_TEST.md`. Checked: Ruff and format on the scripts, secret scan (16 values, 531 files, full history: none), 8 release-check tests; the seeding of 100 listings and 400 tenants and two load runs actually ran. The release check and the load tool now ask Windows not to idle into standby (`scripts/keep_awake.py`).

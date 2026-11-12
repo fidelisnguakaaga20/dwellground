@@ -191,7 +191,7 @@ Test paths are under `backend/tests/` unless they start with `frontend/`. The fu
 | D7 | No full script-source content policy (Next.js inline scripts need per-request nonces) | Low | Later hardening (decision 171) |
 | D8 | Physical phone installation and a real secure origin not yet tested | Founder | Needs a live test (F32) |
 | D9 | On this laptop, PostgreSQL sometimes takes more than 3 seconds to start a new connection (a checkpoint sync stall, or Windows error 487 retries), so a test's setup got a clean 503 three times on 10 November | Low (test environment only) | **Fixed for tests** (decision 172): the test harness waits up to 15 seconds; the application keeps 3 seconds. A real server needs its own measurement (D5). |
-| D10 | Search re-runs the full publication check for every candidate on every request (about 60 ms and 100 queries each): one search takes about 6 s at 100 listings, and at 50 reads/s the API ran out of database connections. Staff check-finding actions take about 0.5 s each | High before any real pilot | Next F31 delivery: checked public listing index (`docs/F31_PUBLIC_INDEX.md`, decision 177). Staff action speed is re-measured after it |
+| D10 | Search re-runs the full publication check for every candidate on every request (about 60 ms and 100 queries each): one search takes about 6 s at 100 listings, and at 50 reads/s the API ran out of database connections. Staff check-finding actions take about 0.5 s each | High before any real pilot | **Fixed in code and verified** (12 November 2026, release check `20261111T233310Z-99905ff9`): checked public listing index (`docs/F31_PUBLIC_INDEX.md`, decision 177). Load test rerun and staff action speed pending |
 
 ## Founder decisions before a real pilot (F32)
 

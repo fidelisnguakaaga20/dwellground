@@ -1,6 +1,6 @@
 # F31 fourth delivery: a checked public listing index for fast search
 
-Status: **built; targeted checks passed, full release check and load test pending** (decision 177). Fixes defect D10 in [the M1 acceptance checklist](M1_ACCEPTANCE.md), found by the laptop load test ([F31_LOAD_TEST.md](F31_LOAD_TEST.md)).
+Status: **locally complete and verified on 12 November 2026** (decision 177): full release check `20261111T233310Z-99905ff9` on commit `99905ff` passed every step (1303 backend cases, 33 browser journeys; reports after the development database was upgraded to 0045). The repeat load test is next. Fixes defect D10 in [the M1 acceptance checklist](M1_ACCEPTANCE.md), found by the laptop load test ([F31_LOAD_TEST.md](F31_LOAD_TEST.md)).
 
 ## Problem
 
@@ -45,7 +45,7 @@ The migration marks every listing that already had a publication decision, so th
 - `tests/auth/test_public_listing.py` unchanged apart from the scan-cap test, which now checks paging (the index has no scan cap).
 - Restore drills now expect 93 tables.
 
-Still to do: the full release check, then the load test again (100 listings, then 10,000).
+The full release check passed (see the status line). Still to do: the load test again (100 listings, then a larger set).
 
 ## Not included
 
