@@ -333,7 +333,11 @@ Run every release check on the current commit with one command (clean tree requi
 .\.venv\Scripts\python.exe scripts/release_check.py
 ```
 
-It runs Ruff, the secret scan, frontend lint/types/build, the backend suite in resumable groups, all browser journeys and the count-only reports, and keeps redacted logs under `.cache/release/<run>/`. After an interruption, `--resume` continues the same commit; any code change starts over. A skipped test or step never counts as passed. Exit codes: 0 all passed, 1 a step failed, 2 the check could not start. Stop the preview first so its ports are free, and restore it afterwards.
+It runs Ruff, the secret scan, frontend lint/types/build, the backend suite in resumable groups, all browser journeys and the count-only reports, and keeps redacted logs under `.cache/release/<run>/`. After an interruption, `--resume` continues the same commit; any code change starts over. A skipped test or step never counts as passed. Exit codes: 0 all passed, 1 a step failed, 2 the check could not start. Stop the preview first so its ports are free, and restore it afterwards. After a delivery adds a migration, upgrade the development database first, or the count-only reports refuse to run.
+
+## Load test and founder rehearsal
+
+`scripts/load_test.py seed|serve|add-tenants|run` measures laptop figures on made-up records in the guarded auth test database (see [the load test](docs/F31_LOAD_TEST.md)). `scripts/rehearsal.py start` runs the website and API in test mode on that seeded data so the founder can try every role; `stop` ends leftovers and `mail` shows local test messages. Logins go only to the ignored `.local/rehearsal/logins.txt`. Follow [the founder rehearsal](docs/FOUNDER_REHEARSAL.md). Both need the preview stopped, and any test run clears the seeded data.
 
 ## Encrypted off-device backups
 

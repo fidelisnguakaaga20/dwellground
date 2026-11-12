@@ -1,6 +1,6 @@
 # F31 third delivery: laptop load test and baseline
 
-Status: **tool built; baseline measured on this laptop** (decision 176). The baseline found defect D10 in [the M1 acceptance checklist](M1_ACCEPTANCE.md); the fix is designed in [F31_PUBLIC_INDEX.md](F31_PUBLIC_INDEX.md). Every number here is a laptop figure with the server and the load generator on the same machine. It is **not** the SRS 40 measurement, which needs a 2 vCPU / 4 GB server ([LOAD_TEST_PLAN.md](LOAD_TEST_PLAN.md)).
+Status: **tool built; baseline and the after-fix run measured on this laptop** (decisions 176 and 179). After the D10 fix a 15-minute run at 11 requests a second had no errors and search p95 402 ms; this laptop cannot carry the SRS 40 rate of 55 requests a second (defect D11). The baseline found defect D10 in [the M1 acceptance checklist](M1_ACCEPTANCE.md); the fix is designed in [F31_PUBLIC_INDEX.md](F31_PUBLIC_INDEX.md). Every number here is a laptop figure with the server and the load generator on the same machine. It is **not** the SRS 40 measurement, which needs a 2 vCPU / 4 GB server ([LOAD_TEST_PLAN.md](LOAD_TEST_PLAN.md)).
 
 ## What it does
 
@@ -10,8 +10,8 @@ Status: **tool built; baseline measured on this laptop** (decision 176). The bas
 | --- | --- |
 | `seed [--listings 600 --tenants 650 --workers 4]` | Wipes the auth test records and creates made-up published listings by driving the real owner, administrator and verifier steps: property, rent and charges, location, photo processed by the test scanner, details, availability, submission, assignment, the four checks, review and approval. Positive check findings use the backend tests' stand-in (the only shortcut, reported in every report). Also creates made-up tenants with confirmed email and phone. |
 | `add-tenants [--count 200]` | Adds more made-up tenants to an existing dataset. |
-| `serve` | Starts one API process on 127.0.0.1:8200 with the test profile, normal rate limits and a 3-second database wait. It does not use the preview's ports (3000/8100) or port 8000 (the founder's other project). |
-| `run [--minutes 15 --ramp 2 --reads 50 --writes 5]` | Sends traffic on a fixed schedule whether or not earlier requests finished, and counts latency from the scheduled time, so a slow server cannot hide by slowing the load. Reads: search 45%, listing 30%, photo 15%, area guide 10%. Writes, by signed-in tenants: save/unsave 50%, enquiry 30%, viewing request 20%. Each visitor has its own address in the 198.18.0.0/15 benchmark range, so per-visitor limits behave as in real use. Requests still open a minute after the traffic ends count as failed. |
+| `serve [--processes 2]` | Starts the API on 127.0.0.1:8200 with 2 processes by default (SRS 40 assumes 2 vCPUs) with the test profile, normal rate limits and a 3-second database wait. It does not use the preview's ports (3000/8100) or port 8000 (the founder's other project). |
+| `run [--minutes 15 --ramp 2 --reads 50 --writes 5]` | Sends traffic on a fixed schedule whether or not earlier requests finished, and counts latency from the scheduled time, so a slow server cannot hide by slowing the load. Reads: search 45%, listing 30%, photo 15%, area guide 10%. Writes, by signed-in tenants: save/unsave 50%, enquiry 30%, viewing request 20%. Each visitor has its own address in the 198.18.0.0/15 benchmark range, so per-visitor limits behave as in real use. Requests still open a minute after the traffic ends count as failed. At most 200 requests are open at once; beyond that a request is recorded as failed ("not sent") with no latency, so an overloaded server shows in the report instead of jamming the generator. A run that has not finished 3 minutes after its end stops and is marked INVALID. |
 
 Reports go to `.cache/load-test-reports/<time>.txt` and `.json` with p50/p95/p99, errors and status counts per request type, the commit, the power state at start and end, and the dataset. The tool asks Windows not to idle into standby while it runs. It marks a report **INVALID** if it notices a pause of more than 15 seconds.
 
@@ -29,14 +29,28 @@ Typical use: stop the preview, `seed`, start `serve` in one window, `run` in ano
 
 The SRS 40 targets (search p95 below 800 ms and mutations p95 below 1 s at 50 reads/s and 5 writes/s over 10,000 listings) are therefore far out of reach with the current search, at any size. No tuning of the per-listing check can fix this, because the cost grows with every listing scanned (defect D10).
 
+## After the D10 fix (12 November 2026, commit `5208c05`, 100 published listings, 1,430 tenants, plugged in)
+
+| Measurement | Result |
+| --- | --- |
+| One search, no other load | about 0.05 s (was about 6 s) |
+| Overnight run at 50 reads/s and 5 writes/s, one API process | **No report.** About 28 reads a second came back; open requests piled up and the generator spent about 4.7 hours at 100% of a core in its connection pool after 02:53 UTC, until stopped. This led to the open-request limit and the deadline above (decision 179) |
+| Trial `20261112T101348Z`: 50 reads/s and 5 writes/s for 2 minutes, two API processes | Overloaded: 69% of requests failed, almost all "not sent" because 200 were already open; answered requests had p95 about 17 s. The tool finished and reported as designed |
+| Closed-loop check with a simple client (8 at a time) | about 16-18 requests/s with 2 API processes, about 22-28 with 4. The database, the server and the generator share the laptop, so more processes add less and less |
+| Run `20261112T102855Z`: 10 reads/s and 1 write/s, 2 min ramp, 15 measured minutes, two API processes | **Valid, 0 errors** in 9,900 requests. p50/p95/p99 ms: search 59/402/1773, listing 47/360/1511, photo 55/606/2174, areas 46/457/1518, save 146/1051/4696, enquiry 159/1240/5519, viewing 153/850/5691 |
+
+So on this laptop, search meets the SRS 40 p95 (below 800 ms) at 11 requests a second, and the writes are close to their 1 s p95 (save 1.05 s, enquiry 1.24 s). The SRS 40 rate (50 reads/s and 5 writes/s) is about three times what this laptop can carry with two processes (defect D11).
+
+Where a request's time goes (profile of one search, 12 database queries): each send to PostgreSQL costs about 1 ms on Windows, and turning the 50 stored listings into summaries costs about 15 ms. Candidate improvements, only if the real-server measurement needs them: store the summary in the index row, read the pilot decision and the area list once per request instead of in several places, and keep a short cache of the pilot decision within the SRS 40 60-second rule.
+
 ## Next
 
-1. Build the checked public listing index ([F31_PUBLIC_INDEX.md](F31_PUBLIC_INDEX.md), decision 177).
-2. Rerun this baseline at 100 listings, then seed the full 10,000-listing dataset and run 15 minutes at 50 reads/s and 5 writes/s (laptop figures, labelled).
-3. The real SRS 40 measurement happens on a 2 vCPU / 4 GB server, a founder decision.
+1. The real SRS 40 measurement on a 2 vCPU / 4 GB Linux server, with the 10,000-listing dataset, is part of the founder's hosting decision (F32). Seeding takes about 27 s per listing per worker here, so 10,000 listings would take about 19 hours with 4 workers on this laptop; it was not run.
+2. If that measurement misses the target, apply the candidate improvements above.
 
 ## Limits of this test
 
-- The server and the generator share the laptop's 8 logical CPUs, and Windows on battery can slow the processor.
+- The server, PostgreSQL and the generator share the laptop's 8 logical CPUs, and Windows on battery can slow the processor.
+- 100 listings, not 10,000. Search reads one indexed table, so its cost depends on the page size (50) more than on the number of listings, but this is not measured.
 - One photo per listing; real listings will have more.
 - Positive check findings use the stand-in, so the four-check history is shorter than real; the real one can only be slower.

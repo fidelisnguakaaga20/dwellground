@@ -2,6 +2,15 @@
 
 Last updated: 12 November 2026 (Africa/Lagos).
 
+## F31 fifth delivery - founder rehearsal launcher and the after-fix load test
+
+Status: **built and checked on 12 November 2026; full release check pending** (decisions 178-179).
+
+- **Rehearsal:** `scripts/rehearsal.py start|stop|mail` runs the website (3000), the API (8100, in-process with the positive-finding stand-in) and the guarded photo worker on the auth test database filled by `load_test.py seed`; one fresh staff login per M1 staff role, every login only in the ignored `.local/rehearsal/logins.txt`. `docs/FOUNDER_REHEARSAL.md` is the founder's plain script: tenant, owner and staff parts, keyboard-only and Narrator checks, and a findings table. Checked: 6 new tests (`tests/test_rehearsal.py`), Ruff; a real start served the home, listings, staff-setup and areas pages, search returned 50 of 100 listings, a made-up tenant signed in through the website, and `stop` left no process behind.
+- **Load test after the D10 fix:** one search about 0.05 s (was about 6 s). The overnight 50 reads/s run (one API process) gave no report: the generator jammed after 02:53 UTC and was stopped at about 07:40 UTC. The tool now bounds open requests at 200 and stops at a deadline; `serve` uses 2 processes. Valid run `20261112T102855Z` (10 reads/s and 1 write/s, 15 minutes, plugged in): 0 errors, search p95 402 ms, writes p95 0.85-1.24 s. This laptop carries about 16-18 requests/s with 2 processes, so the SRS 40 rate is not claimed (defect D11; real server at F32). See `docs/F31_LOAD_TEST.md`.
+- The laptop was unplugged at 08:13 local time; the charger was back before the measured runs.
+- **Next:** the full release check on this delivery. Then F31's software is done; the founder rehearsal itself and the F32 decisions remain.
+
 ## F31 fourth delivery - checked public listing index for fast search
 
 Status: **locally complete and verified on 12 November 2026** (decision 177). Full release check `20261111T233310Z-99905ff9` on commit `99905ff` passed preflight, Ruff, secret scan, frontend, all 1303 backend cases in 12 groups (none failed or skipped) and all 33 browser journeys. Its reports step first failed because the development database was still at migration 0044 (the retention and operations reports refuse a database that is not at the current migration); after `alembic upgrade head` on the development database it passed on resume (retention exit 0, operations exit 0). Snapshot `20261112T022550Z-e393ba84` restored 93 tables/37 rows with matching fingerprints, media references and heap/index checks. The 0044 snapshot `20261108T173250Z-46a4e5b6` is the rollback point. See `docs/F31_PUBLIC_INDEX.md`.

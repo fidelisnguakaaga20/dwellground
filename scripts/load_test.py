@@ -58,6 +58,13 @@ LISTINGS_PER_OWNER = 4
 DAILY_ENQUIRIES, ACTIVE_VIEWINGS = 5, 3
 READ_MIX = (("search", 45), ("listing", 30), ("photo", 15), ("areas", 10))
 WRITE_MIX = (("save", 50), ("enquiry", 30), ("viewing", 20))
+# At most this many requests open at once. Beyond it the server is already far behind
+# its targets; further requests are recorded as failed ("not sent"), so an overloaded
+# server shows in the report instead of jamming the generator (12 November 2026 run).
+MAX_OPEN = 200
+# SRS 40 assumes a 2 vCPU server, which runs one API process per processor.
+API_PROCESSES = 2
+SERVE = STATE / "serve.json"
 
 
 def load_backend():
@@ -435,9 +442,8 @@ def port_free(port: int) -> bool:
         return probe.connect_ex((HOST, port)) != 0
 
 
-def serve() -> None:
+def serve(processes: int = API_PROCESSES) -> None:
     import uvicorn
-    from app.main import create_app
     from sqlalchemy.ext.asyncio import create_async_engine
     from sqlalchemy.pool import NullPool
     from tests.auth.support import assert_owned_auth_database
@@ -457,8 +463,31 @@ def serve() -> None:
             await engine.dispose()
 
     asyncio.run(guard())
+    write_json(SERVE, {"processes": processes})
+    print(
+        f"Load-test API on http://{HOST}:{PORT} (auth test database, "
+        f"{processes} processes).",
+        flush=True,
+    )
+    uvicorn.run(
+        "load_test:api",
+        factory=True,
+        app_dir=str(ROOT / "scripts"),
+        workers=processes,
+        host=HOST,
+        port=PORT,
+        log_level="warning",
+        timeout_keep_alive=75,
+    )
+
+
+def api():
+    """The load-test application, built in each server process."""
+    from app.main import create_app
+
+    load_backend()
     stand_in()
-    settings = env.settings(
+    settings = environment(read_state()).settings(
         **client_options(),
         auth_allowed_origins=[ORIGIN],
         client_address_header="cf-connecting-ip",
@@ -466,14 +495,7 @@ def serve() -> None:
         # The application's default; the test profile turns background re-checks off.
         public_index_refresh_seconds=2,
     )
-    print(f"Load-test API on http://{HOST}:{PORT} (auth test database).", flush=True)
-    uvicorn.run(
-        create_app(settings),
-        host=HOST,
-        port=PORT,
-        log_level="warning",
-        timeout_keep_alive=75,
-    )
+    return create_app(settings)
 
 
 def power_state() -> str:
@@ -572,8 +594,12 @@ async def run(minutes: float, ramp: float, read_rate: float, write_rate: float) 
     visitors = httpx.AsyncClient(
         base_url=base,
         timeout=timeout,
-        limits=httpx.Limits(max_connections=1000, max_keepalive_connections=1000),
+        limits=httpx.Limits(
+            max_connections=MAX_OPEN, max_keepalive_connections=MAX_OPEN
+        ),
     )
+    open_requests = {"count": 0}
+    every_task = []
 
     def pick(mix):
         roll = random.uniform(0, 100)
@@ -650,6 +676,7 @@ async def run(minutes: float, ramp: float, read_rate: float, write_rate: float) 
         return await tenant["client"].put(f"/listings/{listing}/saved", headers=headers)
 
     async def one(kind, action, scheduled, measured_flag):
+        open_requests["count"] += 1
         try:
             response = await action(kind)
             status = response.status_code
@@ -660,6 +687,8 @@ async def run(minutes: float, ramp: float, read_rate: float, write_rate: float) 
                 (kind, measured_flag, time.monotonic() - scheduled, "unfinished")
             )
             raise
+        finally:
+            open_requests["count"] -= 1
         results.append((kind, measured_flag, time.monotonic() - scheduled, status))
 
     async def stream(rate, mix, action, label):
@@ -681,9 +710,12 @@ async def run(minutes: float, ramp: float, read_rate: float, write_rate: float) 
             ) / (ramp * 60):
                 number += 1
                 continue
-            tasks.append(
-                asyncio.create_task(one(kind, action, scheduled, measured_flag))
-            )
+            if open_requests["count"] >= MAX_OPEN:
+                results.append((kind, measured_flag, 0.0, "not sent: too many open"))
+            else:
+                task = asyncio.create_task(one(kind, action, scheduled, measured_flag))
+                tasks.append(task)
+                every_task.append(task)
             number += 1
             if number % max(1, int(rate * 60)) == 0:
                 done = sum(1 for item in results if item[1])
@@ -719,10 +751,21 @@ async def run(minutes: float, ramp: float, read_rate: float, write_rate: float) 
         f"{read_rate:g} reads/s and {write_rate:g} writes/s.",
         flush=True,
     )
-    await asyncio.gather(
-        stream(read_rate, READ_MIX, read, "reads"),
-        stream(write_rate, WRITE_MIX, write, "writes"),
-    )
+    finished = True
+    try:
+        # Traffic, then at most a minute for open requests; never wait for ever.
+        await asyncio.wait_for(
+            asyncio.gather(
+                stream(read_rate, READ_MIX, read, "reads"),
+                stream(write_rate, WRITE_MIX, write, "writes"),
+            ),
+            timeout=total + 180,
+        )
+    except TimeoutError:
+        finished = False
+        for task in every_task:
+            task.cancel()
+        await asyncio.wait(every_task, timeout=30)
     watcher.cancel()
     await visitors.aclose()
     for tenant in tenants:
@@ -737,11 +780,21 @@ async def run(minutes: float, ramp: float, read_rate: float, write_rate: float) 
         write_rate,
         f"{power} at start, {power_state()} at end",
         pauses,
+        finished,
     )
 
 
 def report(
-    state, results, started_at, minutes, ramp, read_rate, write_rate, power, pauses
+    state,
+    results,
+    started_at,
+    minutes,
+    ramp,
+    read_rate,
+    write_rate,
+    power,
+    pauses,
+    finished=True,
 ) -> int:
     measured = [item for item in results if item[1]]
     expected = {"areas": {"200", "404"}}
@@ -749,7 +802,10 @@ def report(
     errors = 0
     for kind, _ in READ_MIX + WRITE_MIX:
         items = [item for item in measured if item[0] == kind]
-        latencies = [item[2] for item in items]
+        # Requests never sent count as errors but have no latency to report.
+        latencies = [
+            item[2] for item in items if not str(item[3]).startswith("not sent")
+        ]
         statuses = {}
         for item in items:
             statuses[str(item[3])] = statuses.get(str(item[3]), 0) + 1
@@ -778,6 +834,11 @@ def report(
         text=True,
         cwd=ROOT,
     ).stdout.strip()
+    processes = (
+        json.loads(SERVE.read_text(encoding="utf-8"))["processes"]
+        if SERVE.exists()
+        else 1
+    )
     summary = {
         "label": "LAPTOP RUN - not the SRS 40 measurement (needs a 2 vCPU / 4 GB server)",
         "started_at": started_at.isoformat(),
@@ -789,8 +850,9 @@ def report(
             "tenants": len(state["tenants"]),
             "photos_per_listing": 1,
         },
-        "settings": "test profile, one API process, normal rate limits, visitor address "
-        "via cf-connecting-ip, positive-finding stand-in",
+        "settings": f"test profile, {processes} API process(es), normal rate limits, "
+        f"visitor address via cf-connecting-ip, positive-finding stand-in, at most "
+        f"{MAX_OPEN} requests open",
         "ramp_minutes": ramp,
         "measured_minutes": minutes,
         "target_reads_per_second": read_rate,
@@ -799,7 +861,8 @@ def report(
         "error_rate_percent": round(100 * errors / max(1, len(measured)), 2),
         "rows": rows,
         "paused_seconds": pauses,
-        "valid": not pauses,
+        "finished": finished,
+        "valid": not pauses and finished,
     }
     stamp = started_at.strftime("%Y%m%dT%H%M%SZ")
     write_json(REPORTS / f"{stamp}.json", summary)
@@ -826,6 +889,11 @@ def report(
             f"INVALID: the laptop or generator paused for {sum(pauses)} seconds "
             "(standby?); these latencies are not a measurement. Rerun."
         )
+    if not finished:
+        lines.append(
+            "INVALID: the run did not finish within 3 minutes of its end; requests "
+            "still open were cancelled. These figures are not a measurement."
+        )
     text = "\n".join(lines)
     (REPORTS / f"{stamp}.txt").write_text(text + "\n", encoding="utf-8")
     print(text, flush=True)
@@ -842,7 +910,8 @@ def main() -> int:
     part = commands.add_parser("seed-part")
     for name in ("part", "first", "count", "tenant_first", "tenant_last"):
         part.add_argument(name, type=int)
-    commands.add_parser("serve")
+    serving = commands.add_parser("serve")
+    serving.add_argument("--processes", type=int, default=API_PROCESSES)
     adding = commands.add_parser("add-tenants")
     adding.add_argument("--count", type=int, default=200)
     running = commands.add_parser("run")
@@ -873,7 +942,7 @@ def command(arguments) -> int:
     elif arguments.command == "add-tenants":
         asyncio.run(add_tenants(arguments.count))
     elif arguments.command == "serve":
-        serve()
+        serve(arguments.processes)
     else:
         return asyncio.run(
             run(arguments.minutes, arguments.ramp, arguments.reads, arguments.writes)
