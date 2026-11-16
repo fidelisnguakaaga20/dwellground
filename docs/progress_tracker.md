@@ -4,7 +4,7 @@ Last updated: 16 November 2026 (Africa/Lagos).
 
 ## Page loading speed (D5) measured and fixed
 
-Status: **checked; full release check pending** (decision 182).
+Status: **verified on 16 November 2026** (decision 182). Full release check `20261116T162142Z-dc3da33a` on commit `dc3da33` passed every step: 1,315 backend cases in 12 groups (none failed or skipped), 34 browser journeys, Ruff, secrets, frontend lint/types/build and reports.
 
 - New tool `frontend/tests/speed/page-speed.mjs`: Lighthouse's mobile Slow 4G profile, 4x slower processor, 360 px, cold loads, p75 of 10 loads per page.
 - Found: the listing page (5.30 s) and area guide (4.77 s) missed the SRS 2.5 s target. Fixed by drawing their public data on the website server; the browser still reads it if the server read fails.
