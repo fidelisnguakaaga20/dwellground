@@ -4,7 +4,7 @@ Last updated: 16 November 2026 (Africa/Lagos).
 
 ## Accessibility journey covers page tabs; new rollback snapshot
 
-Status: **checked; full release check pending** (decision 181).
+Status: **verified on 16 November 2026** (decision 181). Full release check `20261116T133020Z-e13d3d33` on commit `e13d3d3` passed every step: 1,315 backend cases in 12 groups (none failed or skipped), 34 browser journeys (the accessibility journey now checks 139 views), Ruff, secrets, frontend and reports.
 
 - The every-page accessibility journey now opens the four other Reports and moderation tabs (139 views). It caught a real problem, fixed: keyboard users could not scroll the short-stay weekly table at 360 px.
 - Focused rerun: the accessibility journey and the short-stay journey passed; frontend lint, types and build passed.
