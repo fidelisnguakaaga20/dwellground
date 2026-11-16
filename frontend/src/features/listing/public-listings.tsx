@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { currentAccount } from "@/lib/auth-api";
 import { formatNaira } from "@/lib/money";
 import { ListingReport } from "@/features/moderation/reports";
@@ -14,7 +14,7 @@ type Furnishing = keyof typeof furnishings;
 type Charge = { category: keyof typeof charges; amount_kobo: number | null; mandatory: boolean; refundability: "non_refundable" | "refundable" | null; frequency: "once" | "monthly" | "yearly" | null; due_before_move_in_kobo: number | null };
 type Check = { category: keyof typeof checks; checked_month: string };
 type Costs = { annual_equivalent_rent_kobo: number | null; required_upfront_rent_kobo: number | null; mandatory_non_rent_upfront_kobo: number | null; required_refundable_deposits_kobo: number | null; optional_upfront_kobo: number | null; total_mandatory_move_in_kobo: number | null; complete: boolean };
-type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: Furnishing | null;
+export type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: Furnishing | null;
   water_supply: Amenity; electricity_connection: Amenity; parking: Amenity; fenced_compound: Amenity; security_presence: Amenity; internet_connection: Amenity;
   rent_amount_kobo: number | null; rent_period: "month" | "year" | null; upfront_periods: number | null; available_from: string | null;
   charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string; contact_options: ("phone" | "whatsapp")[]; viewing_address_shared: boolean };
@@ -231,10 +231,13 @@ function SaveButton({ listingId }: { listingId: string }) {
   );
 }
 
-export function ListingDetail({ listingId }: { listingId: string }) {
-  const [listing, setListing] = useState<Listing | null>(null);
+export function ListingDetail({ listingId, initial = null }: { listingId: string; initial?: Listing | null }) {
+  const [listing, setListing] = useState<Listing | null>(initial);
   const [problem, setProblem] = useState("");
+  // Already read by the server for this page (decision 182): skip the browser read once.
+  const served = useRef(initial !== null);
   useEffect(() => {
+    if (served.current) { served.current = false; return; }
     const controller = new AbortController();
     read<Listing>(`/api/v1/listings/${encodeURIComponent(listingId)}`, controller.signal).then(setListing).catch((failure: Error) => {
       if (!controller.signal.aborted) setProblem(failure.message === "404" ? "This listing is not available." : "Listings are unavailable right now. Please try again shortly.");

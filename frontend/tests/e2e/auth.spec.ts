@@ -2134,6 +2134,11 @@ test("area guides stay honest when empty, show only reviewed notes and reject fa
     await page.getByRole("button", { name: "Submit note", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("independent review");
     await expect(page.locator("article")).toContainText("Awaiting review");
+    // Decision 182: the server draws the guide into the page itself, so slow phones
+    // do not wait for the app code and a second read before seeing it.
+    const guideHtml = await (await reader.request.get(`/areas/${first.id}`)).text();
+    expect(guideHtml).toContain("Area Browser Dawaki");
+    expect(guideHtml).not.toContain("Loading area guide…");
     await reader.goto(`/areas/${first.id}`);
     await expect(reader.getByText("No reviewed notes are available for this area yet.")).toBeVisible();
     await expect(reader.locator("li", { hasText: "Commuting notes" })).toContainText("Not assessed");

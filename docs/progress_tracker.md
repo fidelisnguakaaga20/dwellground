@@ -2,6 +2,15 @@
 
 Last updated: 16 November 2026 (Africa/Lagos).
 
+## Page loading speed (D5) measured and fixed
+
+Status: **checked; full release check pending** (decision 182).
+
+- New tool `frontend/tests/speed/page-speed.mjs`: Lighthouse's mobile Slow 4G profile, 4x slower processor, 360 px, cold loads, p75 of 10 loads per page.
+- Found: the listing page (5.30 s) and area guide (4.77 s) missed the SRS 2.5 s target. Fixed by drawing their public data on the website server; the browser still reads it if the server read fails.
+- After: home 2.10 s, search 2.26 s, listing page 2.10 s, areas 1.85 s, area guide 1.89 s (all meet). Laptop figures; re-measure on the real server (F32).
+- Checked: frontend lint, types and build; four browser journeys including accessibility, the area guide (now asserts the guide arrives already drawn), the withdrawn-listing page and the short-stay journey.
+
 ## Accessibility journey covers page tabs; new rollback snapshot
 
 Status: **verified on 16 November 2026** (decision 181). Full release check `20261116T133020Z-e13d3d33` on commit `e13d3d3` passed every step: 1,315 backend cases in 12 groups (none failed or skipped), 34 browser journeys (the accessibility journey now checks 139 views), Ruff, secrets, frontend and reports.

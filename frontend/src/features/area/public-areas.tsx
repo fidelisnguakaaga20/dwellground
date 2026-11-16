@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { categories, corroborations, disputes, formatDate, methods, scopes, sources, type Category, type Method, type Scope, type Source } from "./labels";
 
 type Coverage = { category: Category; status: "present" | "outdated" | "not_assessed"; observation_count: number; source_types: Source[] };
 type Area = { id: string; label: string; coverage: Coverage[] };
 type Note = { id: string; place: string; category: Category; body: string; source_type: Source; method: Method; scope: Scope; observed_on: string; reviewed_on: string; review_due_on: string; freshness: "current" | "outdated"; corroboration: keyof typeof corroborations; dispute_state: keyof typeof disputes; corrected: boolean };
-type Guide = Area & { observations: Note[]; page: number; has_more: boolean };
+export type Guide = Area & { observations: Note[]; page: number; has_more: boolean };
 const statusLabels = { present: "Reviewed", outdated: "Outdated", not_assessed: "Not assessed" };
 
 function Frame({ children }: { children: ReactNode }) {
@@ -63,11 +63,14 @@ export function AreaList() {
   );
 }
 
-export function AreaGuide({ areaId }: { areaId: string }) {
-  const [guide, setGuide] = useState<Guide | null>(null);
+export function AreaGuide({ areaId, initial = null }: { areaId: string; initial?: Guide | null }) {
+  const [guide, setGuide] = useState<Guide | null>(initial);
   const [problem, setProblem] = useState("");
   const [page, setPage] = useState(1);
+  // Page 1 already read by the server (decision 182): skip that browser read once.
+  const served = useRef(initial !== null);
   useEffect(() => {
+    if (served.current) { served.current = false; return; }
     const controller = new AbortController();
     read<Guide>(`/api/v1/areas/${encodeURIComponent(areaId)}?page=${page}`, controller.signal).then(setGuide).catch((failure: Error) => {
       if (!controller.signal.aborted) setProblem(failure.message === "404" ? "This area guide is not available." : "Area guides are unavailable right now. Please try again shortly.");

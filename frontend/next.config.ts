@@ -7,6 +7,9 @@ if (!["http:", "https:"].includes(backend.protocol) || backend.username || backe
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The same checked API address, fixed at build time, for server-side public
+  // reads (decision 182); referenced only from server code.
+  env: { DWELLGROUND_BACKEND_ORIGIN: backend.origin },
   reactStrictMode: true,
   async headers() {
     const privatePages = ["/login", "/register", "/account", "/install", "/test-email-help", "/verify-email", "/reset-password", "/forgot-password", "/verify-phone", "/staff-setup", "/account/security", "/account/closure", "/account/administration", "/account/landlord", "/landlord/properties", "/landlord/properties/:propertyId/costs", "/landlord/properties/:propertyId/photos"];

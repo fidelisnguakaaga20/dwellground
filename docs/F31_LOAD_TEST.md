@@ -48,6 +48,20 @@ Where a request's time goes (profile of one search, 12 database queries): each s
 1. The real SRS 40 measurement on a 2 vCPU / 4 GB Linux server, with the 10,000-listing dataset, is part of the founder's hosting decision (F32). Seeding takes about 27 s per listing per worker here, so 10,000 listings would take about 19 hours with 4 workers on this laptop; it was not run.
 2. If that measurement misses the target, apply the candidate improvements above.
 
+## Page loading speed (16 November 2026, decision 182)
+
+`node frontend/tests/speed/page-speed.mjs [runs]` (with `scripts/rehearsal.py start` running) measures Largest Contentful Paint on the main public pages and writes `.cache/page-speed/<time>.json`. Profile: Lighthouse's mobile Slow 4G with DevTools throttling (562.5 ms request latency, 1474.56 Kbps down, 675 Kbps up), 4x CPU slowdown, 360 x 800 at 2x, cold load each time (new browser context, cache off, no service worker), headless Edge, 10 loads per page, 20 made-up published listings.
+
+| Page | p75 before | p75 after |
+| --- | --- | --- |
+| Home | 1.99 s (3 loads) | 2.10 s |
+| Search (Rent) | 1.92 s (3 loads) | 2.26 s |
+| Listing page | 5.30 s (3 loads) | **2.10 s** |
+| Areas | 1.86 s (3 loads) | 1.85 s |
+| Area guide | 4.77 s (3 loads) | **1.89 s** |
+
+The listing page and area guide used to read their data only after the app code had loaded and started on the phone, so a slow phone waited for four slow round trips. The website server now reads that public data while building the page; the browser reads it itself only if the server read failed. Report `20261116T160936Z` (10 loads per page). Limits: laptop figures with the website, API, database and browser on one machine and simulated throttling, not real phones on a real network.
+
 ## Limits of this test
 
 - The server, PostgreSQL and the generator share the laptop's 8 logical CPUs, and Windows on battery can slow the processor.
