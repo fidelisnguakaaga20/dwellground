@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { NoticeLink } from "@/features/notice/notices";
+import { StayQuestion } from "@/features/stays/stay-question";
 import { useCallback, useEffect, useState } from "react";
 
 import { AccountError, accountMutation, currentAccount, type Account } from "@/lib/auth-api";
@@ -109,6 +110,7 @@ export function AccountView() {
               </ul>
             </nav>
           )}
+          {!staff && <StayQuestion />}
           <div className="mt-6 flex flex-wrap gap-3" aria-busy={busy}>
             <button onClick={() => void signOut(false)} disabled={busy} className="rounded-lg bg-emerald-900 px-5 py-3 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60">{busy ? "Please wait…" : "Sign out"}</button>
             <button onClick={() => void signOut(true)} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60">Sign out everywhere</button>

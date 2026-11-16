@@ -28,6 +28,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+# Unbatched deletes run in one statement; only batched steps decide whether to loop.
+UNBATCHED = {"sign_in_logs", "stay_answers"}
+
 
 async def run(arguments):
     settings = Settings()
@@ -75,7 +78,7 @@ async def run(arguments):
             counts = await retention.run_once(factory, settings=settings)
             for name, value in counts.items():
                 totals[name] = totals.get(name, 0) + value
-            batched = [value for name, value in counts.items() if name != "sign_in_logs"]
+            batched = [value for name, value in counts.items() if name not in UNBATCHED]
             if max(batched) < retention.BATCH:
                 break
         print(
@@ -83,7 +86,8 @@ async def run(arguments):
             f"{totals['drafts']} stale drafts deleted, {totals['retired']} listings retired, "
             f"{totals['evidence']} documents/visit photos had their files deleted, "
             f"{totals['reports']} closed reports cleared of private notes, "
-            f"{totals['sign_in_logs']} old sign-in log entries deleted."
+            f"{totals['sign_in_logs']} old sign-in log entries deleted, "
+            f"{totals['stay_answers']} old short-stay answers deleted."
         )
     finally:
         await engine.dispose()

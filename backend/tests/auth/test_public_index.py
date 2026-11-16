@@ -45,6 +45,7 @@ NOT_FEEDING = {
     "contact_reveals",
     "listing_enquiries",
     "saved_listings",
+    "stay_demand_answers",
     "viewings",
     "user_reports",
     "rental_outcomes",

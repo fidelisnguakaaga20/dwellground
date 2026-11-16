@@ -46,6 +46,10 @@ Status: locally complete and verified on 7 November 2026 (see the progress track
 
 Not in this step: telling the owner by notice when a listing is retired (notices carry fixed sentences; a new kind needs a later change), and listing-photo originals of live listings (they are the owner's own public photos and go when the listing is retired).
 
+## Short-stay question answers (decision 180)
+
+Answers to the optional short-stay question (SRS-A-001) are in the data download as `short_stay_question`, deleted when the account is anonymised, and deleted 12 months after the answer last changed (schedule item `stay_question`).
+
 ## Not included
 
 Payment records (none exist yet; no real money moves); backup expiry (F30); correction requests beyond the existing profile settings; real data or providers.

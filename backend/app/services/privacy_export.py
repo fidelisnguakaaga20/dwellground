@@ -15,6 +15,7 @@ from app.models.notice import Notice, NotificationPreference
 from app.models.property import Property
 from app.models.report import UserReport, ViewingFeedback
 from app.models.saved_listing import SavedListing
+from app.models.stay_demand import StayDemandAnswer
 from app.models.viewing import Viewing
 
 LIMIT = 1000
@@ -26,6 +27,16 @@ def stamp(value):
 
 async def rows(database, statement):
     return (await database.scalars(statement.limit(LIMIT))).all()
+
+
+def short_stay(row):
+    if row is None:
+        return None
+    return {
+        "answer": row.answer,
+        "answered_at": stamp(row.answered_at),
+        "changed_at": stamp(row.changed_at),
+    }
 
 
 async def export(database, user: User) -> dict:
@@ -99,6 +110,7 @@ async def export(database, user: User) -> dict:
                 .order_by(SavedListing.created_at),
             )
         ],
+        "short_stay_question": short_stay(await database.get(StayDemandAnswer, user.id)),
         "properties": [
             {
                 "id": str(item.id),

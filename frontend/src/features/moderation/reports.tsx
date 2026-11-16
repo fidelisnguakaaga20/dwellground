@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { StayDemandCounts } from "@/features/stays/stay-question";
 import { accountMutation, currentAccount } from "@/lib/auth-api";
 
 type Subject = "listing" | "enquiry" | "viewing";
@@ -256,7 +257,7 @@ function CaseCard({ item, busy, act }: { item: Case; busy: boolean; act: (item: 
 }
 
 export function ModerationView() {
-  const [tab, setTab] = useState<"open" | "closed" | "outcomes" | "feedback">("open");
+  const [tab, setTab] = useState<"open" | "closed" | "outcomes" | "feedback" | "stays">("open");
   const [cases, setCases] = useState<Case[] | null>(null);
   const [outcomes, setOutcomes] = useState<StaffOutcome[] | null>(null);
   const [feedback, setFeedback] = useState<StaffFeedback[] | null>(null);
@@ -268,6 +269,7 @@ export function ModerationView() {
     const controller = new AbortController();
     const fail = (failure: Error) => { if (!controller.signal.aborted) setProblem(failure.message); };
     if (tab === "outcomes") read<{ items: StaffOutcome[] }>("/api/v1/auth/moderation/outcomes", controller.signal).then(view => setOutcomes(view.items)).catch(fail);
+    else if (tab === "stays") return () => controller.abort();
     else if (tab === "feedback") read<{ items: StaffFeedback[] }>("/api/v1/auth/moderation/feedback", controller.signal).then(view => setFeedback(view.items)).catch(fail);
     else read<{ items: Case[] }>(`/api/v1/auth/moderation/reports?closed=${tab === "closed"}`, controller.signal).then(view => setCases(view.items)).catch(fail);
     return () => controller.abort();
@@ -289,7 +291,7 @@ export function ModerationView() {
     } catch (failure) { setProblem(message(failure)); }
     finally { setBusy(false); }
   }
-  const tabs = { open: "Open reports", closed: "Closed reports", outcomes: "Rental outcomes", feedback: "Viewing feedback" } as const;
+  const tabs = { open: "Open reports", closed: "Closed reports", outcomes: "Rental outcomes", feedback: "Viewing feedback", stays: "Short-stay question" } as const;
   return (
     <div aria-busy={busy}>
       <h1 className="text-2xl font-semibold tracking-tight">Reports and moderation</h1>
@@ -320,6 +322,7 @@ export function ModerationView() {
           <p className="mt-1 text-stone-600">Listing <Link href={`/listings/${item.property_id}`} className="text-emerald-900 underline">{item.property_id.slice(0, 8)}</Link> · {when(item.created_at)}</p>
         </article>)}
       </>}
+      {tab === "stays" && <StayDemandCounts />}
       <Link href="/account/security" className="mt-6 inline-block text-sm text-emerald-900 underline">Back to account security</Link>
     </div>
   );

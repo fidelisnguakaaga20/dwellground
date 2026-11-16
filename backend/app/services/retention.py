@@ -77,6 +77,7 @@ from app.models.report import UserReport, UserReportEvent, ViewingFeedback
 from app.models.retention import MediaErasure, PropertyRetirement
 from app.models.review import ListingReview
 from app.models.saved_listing import SavedListing
+from app.models.stay_demand import StayDemandAnswer
 from app.models.viewing import Viewing
 from app.models.visit_photo import VisitPhoto, VisitPhotoConsentEvent
 from app.models.visit_photo_access import VisitPhotoAccessGrant
@@ -91,6 +92,7 @@ from app.services.lifecycle import record_change
 
 CLOSURE_GRACE = timedelta(days=30)
 AUTH_LOG_RETENTION = timedelta(days=365)
+STAY_ANSWER_RETENTION = timedelta(days=365)
 DRAFT_RETENTION = timedelta(days=365)
 REPORT_RETENTION = timedelta(days=730)
 EVIDENCE_RETENTION = timedelta(days=90)
@@ -139,6 +141,12 @@ SCHEDULE = (
     ),
     ("payments", "Service payment records", "6 years", "Kept for tax records, then deleted"),
     ("security", "Sign-in and security logs", "12 months", "Deleted"),
+    (
+        "stay_question",
+        "Answers to the optional short-stay question",
+        "12 months after the answer was last changed",
+        "Deleted",
+    ),
     ("backups", "Backups", "35 days, rolling", "Overwritten"),
     (
         "closed",
@@ -197,6 +205,7 @@ async def anonymise(database, user: User, closure: AccountClosureRequest, moment
         Notice,
         NotificationPreference,
         SavedListing,
+        StayDemandAnswer,
         AuthSession,
         AuthChallenge,
         PhoneChallenge,
@@ -243,6 +252,17 @@ async def prune_auth_logs(factory, moment=None) -> int:
     async with factory() as database, database.begin():
         result = await database.execute(
             delete(AuthAuditLog).where(AuthAuditLog.created_at < moment - AUTH_LOG_RETENTION)
+        )
+        return result.rowcount or 0
+
+
+async def prune_stay_answers(factory, moment=None) -> int:
+    moment = moment or utc_now()
+    async with factory() as database, database.begin():
+        result = await database.execute(
+            delete(StayDemandAnswer).where(
+                StayDemandAnswer.changed_at < moment - STAY_ANSWER_RETENTION
+            )
         )
         return result.rowcount or 0
 
@@ -914,6 +934,9 @@ async def due(database, moment=None) -> dict[str, int]:
         "sign_in_logs": await count(
             AuthAuditLog, AuthAuditLog.created_at < moment - AUTH_LOG_RETENTION
         ),
+        "stay_answers": await count(
+            StayDemandAnswer, StayDemandAnswer.changed_at < moment - STAY_ANSWER_RETENTION
+        ),
     }
 
 
@@ -930,4 +953,5 @@ async def run_once(factory, moment=None, settings=None) -> dict[str, int]:
         "evidence": await erase_evidence_files(factory, settings, moment),
         "reports": await redact_old_reports(factory, moment),
         "sign_in_logs": await prune_auth_logs(factory, moment),
+        "stay_answers": await prune_stay_answers(factory, moment),
     }

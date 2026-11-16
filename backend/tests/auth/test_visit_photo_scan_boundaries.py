@@ -199,7 +199,7 @@ async def test_nonempty_scan_receipts_history_original_and_orphan_restore(auth_e
             )
             media_recovery.seal_snapshot(destination)
             media_recovery.verify_snapshot(destination)
-            assert result["restored_tables"] == 93 and result["restored_media_files"] == 2
+            assert result["restored_tables"] == 94 and result["restored_media_files"] == 2
             assert result["preserved_orphan_files"] == 1 and result["row_fingerprints_match"]
             assert (
                 result["restored_media_references_match"]

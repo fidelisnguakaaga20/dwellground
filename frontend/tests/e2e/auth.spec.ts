@@ -2211,3 +2211,34 @@ test("area guides stay honest when empty, show only reviewed notes and reject fa
     expect(await tenant.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await Promise.all(contexts.map(item => item.close())); }
 });
+
+test("short-stay question is optional, private, changeable and removable at 360px", async ({ page, context }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = `browser-stay-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Stay Visitor");
+  await signIn(page, email);
+  const card = page.getByRole("region", { name: "A quick question (optional)" });
+  await expect(card.getByRole("group", { name: /somewhere to stay for a few nights or weeks/ })).toBeVisible();
+  // "Not now" records nothing on the server and is remembered only in this browser.
+  await card.getByRole("button", { name: "Not now" }).click();
+  await expect(card).toBeHidden();
+  expect((await (await context.request.get("/api/v1/auth/stay-demand")).json()).answer).toBeNull();
+  await page.reload();
+  await page.getByRole("button", { name: "Answer the short-stay question" }).click();
+  await card.getByRole("button", { name: "Yes, I need one now" }).click();
+  await expect(card.getByRole("status")).toContainText("You can change or remove your answer");
+  await expect(card).toContainText("Your answer: Yes, I need one now");
+  await page.reload();
+  await expect(card).toContainText("Your answer: Yes, I need one now");
+  await card.getByRole("button", { name: "Change answer" }).click();
+  await card.getByRole("button", { name: "No", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("Your answer: No");
+  expect((await (await context.request.get("/api/v1/auth/stay-demand")).json()).answer).toBe("no");
+  expect((await context.request.get("/api/v1/auth/moderation/stay-demand")).status()).toBe(403);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await card.getByRole("button", { name: "Remove my answer" }).click();
+  await expect(card.getByRole("status")).toContainText("Your answer was removed.");
+  await expect(card.getByRole("button", { name: "Yes, I need one now" })).toBeVisible();
+  expect((await (await context.request.get("/api/v1/auth/stay-demand")).json()).answer).toBeNull();
+});

@@ -201,6 +201,7 @@ async def test_retention_job_runs_every_category_and_is_idempotent(auth_env):
         "evidence": 0,
         "reports": 0,
         "sign_in_logs": 0,
+        "stay_answers": 0,
     }
     second = await retention.run_once(factory(auth_env), settings=auth_env.settings())
     assert set(second.values()) == {0}

@@ -1,6 +1,6 @@
 # DWELLGROUND Stays: plan for hotel and short-stay booking
 
-Status: **proposal, not approved for building** (16 November 2026). This is the founder's idea, written up as a staged plan. It is not an SRS amendment (see `SRS_AMENDMENTS.md` rule 4) and authorizes no work. Each stage starts only when the founder says so, and Stage 0 onwards needs a numbered SRS amendment first.
+Status: **proposal, not approved for building** (16 November 2026). **Stage 0 was approved as SRS-A-001 and built on 16 November 2026** ([STAYS_STAGE_0.md](STAYS_STAGE_0.md), decision 180); Stages A-D are not approved. This is the founder's idea, written up as a staged plan. It is not an SRS amendment (see `SRS_AMENDMENTS.md` rule 4) and authorizes no work. Each stage starts only when the founder says so, and Stage 0 onwards needs a numbered SRS amendment first.
 
 ## The idea
 

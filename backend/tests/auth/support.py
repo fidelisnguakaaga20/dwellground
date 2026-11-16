@@ -75,6 +75,7 @@ from app.models.retention import MediaErasure, PropertyRetirement
 from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.staff import StaffEvent
+from app.models.stay_demand import StayDemandAnswer
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
@@ -160,6 +161,7 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             EnquiryMessage,
             ListingEnquiry,
             SavedListing,
+            StayDemandAnswer,
             AreaCorrectionEvent,
             AreaCorrection,
             AreaAssignmentEvent,

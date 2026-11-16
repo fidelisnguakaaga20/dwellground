@@ -24,4 +24,13 @@
 
 ## Approved amendments
 
-None. SRS version 4.0 is unamended as of 1 November 2026.
+### SRS-A-001: optional short-stay question (Stays Stage 0)
+
+| Field | Content |
+| --- | --- |
+| Number | SRS-A-001 |
+| Approved | 16 November 2026. The founder said "Start stage 0" of `docs/STAYS_PLAN.md`, then chose "Approve as written" for the amendment and question wording in `docs/STAYS_STAGE_0.md` |
+| SRS sections | Section 21 (Reports, outcomes, and feedback), M1: one added optional item. No existing requirement is changed |
+| Change | Previously none. Now: signed-in ordinary accounts MAY answer one optional question, "While looking for a home, do you need somewhere to stay for a few nights or weeks?" (Yes, I need one now / Yes, I needed one earlier / No / Prefer not to say). Answers are private; administrators see totals only, never who answered. Answers are included in the person's data download and deleted when the account is anonymised or 12 months after the answer last changed. The answer never affects search, listings, verification or any other feature |
+| Reason | Measure demand for the DWELLGROUND Stays plan before building any booking feature |
+| Effect | One small M1 delivery (decision 180, migration 0046). No hotel, short-let, partner, booking, payment or provider. Stages A-D of `docs/STAYS_PLAN.md` each need a further founder decision and amendment |
