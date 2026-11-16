@@ -32,6 +32,17 @@ const MODERATION_TABS = ["Closed reports", "Rental outcomes", "Viewing feedback"
 
 type Problem = string;
 const visited = new Set<string>();
+const watched = new WeakSet<Page>();
+
+// D7 (decision 183): any script or style the page policy blocks on a real page is
+// a problem, because it means a page part silently failed to run.
+function watchPolicy(page: Page, problems: Problem[]) {
+  if (watched.has(page)) return;
+  watched.add(page);
+  page.on("console", (message) => {
+    if (message.type() === "error" && /Content.Security.Policy/i.test(message.text())) problems.push(`${new URL(page.url()).pathname}: blocked by the page policy: ${message.text().slice(0, 200)}`);
+  });
+}
 
 async function check(page: Page, route: string, who: string, problems: Problem[]) {
   // Not "networkidle": with the service worker installed it may never fire.
@@ -41,6 +52,7 @@ async function check(page: Page, route: string, who: string, problems: Problem[]
 }
 
 async function audit(page: Page, label: string, problems: Problem[]) {
+  watchPolicy(page, problems);
   await expect(page.locator("main").first()).toBeVisible();
   try {
     await expect(page.getByText(/^(Loading|Checking)\b.*…$/)).toHaveCount(0, { timeout: 20_000 });
@@ -136,7 +148,24 @@ test("every page fits 360px and passes automated WCAG 2.2 AA checks for visitors
     const visitor = await browser.newContext({ baseURL: ORIGIN, viewport: { width: WIDTH, height: 800 } });
     contexts.push(visitor);
     const visitorPage = await visitor.newPage();
+    watchPolicy(visitorPage, problems);
     for (const route of PUBLIC) await check(visitorPage, route, "visitor", problems);
+
+    // D7 control: pages carry a fresh-nonce script policy, their own scripts carry
+    // that nonce, and markup injected later cannot run script.
+    const first = await visitor.request.get("/");
+    const second = await visitor.request.get("/");
+    const nonce = (response: typeof first) => /script-src 'self' 'nonce-([A-Za-z0-9+/=]{24})' 'strict-dynamic'/.exec(response.headers()["content-security-policy"] ?? "")?.[1];
+    expect(nonce(first)).toBeTruthy();
+    expect(nonce(second)).toBeTruthy();
+    expect(nonce(first)).not.toBe(nonce(second));
+    expect(await first.text()).toContain(`nonce="${nonce(first)}"`);
+    const probe = await visitor.newPage();
+    await probe.goto("/", { waitUntil: "load" });
+    await probe.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<img alt="" src="data:," onerror="window.injected = 1">'));
+    await probe.waitForTimeout(500);
+    expect(await probe.evaluate(() => (window as unknown as { injected?: number }).injected)).toBeUndefined();
+    await probe.close();
 
     const tenant = await member(browser, `browser-a11y-tenant-${Date.now()}@example.com`);
     contexts.push(tenant.context);

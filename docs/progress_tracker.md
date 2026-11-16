@@ -2,6 +2,13 @@
 
 Last updated: 16 November 2026 (Africa/Lagos).
 
+## Full page script policy (D7)
+
+Status: **checked; full release check pending** (decision 183).
+
+- Every page now sends a script and style policy with a fresh random nonce per request (`frontend/src/proxy.ts`), so markup injected into a page cannot run script. All pages are drawn per request.
+- Checked: all 34 browser journeys passed; the accessibility journey fails on any blocked script or style and proves an injected script does not run. Page speed re-measured: all main public pages still within 2.5 s (1.84-2.15 s).
+
 ## Page loading speed (D5) measured and fixed
 
 Status: **verified on 16 November 2026** (decision 182). Full release check `20261116T162142Z-dc3da33a` on commit `dc3da33` passed every step: 1,315 backend cases in 12 groups (none failed or skipped), 34 browser journeys, Ruff, secrets, frontend lint/types/build and reports.
