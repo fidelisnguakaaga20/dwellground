@@ -1,6 +1,6 @@
 # Stays Stage 0: measure short-stay demand
 
-Status: **approved as SRS-A-001 and built locally on 16 November 2026; full release check pending** (decision 180). The founder said "start Stage 0" ([STAYS_PLAN.md](STAYS_PLAN.md)) and approved the amendment and the question wording below as written. Synthetic data only; nothing goes online.
+Status: **approved as SRS-A-001, built and verified on 16 November 2026** (decision 180; full release check `20261116T110421Z-e1e243b2` on commit `e1e243b` passed: 1,315 backend cases, 34 browser journeys, retention and operations reports). The founder said "start Stage 0" ([STAYS_PLAN.md](STAYS_PLAN.md)) and approved the amendment and the question wording below as written. Synthetic data only; nothing goes online.
 
 ## SRS amendment (approved as SRS-A-001)
 

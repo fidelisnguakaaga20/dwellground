@@ -4,13 +4,13 @@ Last updated: 16 November 2026 (Africa/Lagos).
 
 ## Stays Stage 0 - optional short-stay question (SRS-A-001)
 
-Status: **built and checked on 16 November 2026; full release check pending** (decision 180). Plan: `docs/STAYS_PLAN.md`; stage contract: `docs/STAYS_STAGE_0.md`.
+Status: **verified on 16 November 2026** (decision 180). Full release check `20261116T110421Z-e1e243b2` on commit `e1e243b` passed: preflight, Ruff, secrets, frontend lint/types/build, 1,315 backend cases in 12 groups (none failed or skipped), 34 browser journeys, retention and operations reports. Plan: `docs/STAYS_PLAN.md`; stage contract: `docs/STAYS_STAGE_0.md`.
 
 - The founder asked for a hotel and short-stay feature, accepted a staged plan, said "start stage 0" and approved SRS-A-001 (the first SRS amendment) and the question wording as written.
 - Built: migration 0046 `stay_demand_answers`; own answer read/give/remove for ordinary accounts; totals-only administrator read; the account-page card and a moderation "Short-stay question" tab; data download, anonymisation and 12-month retention; restore drills expect 94 tables.
 - Checked so far (targeted, not the full suite): 6 new backend tests plus retention, privacy, report, route-list, table-classification and snapshot-restore tests (42 cases across runs, all passed); Ruff; frontend lint, types and build; 3 browser journeys including the new one.
 - The project database had stopped after a laptop restart and was started with `scripts/dev_database.py start`.
-- **Next:** the full release check. Stages A-D need separate founder decisions; no booking, partner, payment or provider exists.
+- **Next:** Stages A-D need separate founder decisions; no booking, partner, payment or provider exists.
 
 ## F31 fifth delivery - founder rehearsal launcher and the after-fix load test
 
