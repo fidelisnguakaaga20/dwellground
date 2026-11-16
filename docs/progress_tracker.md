@@ -2,6 +2,15 @@
 
 Last updated: 16 November 2026 (Africa/Lagos).
 
+## Accessibility journey covers page tabs; new rollback snapshot
+
+Status: **checked; full release check pending** (decision 181).
+
+- The every-page accessibility journey now opens the four other Reports and moderation tabs (139 views). It caught a real problem, fixed: keyboard users could not scroll the short-stay weekly table at 360 px.
+- Focused rerun: the accessibility journey and the short-stay journey passed; frontend lint, types and build passed.
+- `docs/FOUNDER_REHEARSAL.md` now includes the short-stay question and the totals-only tab.
+- Snapshot `20261116T132935Z-632bb74b` (migration 0046) restored 94 tables/37 rows with matching fingerprints; it is the new rollback point.
+
 ## Stays Stage 0 - optional short-stay question (SRS-A-001)
 
 Status: **verified on 16 November 2026** (decision 180). Full release check `20261116T110421Z-e1e243b2` on commit `e1e243b` passed: preflight, Ruff, secrets, frontend lint/types/build, 1,315 backend cases in 12 groups (none failed or skipped), 34 browser journeys, retention and operations reports. Plan: `docs/STAYS_PLAN.md`; stage contract: `docs/STAYS_STAGE_0.md`.

@@ -133,7 +133,8 @@ export function StayDemandCounts() {
         <div className="rounded-lg bg-stone-50 p-3"><dt className="text-stone-600">All answers</dt><dd className="text-lg font-semibold">{counts.total}</dd></div>
         {ORDER.map(key => <div key={key} className="rounded-lg bg-stone-50 p-3"><dt className="text-stone-600">{ANSWERS[key]}</dt><dd className="text-lg font-semibold">{counts[key]}</dd></div>)}
       </dl>
-      <div className="mt-4 overflow-x-auto">
+      {/* Wider than a phone: focusable so keyboard users can scroll it. */}
+      <div className="mt-4 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-4" tabIndex={0} role="region" aria-label="Answers by week, newest first">
         <table className="w-full min-w-[32rem] text-left">
           <caption className="sr-only">Answers by week, newest first</caption>
           <thead><tr className="border-b border-stone-200"><th scope="col" className="py-2 pr-3">Week starting</th>{ORDER.map(key => <th key={key} scope="col" className="py-2 pr-3 font-medium">{ANSWERS[key]}</th>)}</tr></thead>

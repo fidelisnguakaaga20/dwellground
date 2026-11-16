@@ -61,7 +61,8 @@ Sign in as the first tenant in the logins file.
 4. **Send an enquiry**. Try putting a phone number or email in the message: the app should refuse that politely.
 5. **Ask for a viewing** at a time a few days ahead.
 6. Open **Areas** and read an area guide. Notes that are out of date should say so, and topics nobody has checked should say "Not assessed".
-7. Under **Account**, look at **Privacy** and download your data.
+7. On the **Account** page, find the optional **short-stay question** (Stays Stage 0). Choose **Not now**: the card hides, and the "Answer the short-stay question" link brings it back. Then answer it, change your answer, and remove it.
+8. Under **Account**, look at **Privacy** and download your data. If you answered the short-stay question, it is in the download under `short_stay_question`.
 
 ## Part 2: owner (about 30 minutes)
 
@@ -77,7 +78,8 @@ Staff need an authenticator app (for example Google Authenticator or Microsoft A
 
 1. Sign out. Open **http://127.0.0.1:3000/staff-setup**. Enter the **administrator** email, password and activation token from the logins file. Add the setup key to your authenticator app, type its 6-digit code and keep the backup codes on paper.
 2. As the administrator, open the **listing reviews** queue and find the listing you submitted in Part 2. Check that you can see its facts but not the owner's private details.
-3. Set up the **verifier** and **field reporter** the same way, and look at their queues. The full check of a new listing takes several staff steps and is optional for this rehearsal.
+3. As the administrator, open **Reports and moderation** and the **Short-stay question** tab. It must show only totals per answer and per week, never who answered.
+4. Set up the **verifier** and **field reporter** the same way, and look at their queues. The full check of a new listing takes several staff steps and is optional for this rehearsal.
 
 ## Part 4: keyboard only (about 20 minutes)
 

@@ -42,7 +42,7 @@ Optional, one tap, changeable at any time, with a "Why we ask: we may add checke
 - Giving the same answer again changes nothing; "Not now" is kept only in that browser.
 - Administrators see it as the "Short-stay question" tab on the Reports and moderation page.
 - Checks: 6 backend tests in `tests/auth/test_stay_demand.py` (own answer, staff and totals, download and anonymisation, 12-month deletion, write limit, migration round trip and refusal to drop answers) plus updated retention, privacy, route-list, table-classification and restore tests; a browser journey answers, changes by keyboard and removes at 360 px.
-- The every-page accessibility journey checks the account page with the card; it does not open the moderation tabs, so the totals tab has only manual review (table with caption and header cells).
+- The every-page accessibility journey checks the account page with the card and, since decision 181, every moderation tab including the totals tab. That check found the weekly table's sideways-scrolling area could not be reached by keyboard; it is now a labelled, focusable region.
 
 ## Not built
 

@@ -26,6 +26,10 @@ const STAFF = (id: string) => [
   ...["evidence-review", "field-visits", "finding-reviews", "publication-decisions", "verification-compensation", "verification-findings", "visit-photo-review", "visit-photos"].map((part) => `/account/${part}/${id}`),
 ];
 
+// Tabs that replace part of a page without changing its address; the first
+// tab is checked when the page itself is opened.
+const MODERATION_TABS = ["Closed reports", "Rental outcomes", "Viewing feedback", "Short-stay question"];
+
 type Problem = string;
 const visited = new Set<string>();
 
@@ -33,20 +37,24 @@ async function check(page: Page, route: string, who: string, problems: Problem[]
   // Not "networkidle": with the service worker installed it may never fire.
   // A page is settled once it no longer shows any "Loading…"/"Checking…" text.
   await page.goto(route, { waitUntil: "load", timeout: 30_000 });
+  await audit(page, `${who} ${route}`, problems);
+}
+
+async function audit(page: Page, label: string, problems: Problem[]) {
   await expect(page.locator("main").first()).toBeVisible();
   try {
     await expect(page.getByText(/^(Loading|Checking)\b.*…$/)).toHaveCount(0, { timeout: 20_000 });
   } catch {
-    problems.push(`${who} ${route}: still loading after 20 seconds`);
+    problems.push(`${label}: still loading after 20 seconds`);
     return;
   }
-  visited.add(`${who} ${route}`);
+  visited.add(label);
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  if (width > WIDTH) problems.push(`${who} ${route}: page is ${width}px wide at ${WIDTH}px`);
+  if (width > WIDTH) problems.push(`${label}: page is ${width}px wide at ${WIDTH}px`);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   for (const violation of violations) {
     const where = violation.nodes.slice(0, 3).map((node) => node.target.join(" ")).join(" | ");
-    problems.push(`${who} ${route}: ${violation.impact} ${violation.id} (${violation.nodes.length}) ${where}`);
+    problems.push(`${label}: ${violation.impact} ${violation.id} (${violation.nodes.length}) ${where}`);
   }
 }
 
@@ -146,12 +154,22 @@ test("every page fits 360px and passes automated WCAG 2.2 AA checks for visitors
       const account = await staff(browser, invitation);
       contexts.push(account.context);
       for (const route of ["/account", "/account/security", ...STAFF(property)]) await check(account.page, route, who, problems);
+      if (who === "administrator") {
+        // Only the sole-role administrator moderates; its other tabs are checked too.
+        await account.page.goto("/account/moderation", { waitUntil: "load", timeout: 30_000 });
+        for (const name of MODERATION_TABS) {
+          await account.page.getByRole("tab", { name, exact: true }).click();
+          await expect(account.page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
+          await audit(account.page, `${who} /account/moderation tab ${name}`, problems);
+        }
+      }
     }
   } finally {
     for (const context of contexts) await context.close();
   }
   expect(problems, problems.join("\n")).toEqual([]);
   // Every listed page was actually opened, settled and checked: 15 public,
-  // 13 tenant, 11 landlord, and 24 for each of the 4 staff roles (135).
-  expect(visited.size).toBe(PUBLIC.length + PERSONAL.length + TENANT.length + 1 + LANDLORD("x").length + 4 * (2 + STAFF("x").length));
+  // 13 tenant, 11 landlord, 24 for each of the 4 staff roles, and the 4 other
+  // moderation tabs for the administrator (139).
+  expect(visited.size).toBe(PUBLIC.length + PERSONAL.length + TENANT.length + 1 + LANDLORD("x").length + 4 * (2 + STAFF("x").length) + MODERATION_TABS.length);
 });
