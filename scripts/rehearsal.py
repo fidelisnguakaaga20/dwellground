@@ -355,6 +355,10 @@ def main() -> int:
     )
     reading.add_argument("--open", action="store_true", help="open the newest link")
     arguments = parser.parse_args()
+    return load_test.short_failure(lambda: run(arguments))
+
+
+def run(arguments) -> int:
     load_test.load_backend()
     if arguments.command == "mail":
         mail(arguments.recipient, arguments.open)

@@ -24,6 +24,10 @@ cd ~/Desktop/DWELLGROUND
    ```
    .venv/Scripts/python.exe scripts/load_test.py seed --listings 20 --tenants 20
    ```
+   If it says "The project database is not running" (for example after the laptop slept or restarted), start the database, then start again:
+   ```
+   .venv/Scripts/python.exe scripts/dev_database.py start
+   ```
 3. **Open the logins file** in VS Code: `.local/rehearsal/logins.txt`. It has made-up tenant, owner and staff logins. Keep it private.
 4. Open **http://127.0.0.1:3000** in Edge or Chrome.
 

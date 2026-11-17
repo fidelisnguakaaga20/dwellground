@@ -147,3 +147,22 @@ def test_stop_ends_only_recorded_processes_that_are_still_ours(tmp_path, monkeyp
     assert ended == [] and "Stopped 0" in capsys.readouterr().out
     rehearsal.stop_leftovers()
     assert "Nothing to stop." in capsys.readouterr().out
+
+
+def test_failures_print_one_plain_line_and_no_secret(capsys):
+    # Decision 184: a stopped database gives a short hint, never a raw driver trace.
+    secret = "postgresql://owner:made-up-secret@127.0.0.1:15432/x"
+
+    def refused():
+        raise ConnectionRefusedError(1225, secret)
+
+    def broken():
+        raise RuntimeError(secret)
+
+    assert rehearsal.load_test.short_failure(refused) == 1
+    assert rehearsal.load_test.short_failure(broken) == 1
+    assert rehearsal.load_test.short_failure(lambda: 0) == 0
+    error = capsys.readouterr().err
+    assert "dev_database.py start" in error
+    assert "RuntimeError" in error
+    assert "made-up-secret" not in error and "Traceback" not in error

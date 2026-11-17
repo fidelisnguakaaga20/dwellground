@@ -923,7 +923,31 @@ def main() -> int:
     with keep_awake() as awake:
         if not awake and arguments.command != "seed-part":
             print("Could not ask Windows to stay awake; keep the laptop active.")
-        return command(arguments)
+        return short_failure(lambda: command(arguments))
+
+
+def short_failure(run) -> int:
+    """Run a command; on failure print one plain line, never the raw trace.
+
+    Database-driver tracebacks can expose connection details and passwords
+    (AGENTS.md), so no exception text is printed (decision 184).
+    """
+    try:
+        return run()
+    except ConnectionRefusedError:
+        print(
+            "The project database is not running. Start it with: "
+            "python scripts/dev_database.py start",
+            file=sys.stderr,
+        )
+    except Exception as error:  # noqa: BLE001 - deliberately short, redacted report
+        print(
+            f"Stopped because of a {type(error).__name__}. Details are not printed "
+            "because database errors can contain passwords. Check that the project "
+            "database is running (python scripts/dev_database.py status).",
+            file=sys.stderr,
+        )
+    return 1
 
 
 def command(arguments) -> int:

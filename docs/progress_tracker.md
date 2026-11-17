@@ -1,6 +1,12 @@
 # DWELLGROUND progress tracker
 
-Last updated: 16 November 2026 (Africa/Lagos).
+Last updated: 17 November 2026 (Africa/Lagos).
+
+## Rehearsal tools fail with a plain message
+
+Status: **checked; full release check after the founder rehearsal** (decision 184).
+
+- The founder's first rehearsal start met a stopped project database and printed a raw driver trace. Both `rehearsal.py` and `load_test.py` now print one plain line instead (never the raw error), with the fix for a stopped database. Checked: Ruff, 7 rehearsal tests, and a real start after `dev_database.py start`.
 
 ## Full page script policy (D7)
 
