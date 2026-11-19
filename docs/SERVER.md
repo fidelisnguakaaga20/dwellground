@@ -15,6 +15,8 @@ DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-1
 | Timers | `dwellground-retention.timer` (boot + 04:15), `dwellground-backup.timer` (02:30) | Backups are checked by restoring them into a fresh database |
 | Updates | Ubuntu, PostgreSQL, Node, Python and cloudflared security updates install daily | The server restarts at 03:30 when an update needs it |
 
+Cloudflare settings (19 November 2026): Always Use HTTPS is on, so `http://` forwards to `https://`. `www.dwellground.com` is a proxied CNAME, and the redirect rule "www to main site" sends `https://www.dwellground.com/*` to `https://dwellground.com/${1}` with a 301 that keeps the query string. The app runs only on `dwellground.com`, the one allowed sign-in origin with a host-only cookie; the tunnel answers 404 for any other name.
+
 The services are written by `scripts/server_units.py` from the same command lines `live_test.py start` uses, and run unprivileged with read-only code.
 
 ## Everyday commands (from the laptop, in Git Bash)
