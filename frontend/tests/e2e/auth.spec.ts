@@ -1119,7 +1119,7 @@ test("PWA manifest, icons and Android/iPhone installation guidance support a def
   await expect(page.getByRole("heading", { name: "iPhone", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Install app", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("install later");
-  await expect(page.getByText(/Both phones need a reachable HTTPS/)).toBeVisible();
+  await expect(page.getByText(/secure https:\/\/ web address/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect((await context.request.get("/sw.js")).headers()["cache-control"]).toContain("no-store");
 });
@@ -1226,6 +1226,38 @@ async function signIn(page: Page, email: string, remember = false) {
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
 }
+
+test("home page explains each choice and the listing goal guides sign-up without being sent", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "What would you like to do?", exact: true })).toBeVisible();
+  for (const name of ["Rent a home", "List my house for rent", "Learn about an area", "Buy land or a house", "Book a short stay"]) {
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("link", { name: "Create account", exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Rent a home/ })).toBeChecked();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Start listing", exact: true }).click();
+  await expect(page).toHaveURL(/\/register\?for=landlord$/);
+  await expect(page.getByRole("radio", { name: /List my house for rent/ })).toBeChecked();
+  const email = `browser-goal-${Date.now()}@example.com`;
+  const sent = page.waitForRequest((request) => request.url().endsWith("/api/v1/auth/register") && request.method() === "POST");
+  await page.getByLabel("Full name").fill("Synthetic Listing Owner");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  expect(Object.keys(JSON.parse((await sent).postData() ?? "{}")).sort()).toEqual(["email", "full_name", "password"]);
+  await expect(page.getByRole("heading", { name: "Next steps to list your house", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Continue to sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/login\?for=landlord$/);
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account\/landlord$/);
+  await expect(page.getByRole("heading", { name: "List a house for rent", exact: true })).toBeVisible();
+  await expect(page.getByText(/Verify your email first/)).toBeVisible();
+});
 
 test("mobile registration, generic failure, private account, logout, and anonymous redirect", async ({ page, context }) => {
   const email = `browser-main-${Date.now()}@example.com`;
@@ -1643,13 +1675,13 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
   const otherOwner = await browser.newContext({ baseURL: "http://127.0.0.1:3000" });
   try {
     await signIn(await otherDevice.newPage(), email, true);
-    await page.getByRole("link", { name: "Enable landlord capability", exact: true }).click();
+    await page.getByRole("link", { name: "List a house for rent", exact: true }).click();
     await page.getByLabel("Current password").fill("Incorrect synthetic password");
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Enable landlord capability", exact: true }).click();
+    await page.getByRole("button", { name: "Turn on listing", exact: true }).click();
     await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
     await page.getByLabel("Current password").fill(password);
-    await page.getByRole("button", { name: "Enable landlord capability", exact: true }).click();
+    await page.getByRole("button", { name: "Turn on listing", exact: true }).click();
     await expect(page).toHaveURL(/\/landlord\/properties$/);
     expect((await otherDevice.request.get("/api/v1/auth/me")).status()).toBe(401);
     const account = await (await context.request.get("/api/v1/auth/me")).json();
@@ -1706,7 +1738,7 @@ test("landlord setup guides unverified accounts and private draft pages reject g
   const email = `browser-owner-unverified-${Date.now()}@example.com`;
   await createViaApi(context.request, email, "Synthetic Pending Owner");
   await signIn(page, email);
-  await page.getByRole("link", { name: "Enable landlord capability", exact: true }).click();
+  await page.getByRole("link", { name: "List a house for rent", exact: true }).click();
   await expect(page.getByText(/Verify your email first/)).toBeVisible();
   await expect(page.getByLabel("Current password")).toHaveCount(0);
   expect((await context.request.get("/api/v1/landlord/properties")).status()).toBe(403);

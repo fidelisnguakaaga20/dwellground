@@ -2,6 +2,12 @@
 
 Last updated: 19 November 2026 (Africa/Lagos).
 
+## Home page choices and sign-up goal (decision 188)
+
+- Home page asks "What would you like to do?": Rent a home, List my house for rent, Learn about an area, each with a one-line meaning; buying and short stays shown only as "Coming later".
+- Sign-up asks rent or list (never sent to the server); listing owners get next steps and land on the listing page after sign-in. "Enable landlord capability" renamed "List a house for rent". Install page note corrected.
+- Checked: frontend lint/types/build; 9 browser journeys including the new one and the full accessibility journey. Not yet deployed; full release check still pending.
+
 ## Private live test always on at https://dwellground.com (decisions 186-187)
 
 - DigitalOcean server `dwellground-1` (London, 1 vCPU, 2 GB, USD 12 a month) rented by the founder; dwellground.com bought on 18 November.

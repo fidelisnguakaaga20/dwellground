@@ -42,7 +42,7 @@ export function InstallView() {
       {message && <p role="status" className="mt-4 text-sm">{message}</p>}
       <section className="mt-6 rounded-lg border border-stone-200 p-4"><h2 className="font-semibold">Android</h2><p className="mt-2 text-sm leading-relaxed">Open this site in Chrome. Tap Install app above when available, or open the ⋮ menu and choose Install app or Add to Home screen.</p></section>
       <section className="mt-4 rounded-lg border border-stone-200 p-4"><h2 className="font-semibold">iPhone</h2><p className="mt-2 text-sm leading-relaxed">Open this site in Safari. Tap Share, choose Add to Home Screen, then tap Add. If shown, leave Open as Web App enabled.</p></section>
-      <p className="mt-6 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">This preview runs on your laptop. The address 127.0.0.1 or localhost on a phone points to the phone itself. Both phones need a reachable HTTPS preview address for normal use. Installation does not make the laptop server available remotely.</p>
+      <p className="mt-6 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">Install from this site’s secure https:// web address. A local test address such as 127.0.0.1 or localhost works only on the same computer.</p>
       <p className="mt-4 text-sm text-stone-600">A live connection is required for account and property functions. Private information is not saved for offline use.</p>
     </>
   );

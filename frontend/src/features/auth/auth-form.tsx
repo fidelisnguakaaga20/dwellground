@@ -8,8 +8,11 @@ import { PasswordInput } from "@/components/password-input";
 
 const inputStyle = "mt-2 w-full rounded-lg border border-stone-300 px-3 py-3 text-base outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
 
-export function AuthForm({ mode }: { mode: "register" | "login" }) {
+export function AuthForm({ mode, landlord = false }: { mode: "register" | "login"; landlord?: boolean }) {
   const registering = mode === "register";
+  // The goal is a page choice only: it is never sent to the server and grants nothing.
+  const [listing, setListing] = useState(landlord);
+  const goalQuery = listing ? "?for=landlord" : "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [received, setReceived] = useState(false);
@@ -60,7 +63,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         const code = String(data.get("mfa_code") ?? "").trim();
         await accountMutation<Account>("login", { ...credentials, remember_me: data.get("remember_me") === "on", ...(code ? { mfa_code: code } : {}) });
         // A full navigation avoids retaining another account's client-side state.
-        window.location.replace("/account");
+        window.location.replace(landlord ? "/account/landlord" : "/account");
       }
     } catch (failure) {
       if (failure instanceof AccountError && failure.status === 409) {
@@ -79,7 +82,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       <div aria-busy={busy}>
         <h1 className="text-2xl font-semibold">You’re already signed in</h1>
         <p className="mt-4 leading-relaxed text-stone-600">This browser has an active session. Continue to your account, or sign out to use another account.</p>
-        <a href="/account" className="mt-6 inline-block rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">Continue to your account</a>
+        <a href={landlord ? "/account/landlord" : "/account"} className="mt-6 inline-block rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">Continue to your account</a>
         <button type="button" onClick={() => void signOut()} disabled={busy} className="mt-4 block rounded-lg border border-stone-300 px-5 py-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60">{busy ? "Please wait…" : "Sign out to use another account"}</button>
         {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
       </div>
@@ -93,8 +96,18 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         <p role="status" className="mt-4 leading-relaxed text-stone-600">
           You can try signing in with your email and password. If you already have an account, use its existing password.
         </p>
+        {listing && (
+          <div className="mt-5 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed">
+            <h2 className="font-semibold">Next steps to list your house</h2>
+            <ol className="mt-2 list-decimal space-y-1 pl-5">
+              <li>Verify your email with the link we send you.</li>
+              <li>Sign in.</li>
+              <li>Choose “List a house for rent” and describe your property. It stays private until it is checked.</li>
+            </ol>
+          </div>
+        )}
         <Link href="/verify-email" className="mt-4 block text-sm text-emerald-900 underline">Request a verification link</Link>
-        <Link href="/login" className="mt-6 inline-block rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">
+        <Link href={`/login${goalQuery}`} className="mt-6 inline-block rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">
           Continue to sign in
         </Link>
       </div>
@@ -108,6 +121,19 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
         {registering ? "Start with your name, email, and a strong password." : "Welcome back to DWELLGROUND."}
       </p>
       <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={busy}>
+        {registering && (
+          <fieldset className="rounded-lg border border-stone-200 p-4">
+            <legend className="px-1 text-sm font-medium">What would you like to do?</legend>
+            <label className="mt-1 flex items-start gap-3 text-sm">
+              <input type="radio" name="goal" checked={!listing} onChange={() => setListing(false)} disabled={busy} className="mt-1 size-4 shrink-0 accent-emerald-900" />
+              <span><span className="font-medium">Rent a home</span><span className="block text-stone-600">Search rentals, save them and contact owners.</span></span>
+            </label>
+            <label className="mt-3 flex items-start gap-3 text-sm">
+              <input type="radio" name="goal" checked={listing} onChange={() => setListing(true)} disabled={busy} className="mt-1 size-4 shrink-0 accent-emerald-900" />
+              <span><span className="font-medium">List my house for rent</span><span className="block text-stone-600">You can still rent too. Listing is switched on after you verify your email.</span></span>
+            </label>
+          </fieldset>
+        )}
         {registering && (
           <label className="block text-sm font-medium">
             Full name
@@ -145,7 +171,7 @@ export function AuthForm({ mode }: { mode: "register" | "login" }) {
       {!registering && <p className="mt-3 text-xs text-stone-600">Staff must enter an authenticator or backup code. Remember Me applies to ordinary accounts. Invited staff can <Link href="/staff-setup" className="text-emerald-900 underline">set up an authenticator</Link>.</p>}
       <p className="mt-6 text-sm text-stone-600">
         {registering ? "Already have an account? " : "New to DWELLGROUND? "}
-        <Link href={registering ? "/login" : "/register"} className="font-medium text-emerald-900 underline underline-offset-4">
+        <Link href={`${registering ? "/login" : "/register"}${goalQuery}`} className="font-medium text-emerald-900 underline underline-offset-4">
           {registering ? "Sign in" : "Create an account"}
         </Link>
       </p>
