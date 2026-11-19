@@ -1231,7 +1231,7 @@ test("home page explains each choice and the listing goal guides sign-up without
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "What would you like to do?", exact: true })).toBeVisible();
-  for (const name of ["Rent a home", "List my house for rent", "Learn about an area", "Buy land or a house", "Book a short stay"]) {
+  for (const name of ["Rent a home", "List my house for rent", "Learn about an area"]) {
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

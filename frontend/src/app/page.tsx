@@ -42,18 +42,6 @@ export default function HomePage() {
         </li>
       </ul>
 
-      <h2 className="mt-10 text-lg font-semibold">Coming later</h2>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-        <li className="rounded-xl border border-dashed border-stone-300 p-5">
-          <h3 className="font-semibold">Buy land or a house</h3>
-          <p className="mt-2 text-sm leading-relaxed text-stone-600">Not available yet. Renting comes first.</p>
-        </li>
-        <li className="rounded-xl border border-dashed border-stone-300 p-5">
-          <h3 className="font-semibold">Book a short stay</h3>
-          <p className="mt-2 text-sm leading-relaxed text-stone-600">Not available yet. Members can tell us whether they would use it on their account page.</p>
-        </li>
-      </ul>
-
       <nav aria-label="Account" className="mt-10 flex flex-wrap gap-4">
         <Link href="/register" className="rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">Create account</Link>
         <Link href="/login" className="rounded-lg border border-stone-300 px-5 py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-4">Sign in</Link>
