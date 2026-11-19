@@ -931,7 +931,13 @@ if __name__ == "__main__":
         action="store_true",
         help="audit or snapshot the separate live-test database instead (decision 169)",
     )
-    parser.add_argument("--pg-bin", default=r"C:\Program Files\PostgreSQL\18\bin")
+    # Windows installer location; on the Linux server, the PGDG package location.
+    parser.add_argument(
+        "--pg-bin",
+        default=r"C:\Program Files\PostgreSQL\18\bin"
+        if os.name == "nt"
+        else "/usr/lib/postgresql/18/bin",
+    )
     try:
         asyncio.run(main(parser.parse_args()))
     except (
