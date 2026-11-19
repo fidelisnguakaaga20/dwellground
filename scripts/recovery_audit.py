@@ -68,6 +68,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+
+
+def pg_program(binaries, name):
+    """A PostgreSQL program: name.exe on Windows, plain name on the Linux server."""
+    return binaries / (f"{name}.exe" if os.name == "nt" else name)
+
+
 SNAPSHOTS = WORKSPACE / ".local/recovery"
 LIVE_SNAPSHOTS = WORKSPACE / ".local/live-test/recovery"
 LIVE_ENV = WORKSPACE / ".local/live-test/live-test.env"
@@ -559,7 +566,7 @@ async def fresh_restored_database(
             )
         await asyncio.to_thread(
             run_pg,
-            binaries / "pg_restore.exe",
+            pg_program(binaries, "pg_restore"),
             [
                 "--exit-on-error",
                 "--no-owner",
@@ -720,7 +727,7 @@ async def capture_restore(
     backup = directory / "development.dump"
     await asyncio.to_thread(
         run_pg,
-        binaries / "pg_dump.exe",
+        pg_program(binaries, "pg_dump"),
         ["-Fc", "--no-password", "--snapshot", snapshot, "-f", str(backup)],
         environment,
     )
@@ -879,7 +886,7 @@ async def main(arguments):
         try:
             await asyncio.to_thread(
                 run_pg,
-                binaries / "pg_amcheck.exe",
+                pg_program(binaries, "pg_amcheck"),
                 [
                     "-d",
                     url.database,
