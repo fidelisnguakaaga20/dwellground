@@ -1,0 +1,61 @@
+# The always-on live-test server
+
+DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-187). It is reachable at **https://dwellground.com** through a Cloudflare tunnel. Sign-up is closed: only invited, made-up `tester-NN@example.org` accounts work. No real personal data until the privacy review and paid backups are in place.
+
+## What runs where
+
+| Part | Where | Notes |
+|---|---|---|
+| Server | DigitalOcean `dwellground-1`, London, 1 vCPU / 2 GB / 50 GB, Ubuntu 24.04, 178.62.31.93 | USD 12 a month |
+| Login | `ssh -i ~/.ssh/dwellground ops@178.62.31.93` | Key only; no passwords, no root login, repeated failures blocked |
+| Firewall | Only SSH (port 22) is open | The website has no open port; it goes out through the tunnel |
+| App | `/srv/dwellground/app`, owned by the `dwellground` service account | Same code and live-test settings as `live_test.py` (decision 168) |
+| Database | Project-owned PostgreSQL 18 cluster on 127.0.0.1:15432 | Separate `dwellground_live_test` database and restricted app role |
+| Services | `dwellground-database`, `-api`, `-web`, `-media`, `-notices`, `-tunnel` | Restart after a failure and after a reboot |
+| Timers | `dwellground-retention.timer` (boot + 04:15), `dwellground-backup.timer` (02:30) | Backups are checked by restoring them into a fresh database |
+| Updates | Ubuntu, PostgreSQL, Node, Python and cloudflared security updates install daily | The server restarts at 03:30 when an update needs it |
+
+The services are written by `scripts/server_units.py` from the same command lines `live_test.py start` uses, and run unprivileged with read-only code.
+
+## Everyday commands (from the laptop, in Git Bash)
+
+```
+# Is everything running?
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'systemctl is-active dwellground-{database,api,web,media,notices,tunnel}'
+
+# Health check (counts only)
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo -u dwellground -H bash -c "cd /srv/dwellground/app && .venv/bin/python scripts/live_test.py health"'
+
+# Watch the website or API log live (Ctrl+C to stop watching)
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo journalctl -u dwellground-web -u dwellground-api -f -o cat'
+
+# More testers (logins go to the server's ignored testers.txt; copy to .local/server/testers.txt)
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo -u dwellground -H bash -c "cd /srv/dwellground/app && .venv/bin/python scripts/live_test.py testers 3"'
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo cat /srv/dwellground/app/.local/live-test/testers.txt' > .local/server/testers.txt
+```
+
+## Updating the code on the server
+
+Only verified commits go to the server. From the laptop:
+
+```
+git bundle create /tmp/dg.bundle wip/f30-live-test
+scp -i ~/.ssh/dwellground /tmp/dg.bundle ops@178.62.31.93:/tmp/dwellground.bundle
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo install -m 644 -o dwellground -g dwellground /tmp/dwellground.bundle /srv/dwellground/dwellground.bundle && rm /tmp/dwellground.bundle'
+```
+
+Then on the server as `dwellground`: `git pull --ff-only`; if Python or Node packages changed, reinstall them; if the website changed, `npx next build` in `frontend/`; if a migration was added, run `live_test.py setup` (it migrates and keeps keys); rerun `server_units.py --user dwellground`, copy the units into `/etc/systemd/system` as root and restart the services.
+
+## Stopping the public site at once
+
+```
+ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo systemctl stop dwellground-tunnel'
+```
+
+The address stops working immediately; the app keeps running inside the server. Start it again with `start` instead of `stop`.
+
+## Before any real person's data
+
+1. The privacy review is done (NDPA).
+2. DigitalOcean's paid backups are switched on and the off-device encrypted copies of the nightly snapshots are set up.
+3. A real photo scanner and email provider are chosen (founder decisions).

@@ -1,6 +1,13 @@
 # DWELLGROUND progress tracker
 
-Last updated: 17 November 2026 (Africa/Lagos).
+Last updated: 19 November 2026 (Africa/Lagos).
+
+## Private live test always on at https://dwellground.com (decisions 186-187)
+
+- DigitalOcean server `dwellground-1` (London, 1 vCPU, 2 GB, USD 12 a month) rented by the founder; dwellground.com bought on 18 November.
+- Hardened (key-only `ops` login, firewall with only SSH, automatic security updates) and running the live-test profile under systemd via the new `scripts/server_units.py`; reachable only through a Cloudflare tunnel. Invite-only made-up tester accounts; 5 created.
+- Checked: 13 unit tests and Ruff; all services active; nightly-style checked backup restored 94 tables; health "All well"; over the internet: pages and health 200, security headers and HSTS, sign-up refused, API docs hidden, direct server port unreachable, tester sign-in and sign-out work with a Secure cookie.
+- Not done: published listings cannot appear (photo scanning off in the live test); no email or phone codes; founder to switch on Cloudflare "Always Use HTTPS"; full release check for decisions 184 and 187; load target D11 to measure on this server. See `docs/SERVER.md`.
 
 ## Rehearsal tools fail with a plain message
 
