@@ -1,6 +1,12 @@
 # DWELLGROUND progress tracker
 
-Last updated: 20 November 2026 (Africa/Lagos).
+Last updated: 22 November 2026 (Africa/Lagos).
+
+## Only Rent a home on screen (decision 190)
+
+- Product vision: three services (rent a home, short stays and hotels, buy land or a house) with area insights shared by all; only renting, listing for rent and area insights are built. Short stays' question and totals tab hidden by `SHOW_SHORT_STAYS = false`; nothing deleted.
+- Plain status of renting in `docs/RENT_A_HOME_STATUS.md`.
+- Verified 22 November 2026: full release check `20261122T134509Z-b508b669` on `b508b66` passed first time (1,322 backend cases, 35 browser journeys).
 
 ## Home page choices and sign-up goal (decision 188)
 
