@@ -1114,7 +1114,7 @@ test("PWA manifest, icons and Android/iPhone installation guidance support a def
     Object.defineProperties(event, { prompt: { value: async () => {} }, userChoice: { value: Promise.resolve({ outcome: "dismissed" }) } });
     window.dispatchEvent(event);
   });
-  await page.getByRole("link", { name: "Install DWELLGROUND", exact: true }).click();
+  await page.getByRole("link", { name: "Install app", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Android", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "iPhone", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Install app", exact: true }).click();
