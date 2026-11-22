@@ -11,7 +11,8 @@ from app.schemas.auth import Credentials, EmptyInput
 
 class PhoneRequestInput(EmptyInput):
     phone: str = Field(min_length=8, max_length=40)
-    password: SecretStr
+    # None: use a fresh Google confirmation instead (SRS-A-002).
+    password: SecretStr | None = None
 
     @field_validator("phone")
     @classmethod
@@ -20,8 +21,8 @@ class PhoneRequestInput(EmptyInput):
 
     @field_validator("password")
     @classmethod
-    def bounded_password(cls, value: SecretStr) -> SecretStr:
-        return Credentials.bounded_password(value)
+    def bounded_password(cls, value: SecretStr | None) -> SecretStr | None:
+        return None if value is None else Credentials.bounded_password(value)
 
 
 class PhoneConfirmInput(EmptyInput):

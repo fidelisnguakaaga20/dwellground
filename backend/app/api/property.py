@@ -3,11 +3,9 @@
 import uuid
 from datetime import UTC, datetime
 
-from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
 
-from app.core.auth_security import password_matches
 from app.models.auth import UserRole
 from app.models.property import LandlordActivation, Property, PropertyEvent
 from app.schemas.auth import CurrentUser
@@ -32,6 +30,7 @@ from app.services.auth import (
     set_session_cookie,
     source_address,
 )
+from app.services.google_sign_in import confirm_identity
 from app.services.lifecycle import require_ordinary, revoke_account_credentials
 from app.services.mfa import require_permission
 from app.services.property import (
@@ -68,14 +67,7 @@ async def enroll(payload: LandlordEnrollment, request: Request, response: Respon
             raise HTTPException(403, "Verify your email before enabling landlord capability.")
         if "landlord" in context.roles:
             raise HTTPException(409, "Landlord capability is already enabled.")
-        matches = await to_thread.run_sync(
-            password_matches,
-            context.user.password_hash,
-            payload.password.get_secret_value(),
-            limiter=request.app.state.password_limiter,
-        )
-        if not matches:
-            raise HTTPException(400, "The current password is incorrect.")
+        await confirm_identity(request, context, payload.password)
         database.add(UserRole(user_id=user_id, role="landlord"))
         database.add(LandlordActivation(user_id=user_id))
         context.user.updated_at = datetime.now(UTC)

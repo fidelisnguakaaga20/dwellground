@@ -4,12 +4,10 @@ import hmac
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.core.auth_security import password_matches
 from app.core.phone_security import new_phone_code, phone_code_digest
 from app.models.auth import AuthAuditLog, PhoneChallenge, User
 from app.schemas.auth import MessageResponse
@@ -21,6 +19,7 @@ from app.services.auth import (
     session_factory,
     source_address,
 )
+from app.services.google_sign_in import confirm_identity
 
 router = APIRouter(prefix="/auth/phone-verification", tags=["phone verification"])
 INVALID_CODE = "This code is invalid or unavailable. Request a new code if needed."
@@ -102,14 +101,7 @@ async def request_code(payload: PhoneRequestInput, request: Request) -> MessageR
         user = require_account(context)
         if user.id != user_id or user.email_verified_at is None:
             raise HTTPException(403, "Verify your email before verifying a phone number.")
-        matches = await to_thread.run_sync(
-            password_matches,
-            user.password_hash,
-            payload.password.get_secret_value(),
-            limiter=request.app.state.password_limiter,
-        )
-        if not matches:
-            raise HTTPException(401, "The current password is incorrect.")
+        await confirm_identity(request, context, payload.password, status=401)
         if user.verified_phone is not None:
             raise HTTPException(
                 409, "Your phone is already verified. Replacement is not available yet."

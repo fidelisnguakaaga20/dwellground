@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/password-input";
+import { passwordField, PasswordOrGoogle } from "@/features/auth/google";
 import { AccountError, accountMutation, currentAccount } from "@/lib/auth-api";
 
 type Item = { category: string; label: string; period: string; outcome: string };
@@ -36,6 +37,7 @@ export function RetentionPage() {
         <p className="mt-1 text-stone-600">Then: {item.outcome}.</p>
       </li>)}
     </ul>}
+    <p className="mt-6 text-sm leading-relaxed">Google sign-in is optional. If you connect Google, we keep your Google account ID and the email Google gave us until you disconnect it or your account is anonymised, and Google knows when you sign in to DWELLGROUND. We never keep Google passwords or tokens.</p>
     <p className="mt-6 text-sm">Signed in? <Link href="/account/privacy" className="text-emerald-900 underline">Download your data</Link>.</p>
   </>;
 }
@@ -61,7 +63,7 @@ export function MyDataPage() {
     event.preventDefault();
     setBusy(true); setProblem(""); setNotice("");
     try {
-      const data = await accountMutation<unknown>("privacy/export", { password });
+      const data = await accountMutation<unknown>("privacy/export", passwordField(password));
       // Built in memory and handed straight to the browser; nothing is stored by the page.
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const link = document.createElement("a");
@@ -81,7 +83,7 @@ export function MyDataPage() {
     {problem && <p role="alert" className="mt-4 text-sm text-red-900">{problem}</p>}
     {notice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-950">{notice}</p>}
     {ready && <form onSubmit={event => void submit(event)} className="mt-6 space-y-5" aria-busy={busy}>
-      <div><label htmlFor="export-password" className="block text-sm font-medium">Current password</label><PasswordInput id="export-password" autoComplete="current-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} className={field} /></div>
+      <PasswordOrGoogle id="export-password" goal="privacy" value={password} onChange={setPassword} className={field} />
       <button disabled={busy} className={primary}>{busy ? "Preparing…" : "Download my data"}</button>
     </form>}
     <Link href="/account" className="mt-6 inline-block text-sm text-emerald-900 underline">Back to account</Link>

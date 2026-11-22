@@ -9,7 +9,13 @@ from datetime import UTC, datetime
 
 from sqlalchemy import or_, select
 
-from app.models.auth import AccountLifecycleEvent, AuthAuditLog, User, UserRole
+from app.models.auth import (
+    AccountLifecycleEvent,
+    AuthAuditLog,
+    ExternalIdentity,
+    User,
+    UserRole,
+)
 from app.models.enquiry import EnquiryMessage, ListingEnquiry
 from app.models.notice import Notice, NotificationPreference
 from app.models.property import Property
@@ -87,6 +93,12 @@ async def export(database, user: User) -> dict:
             "roles": sorted(roles),
             "created_at": stamp(user.created_at),
         },
+        "google_sign_in": [
+            {"google_email": item.email_at_link, "connected_at": stamp(item.linked_at)}
+            for item in await rows(
+                database, select(ExternalIdentity).where(ExternalIdentity.user_id == user.id)
+            )
+        ],
         "notification_settings": (
             {"email": preference.email, "sms": preference.sms} if preference else None
         ),

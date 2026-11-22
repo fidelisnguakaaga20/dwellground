@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { AccountError, accountMutation, currentAccount, type Account } from "@/lib/auth-api";
 import { PasswordInput } from "@/components/password-input";
+import { GoogleOutcome, GoogleSignIn } from "@/features/auth/google";
 
 const inputStyle = "mt-2 w-full rounded-lg border border-stone-300 px-3 py-3 text-base outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
 
@@ -120,6 +121,8 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
       <p className="mt-3 text-sm leading-relaxed text-stone-600">
         {registering ? "Start with your name, email, and a strong password." : "Welcome back to DWELLGROUND."}
       </p>
+      <GoogleOutcome />
+      <GoogleSignIn landlord={listing} />
       <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={busy}>
         {registering && (
           <fieldset className="rounded-lg border border-stone-200 p-4">

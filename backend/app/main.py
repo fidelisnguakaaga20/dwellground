@@ -24,6 +24,7 @@ from app.api.evidence_policy import router as evidence_policy_router
 from app.api.field_visit import router as field_visit_router
 from app.api.finding_review import router as finding_review_router
 from app.api.geography import router as geography_router
+from app.api.google import router as google_router
 from app.api.health import router as health_router
 from app.api.lifecycle import router as lifecycle_router
 from app.api.listing_details import router as listing_details_router
@@ -116,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.migration_heads = migration_heads()
     application.add_middleware(AuthSecurityMiddleware, settings=configured)
     application.include_router(health_router, prefix="/api/v1")
+    application.include_router(google_router, prefix="/api/v1")
     application.include_router(privacy_router, prefix="/api/v1")
     application.include_router(assignment_router, prefix="/api/v1")
     application.include_router(geography_router, prefix="/api/v1")

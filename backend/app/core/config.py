@@ -1,6 +1,7 @@
 """Environment-backed settings without embedded credentials."""
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -127,6 +128,36 @@ class Settings(BaseSettings):
     # Behind a Cloudflare tunnel every visitor reaches the API from this machine, so
     # throttles would treat all of them as one. This header is read only from loopback.
     client_address_header: Literal["none", "cf-connecting-ip"] = "none"
+    # Google sign-in for ordinary accounts (SRS-A-002): off unless both are set.
+    google_client_id: str | None = Field(default=None, max_length=200)
+    google_client_secret: SecretStr | None = None
+    google_authorization_endpoint: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_token_endpoint: str = "https://oauth2.googleapis.com/token"
+    google_sign_in_limit: int = Field(default=20, ge=1, le=1000)
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id) and self.google_client_secret is not None
+
+    @property
+    def google_cookie_name(self) -> str:
+        return "__Host-dwellground_google" if self.auth_cookie_secure else "dwellground_google"
+
+    @model_validator(mode="after")
+    def validate_google(self):
+        if bool(self.google_client_id) != (self.google_client_secret is not None):
+            raise ValueError("Set both the Google client ID and secret, or neither.")
+        client = self.google_client_id
+        if client and not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", client):
+            raise ValueError("The Google client ID has unexpected characters.")
+        for endpoint in (self.google_authorization_endpoint, self.google_token_endpoint):
+            url = urlsplit(endpoint)
+            local = self.environment == "test" and url.hostname in LOOPBACK_HOSTS
+            if url.scheme != "https" and not local:
+                raise ValueError("Google endpoints must use HTTPS.")
+            if url.username or url.password or url.query or url.fragment:
+                raise ValueError("Google endpoints must be plain addresses.")
+        return self
 
     @model_validator(mode="after")
     def synthetic_evidence_only(self):

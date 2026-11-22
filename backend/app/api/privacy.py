@@ -19,6 +19,7 @@ from app.services.auth import (
     session_factory,
     source_address,
 )
+from app.services.google_sign_in import confirm_identity
 from app.services.lifecycle import record_change
 from app.services.mfa import require_permission
 
@@ -45,14 +46,7 @@ async def export_my_data(payload: ExportInput, request: Request) -> JSONResponse
     )
     async with factory() as database, database.begin():
         context = require_permission(await require_csrf(request, database), "account:own")
-        matches = await to_thread.run_sync(
-            password_matches,
-            context.user.password_hash,
-            payload.password.get_secret_value(),
-            limiter=request.app.state.password_limiter,
-        )
-        if not matches:
-            raise HTTPException(400, "The current password is incorrect.")
+        await confirm_identity(request, context, payload.password)
         content = await privacy_export.export(database, context.user)
         database.add(AuthAuditLog(user_id=context.user.id, action="data_exported"))
     return JSONResponse(
