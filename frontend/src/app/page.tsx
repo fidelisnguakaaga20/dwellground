@@ -9,12 +9,7 @@ const choices = [
 export default function HomePage() {
   return (
     <main className="mx-auto flex max-w-3xl flex-col px-6 py-6 sm:px-10 sm:py-12">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold tracking-[0.18em] text-emerald-900">DWELLGROUND</p>
-        <span className="rounded-full border border-emerald-900/15 px-3 py-1 text-xs font-medium text-emerald-900">
-          In development
-        </span>
-      </div>
+      <p className="text-sm font-semibold tracking-[0.18em] text-emerald-900">DWELLGROUND</p>
       <h1 className="mt-5 text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
         Know the area.
         <br />
