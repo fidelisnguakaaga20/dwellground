@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { StayDemandCounts } from "@/features/stays/stay-question";
+import { SHOW_SHORT_STAYS } from "@/lib/features";
 import { accountMutation, currentAccount } from "@/lib/auth-api";
 
 type Subject = "listing" | "enquiry" | "viewing";
@@ -296,7 +297,7 @@ export function ModerationView() {
     <div aria-busy={busy}>
       <h1 className="text-2xl font-semibold tracking-tight">Reports and moderation</h1>
       <p className="mt-2 text-sm leading-relaxed text-stone-600">Reports are private allegations, not findings. Never repeat them publicly. Suspend a listing at once when someone may be at risk; reinstating it needs a fresh approval.</p>
-      <div role="tablist" className="mt-4 flex flex-wrap gap-2">{(Object.keys(tabs) as (keyof typeof tabs)[]).map(key => <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => { setTab(key); setProblem(""); setNotice(""); }} className={tab === key ? primary : button}>{tabs[key]}</button>)}</div>
+      <div role="tablist" className="mt-4 flex flex-wrap gap-2">{(Object.keys(tabs) as (keyof typeof tabs)[]).filter(key => key !== "stays" || SHOW_SHORT_STAYS).map(key => <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => { setTab(key); setProblem(""); setNotice(""); }} className={tab === key ? primary : button}>{tabs[key]}</button>)}</div>
       {problem && <p role="alert" className="mt-4 text-sm text-red-900">{problem}</p>}
       {notice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-950">{notice}</p>}
       {(tab === "open" || tab === "closed") && <>
@@ -322,7 +323,7 @@ export function ModerationView() {
           <p className="mt-1 text-stone-600">Listing <Link href={`/listings/${item.property_id}`} className="text-emerald-900 underline">{item.property_id.slice(0, 8)}</Link> · {when(item.created_at)}</p>
         </article>)}
       </>}
-      {tab === "stays" && <StayDemandCounts />}
+      {tab === "stays" && SHOW_SHORT_STAYS && <StayDemandCounts />}
       <Link href="/account/security" className="mt-6 inline-block text-sm text-emerald-900 underline">Back to account security</Link>
     </div>
   );

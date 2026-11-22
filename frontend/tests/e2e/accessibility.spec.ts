@@ -28,7 +28,7 @@ const STAFF = (id: string) => [
 
 // Tabs that replace part of a page without changing its address; the first
 // tab is checked when the page itself is opened.
-const MODERATION_TABS = ["Closed reports", "Rental outcomes", "Viewing feedback", "Short-stay question"];
+const MODERATION_TABS = ["Closed reports", "Rental outcomes", "Viewing feedback"];
 
 type Problem = string;
 const visited = new Set<string>();
@@ -186,6 +186,9 @@ test("every page fits 360px and passes automated WCAG 2.2 AA checks for visitors
       if (who === "administrator") {
         // Only the sole-role administrator moderates; its other tabs are checked too.
         await account.page.goto("/account/moderation", { waitUntil: "load", timeout: 30_000 });
+        // Decision 190: short stays are hidden while renting is finished.
+        await expect(account.page.getByRole("tab", { name: "Open reports", exact: true })).toBeVisible();
+        await expect(account.page.getByRole("tab", { name: "Short-stay question", exact: true })).toHaveCount(0);
         for (const name of MODERATION_TABS) {
           await account.page.getByRole("tab", { name, exact: true }).click();
           await expect(account.page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
