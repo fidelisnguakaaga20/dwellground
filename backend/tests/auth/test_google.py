@@ -98,7 +98,7 @@ def google_query(response):
 
 async def come_back(client, fake, response, code="code-1", person=None, **claim_values):
     query = google_query(response)
-    fake.people[code] = person or claims(query["nonce"], **claim_values)
+    fake.people[code] = person or {**claims(query["nonce"]), **claim_values}
     return await client.get(CALLBACK, params={"state": query["state"], "code": code})
 
 
@@ -143,7 +143,7 @@ async def test_start_sends_state_nonce_and_pkce_and_binds_the_browser(auth_env, 
         cookie = response.headers["set-cookie"]
         assert cookie.startswith(f"{COOKIE}={query['state']};")
         assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Max-Age=600" in cookie
-        async with auth_env.engine.connect() as db:
+        async with factory(auth_env)() as db:
             attempt = await db.scalar(select(GoogleAttempt))
         # Stored hashed; the PKCE challenge matches the stored verifier.
         assert attempt.state_hash == hashlib.sha256(query["state"].encode()).hexdigest()
