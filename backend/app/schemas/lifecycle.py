@@ -10,13 +10,14 @@ from app.schemas.auth import Credentials, EmptyInput
 
 
 class ClosureInput(EmptyInput):
-    password: SecretStr
+    # None: use a fresh Google confirmation instead (SRS-A-002).
+    password: SecretStr | None = None
     confirmation: Literal["CLOSE"]
 
     @field_validator("password")
     @classmethod
-    def bounded_password(cls, value: SecretStr) -> SecretStr:
-        return Credentials.bounded_password(value)
+    def bounded_password(cls, value: SecretStr | None) -> SecretStr | None:
+        return None if value is None else Credentials.bounded_password(value)
 
 
 class StatusInput(EmptyInput):

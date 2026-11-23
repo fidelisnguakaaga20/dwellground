@@ -110,6 +110,7 @@ async def confirm_reset(
         )
         now = datetime.now(UTC)
         user.password_hash = encoded
+        user.has_password = True
         user.updated_at = now
         await database.execute(
             update(AuthSession)

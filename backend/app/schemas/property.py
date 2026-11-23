@@ -10,13 +10,14 @@ from app.schemas.auth import Credentials, EmptyInput
 
 
 class LandlordEnrollment(EmptyInput):
-    password: SecretStr
+    # None: use a fresh Google confirmation instead (SRS-A-002).
+    password: SecretStr | None = None
     acknowledgement: bool = Field(strict=True)
 
     @field_validator("password")
     @classmethod
-    def password_bounds(cls, value: SecretStr) -> SecretStr:
-        return Credentials.bounded_password(value)
+    def password_bounds(cls, value: SecretStr | None) -> SecretStr | None:
+        return None if value is None else Credentials.bounded_password(value)
 
     @field_validator("acknowledgement")
     @classmethod

@@ -1,6 +1,6 @@
 "use client";
 
-import { PasswordInput } from "@/components/password-input";
+import { passwordField, PasswordOrGoogle } from "@/features/auth/google";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -68,7 +68,7 @@ export function PhoneVerificationView() {
     setError("");
     setMessage("");
     try {
-      const payload = confirm ? { code: String(data.get("code") ?? "") } : { phone: String(data.get("phone") ?? ""), password: String(data.get("password") ?? "") };
+      const payload = confirm ? { code: String(data.get("code") ?? "") } : { phone: String(data.get("phone") ?? ""), ...passwordField(String(data.get("password") ?? "")) };
       const result = await accountMutation<{ message: string }>(`phone-verification/${confirm ? "confirm" : "request"}`, payload);
       setMessage(result.message);
     } catch (failure) {
@@ -101,7 +101,7 @@ export function PhoneVerificationView() {
           )}
           <form onSubmit={(event) => void submit(event, false)} className="mt-6 space-y-4 border-t border-stone-200 pt-6" aria-busy={busy}>
             <label className="block text-sm font-medium">Synthetic phone number<input name="phone" type="tel" autoComplete="off" placeholder="+447700900123" defaultValue={status.pending_phone ?? ""} required maxLength={40} aria-describedby="phone-help" disabled={busy} className={inputStyle} /></label>
-            <div><label htmlFor="phone-password" className="block text-sm font-medium">Current password</label><PasswordInput id="phone-password" name="password" autoComplete="current-password" required maxLength={128} disabled={busy} className={inputStyle} /></div>
+            <PasswordOrGoogle id="phone-password" goal="phone" name="password" disabled={busy} className={inputStyle} />
             <p className="text-xs text-stone-600">Requesting another code replaces the earlier code. Wait at least 60 seconds between requests.</p>
             <button type="submit" disabled={busy} className={buttonStyle}>{busy ? "Please wait…" : status.pending_phone ? "Request another code" : "Request code"}</button>
           </form>

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { GoogleConnection } from "@/features/auth/google";
+
 type Security = { roles: string[]; permissions: string[]; staff_mfa: boolean };
 type Audit = { items: { id: string; action: string; created_at: string }[]; page: number; page_size: number };
 
@@ -47,6 +49,7 @@ export function SecurityView() {
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {!security ? <p className="mt-6">Loading security details…</p> : <>
       <p className="mt-6 text-sm">{security.staff_mfa ? "Staff MFA is active for this session. Staff sessions last up to 12 hours with a 15-minute idle limit." : "You are signed in with an ordinary account."}</p>
+      {!security.staff_mfa && <GoogleConnection />}
       {security.staff_mfa && <p className="mt-3 text-sm text-stone-600">Use your authenticator at sign-in. If it is unavailable, use one saved backup code. Factor replacement and new backup-code sets are not available yet.</p>}
       {security.permissions.includes("ordinary_accounts:manage") && <Link href="/account/administration" className="mt-5 block text-sm text-emerald-900 underline">Manage ordinary accounts</Link>}
       {security.permissions.includes("listing_review:triage") && <Link href="/account/listing-reviews" className="mt-5 block text-sm text-emerald-900 underline">Preliminary listing triage</Link>}

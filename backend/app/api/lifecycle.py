@@ -2,11 +2,9 @@
 
 import uuid
 
-from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import select
 
-from app.core.auth_security import password_matches
 from app.models.auth import AccountClosureRequest, AccountLifecycleEvent, User
 from app.schemas.auth import MessageResponse
 from app.schemas.lifecycle import (
@@ -25,6 +23,7 @@ from app.services.auth import (
     session_factory,
     source_address,
 )
+from app.services.google_sign_in import confirm_identity
 from app.services.lifecycle import (
     ordinary_account_clause,
     record_change,
@@ -71,14 +70,7 @@ async def request_closure(payload: ClosureInput, request: Request, response: Res
     async with factory() as database, database.begin():
         context = require_permission(await require_csrf(request, database), "account:own")
         require_ordinary(context.roles)
-        matches = await to_thread.run_sync(
-            password_matches,
-            context.user.password_hash,
-            payload.password.get_secret_value(),
-            limiter=request.app.state.password_limiter,
-        )
-        if not matches:
-            raise HTTPException(400, "The current password is incorrect.")
+        await confirm_identity(request, context, payload.password)
         context.user.status = "closed"
         record_change(database, context.user, context.user, "closure_requested", "user_requested")
         database.add(AccountClosureRequest(user_id=context.user.id))

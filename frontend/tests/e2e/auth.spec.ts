@@ -1264,6 +1264,9 @@ test("mobile registration, generic failure, private account, logout, and anonymo
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/register");
+  // SRS-A-002: Google sign-in stays hidden until the founder configures a Google client.
+  expect((await (await context.request.get("/api/v1/auth/google")).json()).enabled).toBe(false);
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveCount(0);
   await page.getByLabel("Full name").fill("Synthetic Browser Resident");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);

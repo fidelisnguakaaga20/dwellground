@@ -61,6 +61,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     lifecycle_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # False only for accounts created by Google sign-in until a password is set (SRS-A-002).
+    has_password: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
 class UserRole(Base):
@@ -98,6 +100,8 @@ class AuthSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     role_fingerprint: Mapped[str | None] = mapped_column(String(64))
     mfa_authenticated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A fresh Google re-authentication that one password-confirmed action may use (SRS-A-002).
+    google_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AuthRateLimit(Base):
@@ -116,7 +120,8 @@ class AuthAuditLog(Base):
             "action IN ('registered', 'login', 'logout', 'logout_all', "
             "'email_verified', 'password_reset', 'phone_verified', 'staff_provisioned', "
             "'mfa_setup_started', 'mfa_enrolled', 'mfa_backup_used', "
-            "'staff_invited', 'staff_role_changed', 'mfa_reset', 'data_exported')",
+            "'staff_invited', 'staff_role_changed', 'mfa_reset', 'data_exported', "
+            "'google_linked', 'google_unlinked')",
             name="valid_action",
         ),
     )
@@ -253,3 +258,55 @@ class AccountLifecycleEvent(Base):
     reason: Mapped[str] = mapped_column(String(32))
     version: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ExternalIdentity(Base):
+    """A Google account explicitly linked to one ordinary account (SRS-A-002).
+
+    Matched by Google's stable subject, never by email, so accounts are never merged
+    silently. No Google tokens are stored.
+    """
+
+    __tablename__ = "external_identities"
+    __table_args__ = (
+        CheckConstraint("provider = 'google'", name="valid_provider"),
+        UniqueConstraint("provider", "subject", name="uq_external_identities_provider_subject"),
+        UniqueConstraint("user_id", "provider", name="uq_external_identities_user_provider"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(16))
+    subject: Mapped[str] = mapped_column(String(255))
+    email_at_link: Mapped[str] = mapped_column(String(254))
+    linked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class GoogleAttempt(Base):
+    """One single-use Google sign-in, connection or confirmation, valid for 10 minutes."""
+
+    __tablename__ = "google_attempts"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('sign_in', 'link', 'confirm')", name="valid_purpose"),
+        CheckConstraint("expires_at > created_at", name="valid_expiry"),
+        CheckConstraint(
+            "(purpose = 'sign_in') = (session_id IS NULL AND user_id IS NULL)",
+            name="session_for_signed_in_purposes",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    nonce: Mapped[str] = mapped_column(String(64))
+    code_verifier: Mapped[str] = mapped_column(String(128))
+    purpose: Mapped[str] = mapped_column(String(16))
+    goal: Mapped[str | None] = mapped_column(String(32))
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("auth_sessions.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

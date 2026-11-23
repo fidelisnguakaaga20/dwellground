@@ -161,6 +161,10 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/moderation/stay-demand",
         "/api/v1/auth/stay-demand",
         "/api/v1/auth/stay-demand/remove",
+        "/api/v1/auth/google",
+        "/api/v1/auth/google/start",
+        "/api/v1/auth/google/callback",
+        "/api/v1/auth/google/unlink",
         "/api/v1/auth/notices",
         "/api/v1/auth/notices/read",
         "/api/v1/auth/notice-settings",
@@ -288,6 +292,14 @@ async def test_api_exposes_only_authorized_operations() -> None:
     assert set(schema["paths"]["/api/v1/auth/staff/{user_id}/events"]) == {"get"}
     assert set(schema["paths"]["/api/v1/privacy/retention"]) == {"get"}
     assert set(schema["paths"]["/api/v1/auth/privacy/export"]) == {"post"}
+    # SRS-A-002: Google sign-in (start and callback are browser navigations).
+    for path in (
+        "/api/v1/auth/google",
+        "/api/v1/auth/google/start",
+        "/api/v1/auth/google/callback",
+    ):
+        assert set(schema["paths"][path]) == {"get"}
+    assert set(schema["paths"]["/api/v1/auth/google/unlink"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/closure-reopen"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/moderation/outcomes/{outcome_id}/review"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/finding-reviews/{property_id}/{category}/decide"]) == {
