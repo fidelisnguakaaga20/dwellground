@@ -14,7 +14,7 @@ function problemText(failure: unknown) {
   return failure instanceof Error ? failure.message : "Please try again shortly.";
 }
 
-export function RetentionPage() {
+export function RetentionSchedule() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => {
@@ -24,8 +24,8 @@ export function RetentionPage() {
       .catch(() => { if (!controller.signal.aborted) setProblem("The retention schedule is unavailable right now. Please try again shortly."); });
     return () => controller.abort();
   }, []);
-  return <>
-    <h1 className="text-2xl font-semibold">How long we keep your data</h1>
+  return <section aria-labelledby="how-long" className="mt-8">
+    <h2 id="how-long" className="text-lg font-semibold">How long we keep your data</h2>
     <p role="note" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Proposed periods. They have not yet been reviewed under the Nigeria Data Protection Act and may change before real launch.</p>
     <p className="mt-4 text-sm leading-relaxed">We keep each kind of record only as long as it is needed. When a period ends, the record is deleted or stripped of anything that identifies you.</p>
     {problem && <p role="alert" className="mt-4 text-sm text-red-900">{problem}</p>}
@@ -38,8 +38,7 @@ export function RetentionPage() {
       </li>)}
     </ul>}
     <p className="mt-6 text-sm leading-relaxed">Google sign-in is optional. If you connect Google, we keep your Google account ID and the email Google gave us until you disconnect it or your account is anonymised, and Google knows when you sign in to DWELLGROUND. We never keep Google passwords or tokens.</p>
-    <p className="mt-6 text-sm">Signed in? <Link href="/account/privacy" className="text-emerald-900 underline">Download your data</Link>.</p>
-  </>;
+  </section>;
 }
 
 export function MyDataPage() {
@@ -79,7 +78,7 @@ export function MyDataPage() {
   return <>
     <h1 className="text-2xl font-semibold">Your data</h1>
     <p className="mt-4 text-sm leading-relaxed">Download a copy of what DWELLGROUND holds about you: your profile, settings, listings, enquiries and their messages, viewings, reports you made, feedback you wrote and your sign-in history. It is a JSON file you can open in any text editor.</p>
-    <p className="mt-3 text-sm leading-relaxed">To correct your details, use your <Link href="/account" className="text-emerald-900 underline">account</Link> and listing pages. See <Link href="/privacy" className="text-emerald-900 underline">how long we keep data</Link>.</p>
+    <p className="mt-3 text-sm leading-relaxed">To correct your details, use your <Link href="/account" className="text-emerald-900 underline">account</Link> and listing pages. See <Link href="/privacy#how-long" className="text-emerald-900 underline">how long we keep data</Link>.</p>
     {problem && <p role="alert" className="mt-4 text-sm text-red-900">{problem}</p>}
     {notice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-950">{notice}</p>}
     {ready && <form onSubmit={event => void submit(event)} className="mt-6 space-y-5" aria-busy={busy}>

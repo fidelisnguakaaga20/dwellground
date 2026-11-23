@@ -13,7 +13,11 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
         {children}
       </section>
-      <Link href="/install" className="mt-6 inline-block text-sm text-emerald-900 underline underline-offset-4">Install DWELLGROUND</Link>
+      <nav aria-label="About DWELLGROUND" className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <Link href="/install" className="text-emerald-900 underline underline-offset-4">Install DWELLGROUND</Link>
+        <Link href="/privacy" className="text-emerald-900 underline underline-offset-4">Privacy notice</Link>
+        <Link href="/terms" className="text-emerald-900 underline underline-offset-4">Terms of use</Link>
+      </nav>
     </main>
   );
 }

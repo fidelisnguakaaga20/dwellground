@@ -127,8 +127,9 @@ Gaps before real data: paid off-server backups (DigitalOcean backups and the enc
 8. What must the privacy notice and terms of use contain? (We will draft them from this pack.)
 9. Must a data protection officer be named at this size?
 
-## 11. Steps for the founder
+## 11. Steps for the founder (free path, decision 193)
 
-1. Answer the **[Founder]** items in section 1.
-2. Choose a licensed DPCO or a data-protection lawyer and send them this pack (a paid service; the NDPC publishes the list of licensed DPCOs).
-3. When their answers come back, the app's privacy page, terms and settings are updated to match, and the retention periods lose the "proposed" label.
+1. Give the business address for the notice.
+2. The privacy notice (`/privacy`) and terms of use (`/terms`) are written from this pack. A paid DPCO review is deferred until DWELLGROUND earns money; until then the wording has not been checked by a lawyer.
+3. Keep a real pilot under about 200 people in six months, so registration with the NDPC is not expected to apply; register if that is passed.
+4. Before real users: free encrypted backups copied off the server, and providers for email (free tiers exist) and file scanning.

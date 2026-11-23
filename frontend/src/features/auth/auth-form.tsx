@@ -169,6 +169,7 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
           {busy ? "Please wait…" : registering ? "Create account" : "Sign in"}
         </button>
       </form>
+      {registering && <p className="mt-4 text-xs leading-relaxed text-stone-600">By creating an account you agree to the <Link href="/terms" className="text-emerald-900 underline">terms of use</Link> and the <Link href="/privacy" className="text-emerald-900 underline">privacy notice</Link>.</p>}
       {!registering && <Link href="/forgot-password" className="mt-4 inline-block text-sm text-emerald-900 underline">Forgot password?</Link>}
       {!registering && <Link href="/reopen" className="mt-3 block text-sm text-emerald-900 underline">Closed your account? Reopen it within 30 days</Link>}
       {!registering && <p className="mt-3 text-xs text-stone-600">Staff must enter an authenticator or backup code. Remember Me applies to ordinary accounts. Invited staff can <Link href="/staff-setup" className="text-emerald-900 underline">set up an authenticator</Link>.</p>}

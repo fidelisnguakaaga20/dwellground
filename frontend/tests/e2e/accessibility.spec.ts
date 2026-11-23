@@ -16,7 +16,7 @@ const staffPassword = "Synthetic browser staff passphrase 2026!";
 const unknown = "00000000-0000-4000-8000-000000000000";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
-const PUBLIC = ["/", "/listings", `/listings/${unknown}`, "/areas", `/areas/${unknown}`, "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/install", "/privacy", "/reopen", "/staff-setup", "/test-email-help"];
+const PUBLIC = ["/", "/listings", `/listings/${unknown}`, "/areas", `/areas/${unknown}`, "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/install", "/privacy", "/terms", "/reopen", "/staff-setup", "/test-email-help"];
 const PERSONAL = ["/account", "/account/security", "/account/notifications", "/account/privacy", "/account/closure", "/verify-phone"];
 const TENANT = ["/account/saved-listings", "/account/enquiries", `/account/enquiries/${unknown}`, "/account/viewings", `/account/viewings/${unknown}`, "/account/reports", "/account/landlord"];
 const LANDLORD = (id: string) => ["/landlord/properties", ...["availability", "costs", "details", "evidence", "field-visit", "location", "photos", "review", "visit-photos"].map((part) => `/landlord/properties/${id}/${part}`)];
@@ -200,8 +200,8 @@ test("every page fits 360px and passes automated WCAG 2.2 AA checks for visitors
     for (const context of contexts) await context.close();
   }
   expect(problems, problems.join("\n")).toEqual([]);
-  // Every listed page was actually opened, settled and checked: 15 public,
-  // 13 tenant, 11 landlord, 24 for each of the 4 staff roles, and the 4 other
+  // Every listed page was actually opened, settled and checked: 16 public,
+  // 13 tenant, 11 landlord, 24 for each of the 4 staff roles, and the 3 other
   // moderation tabs for the administrator (139).
   expect(visited.size).toBe(PUBLIC.length + PERSONAL.length + TENANT.length + 1 + LANDLORD("x").length + 4 * (2 + STAFF("x").length) + MODERATION_TABS.length);
 });
