@@ -1,6 +1,11 @@
 # DWELLGROUND progress tracker
 
-Last updated: 22 November 2026 (Africa/Lagos).
+Last updated: 23 November 2026 (Africa/Lagos).
+
+## Compact home page (decision 191)
+
+- Home page fits one phone screen (375 x 667) without scrolling; "In development" label removed. The test-version warning on forms stays.
+- Verified 23 November 2026: full release check `20261122T222144Z-43183055` on `4318305` passed first time (1,322 backend cases, 35 browser journeys).
 
 ## Only Rent a home on screen (decision 190)
 
