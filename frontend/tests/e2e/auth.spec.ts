@@ -1260,6 +1260,20 @@ test("home page explains each choice and the listing goal guides sign-up without
   await expect(page.getByText(/Verify your email first/)).toBeVisible();
 });
 
+test("home page offers Google sign-in under Create account when Google is on", async ({ page }) => {
+  // Google is off on the test servers, so the status answer is stood in for here.
+  await page.route("**/api/v1/auth/google", (route) => route.fulfill({ json: { enabled: true, linked: false, has_password: false } }));
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/");
+  const google = page.getByRole("link", { name: "Continue with Google", exact: true });
+  await expect(google).toHaveAttribute("href", "/api/v1/auth/google/start?purpose=sign_in");
+  const create = await page.getByRole("link", { name: "Create account", exact: true }).boundingBox();
+  const button = await google.boundingBox();
+  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(button!.y).toBeGreaterThan(create!.y);
+  expect(button!.y + button!.height).toBeLessThanOrEqual(menu!.y);
+});
+
 test("sign-up fits one small phone screen above the bottom menu", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/register");

@@ -63,16 +63,16 @@ function GoogleMark() {
   );
 }
 
-export function GoogleSignIn({ landlord = false }: { landlord?: boolean }) {
+export function GoogleSignIn({ landlord = false, divider = true, className = "mt-4" }: { landlord?: boolean; divider?: boolean; className?: string }) {
   const status = useGoogleStatus();
   if (!status?.enabled) return null;
   const href = `/api/v1/auth/google/start?purpose=sign_in${landlord ? "&goal=landlord" : ""}`;
   return (
-    <div className="mt-4">
+    <div className={className}>
       <a href={href} className="flex w-full items-center justify-center gap-3 rounded-lg border border-stone-300 bg-white px-5 py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-4">
         <GoogleMark />Continue with Google
       </a>
-      <p className="mt-3 flex items-center gap-3 text-xs text-stone-600" aria-hidden="true"><span className="h-px flex-1 bg-stone-300" />or<span className="h-px flex-1 bg-stone-300" /></p>
+      {divider && <p className="mt-3 flex items-center gap-3 text-xs text-stone-600" aria-hidden="true"><span className="h-px flex-1 bg-stone-300" />or<span className="h-px flex-1 bg-stone-300" /></p>}
     </div>
   );
 }
