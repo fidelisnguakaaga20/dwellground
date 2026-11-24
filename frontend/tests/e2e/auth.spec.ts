@@ -1236,11 +1236,12 @@ test("home page explains each choice and the listing goal guides sign-up without
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("link", { name: "Create account", exact: true }).click();
-  await expect(page.getByRole("radio", { name: /Rent a home/ })).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Create your account", exact: true })).toBeVisible();
+  await expect(page.getByText("Then you can list your house.")).toHaveCount(0);
   await page.goto("/");
   await page.getByRole("link", { name: "Start listing", exact: true }).click();
   await expect(page).toHaveURL(/\/register\?for=landlord$/);
-  await expect(page.getByRole("radio", { name: /List my house for rent/ })).toBeChecked();
+  await expect(page.getByText(/Then you can list your house\./)).toBeVisible();
   const email = `browser-goal-${Date.now()}@example.com`;
   const sent = page.waitForRequest((request) => request.url().endsWith("/api/v1/auth/register") && request.method() === "POST");
   await page.getByLabel("Full name").fill("Synthetic Listing Owner");
@@ -1257,6 +1258,18 @@ test("home page explains each choice and the listing goal guides sign-up without
   await expect(page).toHaveURL(/\/account\/landlord$/);
   await expect(page.getByRole("heading", { name: "List a house for rent", exact: true })).toBeVisible();
   await expect(page.getByText(/Verify your email first/)).toBeVisible();
+});
+
+test("sign-up fits one small phone screen above the bottom menu", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/register");
+  await expect(page.getByText("At least 8 characters")).toBeVisible();
+  const button = await page.getByRole("button", { name: "Create account", exact: true }).boundingBox();
+  const terms = await page.getByText(/By creating an account you agree/).boundingBox();
+  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(button && terms && menu).toBeTruthy();
+  expect(terms!.y + terms!.height).toBeLessThanOrEqual(menu!.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("mobile registration, generic failure, private account, logout, and anonymous redirect", async ({ page, context }) => {

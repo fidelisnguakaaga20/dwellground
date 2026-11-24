@@ -7,12 +7,13 @@ import { AccountError, accountMutation, currentAccount, type Account } from "@/l
 import { PasswordInput } from "@/components/password-input";
 import { GoogleOutcome, GoogleSignIn } from "@/features/auth/google";
 
-const inputStyle = "mt-2 w-full rounded-lg border border-stone-300 px-3 py-3 text-base outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
+const inputStyle = "mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
 
 export function AuthForm({ mode, landlord = false }: { mode: "register" | "login"; landlord?: boolean }) {
   const registering = mode === "register";
-  // The goal is a page choice only: it is never sent to the server and grants nothing.
-  const [listing, setListing] = useState(landlord);
+  // The goal comes only from the link the person followed (?for=landlord). It is never
+  // sent to the server and grants nothing; anyone can list a house later from their account.
+  const listing = landlord;
   const goalQuery = listing ? "?for=landlord" : "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -118,25 +119,16 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
   return (
     <>
       <h1 className="text-2xl font-semibold">{registering ? "Create your account" : "Sign in"}</h1>
-      <p className="mt-3 text-sm leading-relaxed text-stone-600">
-        {registering ? "Start with your name, email, and a strong password." : "Welcome back to DWELLGROUND."}
+      <p className="mt-2 text-sm text-stone-600">
+        {registering && listing && "Then you can list your house. "}
+        {registering ? "Already have an account? " : "New to DWELLGROUND? "}
+        <Link href={`${registering ? "/login" : "/register"}${goalQuery}`} className="font-medium text-emerald-900 underline underline-offset-4">
+          {registering ? "Sign in" : "Create an account"}
+        </Link>
       </p>
       <GoogleOutcome />
       <GoogleSignIn landlord={listing} />
-      <form onSubmit={submit} className="mt-6 space-y-5" aria-busy={busy}>
-        {registering && (
-          <fieldset className="rounded-lg border border-stone-200 p-4">
-            <legend className="px-1 text-sm font-medium">What would you like to do?</legend>
-            <label className="mt-1 flex items-start gap-3 text-sm">
-              <input type="radio" name="goal" checked={!listing} onChange={() => setListing(false)} disabled={busy} className="mt-1 size-4 shrink-0 accent-emerald-900" />
-              <span><span className="font-medium">Rent a home</span><span className="block text-stone-600">Search rentals, save them and contact owners.</span></span>
-            </label>
-            <label className="mt-3 flex items-start gap-3 text-sm">
-              <input type="radio" name="goal" checked={listing} onChange={() => setListing(true)} disabled={busy} className="mt-1 size-4 shrink-0 accent-emerald-900" />
-              <span><span className="font-medium">List my house for rent</span><span className="block text-stone-600">You can still rent too. Listing is switched on after you verify your email.</span></span>
-            </label>
-          </fieldset>
-        )}
+      <form onSubmit={submit} className="mt-4 space-y-3" aria-busy={busy}>
         {registering && (
           <label className="block text-sm font-medium">
             Full name
@@ -148,9 +140,11 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
           <input name="email" type="email" autoComplete="username" required maxLength={254} disabled={busy} className={inputStyle} />
         </label>
         <div>
-          <label htmlFor="account-password" className="block text-sm font-medium">Password</label>
-          <PasswordInput id="account-password" name="password" autoComplete={registering ? "new-password" : "current-password"} required minLength={registering ? 15 : 1} maxLength={128} disabled={busy} aria-describedby={registering ? "password-help" : undefined} className={inputStyle} />
-          {registering && <span id="password-help" className="mt-2 block text-xs font-normal text-stone-600">Use 15–128 characters. A long, unique passphrase works well.</span>}
+          <p className="flex items-baseline justify-between gap-3">
+            <label htmlFor="account-password" className="text-sm font-medium">Password</label>
+            {registering && <span id="password-help" className="text-xs text-stone-600">At least 8 characters</span>}
+          </p>
+          <PasswordInput id="account-password" name="password" autoComplete={registering ? "new-password" : "current-password"} required minLength={registering ? 8 : 1} maxLength={128} disabled={busy} aria-describedby={registering ? "password-help" : undefined} className={inputStyle} />
         </div>
         {!registering && (
           <label className="block text-sm font-medium">
@@ -169,16 +163,10 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
           {busy ? "Please wait…" : registering ? "Create account" : "Sign in"}
         </button>
       </form>
-      {registering && <p className="mt-4 text-xs leading-relaxed text-stone-600">By creating an account you agree to the <Link href="/terms" className="text-emerald-900 underline">terms of use</Link> and the <Link href="/privacy" className="text-emerald-900 underline">privacy notice</Link>.</p>}
+      {registering && <p className="mt-3 text-xs leading-relaxed text-stone-600">By creating an account you agree to the <Link href="/terms" className="text-emerald-900 underline">terms of use</Link> and the <Link href="/privacy" className="text-emerald-900 underline">privacy notice</Link>.</p>}
       {!registering && <Link href="/forgot-password" className="mt-4 inline-block text-sm text-emerald-900 underline">Forgot password?</Link>}
       {!registering && <Link href="/reopen" className="mt-3 block text-sm text-emerald-900 underline">Closed your account? Reopen it within 30 days</Link>}
       {!registering && <p className="mt-3 text-xs text-stone-600">Staff must enter an authenticator or backup code. Remember Me applies to ordinary accounts. Invited staff can <Link href="/staff-setup" className="text-emerald-900 underline">set up an authenticator</Link>.</p>}
-      <p className="mt-6 text-sm text-stone-600">
-        {registering ? "Already have an account? " : "New to DWELLGROUND? "}
-        <Link href={`${registering ? "/login" : "/register"}${goalQuery}`} className="font-medium text-emerald-900 underline underline-offset-4">
-          {registering ? "Sign in" : "Create an account"}
-        </Link>
-      </p>
     </>
   );
 }

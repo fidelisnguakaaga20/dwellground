@@ -65,7 +65,7 @@ async def start_setup(payload: EnrollmentStart, request: Request) -> EnrollmentS
         weak = None
         if choosing:
             try:
-                RegistrationInput.registration_password(payload.password)
+                RegistrationInput.staff_password(payload.password)
             except ValueError as error:
                 weak = str(error)  # reported only after the token proves the invitation
             chosen = await to_thread.run_sync(

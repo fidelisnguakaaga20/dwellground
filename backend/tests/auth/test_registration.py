@@ -124,7 +124,9 @@ async def test_registration_rejects_privilege_or_verification_injection(auth_env
         assert await connection.scalar(select(func.count()).select_from(User)) == 0
 
 
-@pytest.mark.parametrize("password", ["short", "x" * 129, "passwordpassword"])
+@pytest.mark.parametrize(
+    "password", ["short", "Kq7#vM2", "x" * 129, "passwordpassword", "Password1", "12345678"]
+)
 async def test_registration_rejects_invalid_password_without_echoing_it(auth_env, password):
     async with auth_env.client() as client:
         result = await post(
@@ -163,3 +165,14 @@ async def test_invalid_email_and_sql_like_input_do_not_change_schema(auth_env):
         assert result.status_code == 422
     async with auth_env.engine.connect() as connection:
         assert await connection.scalar(select(func.count()).select_from(User)) == 0
+
+
+async def test_an_uncommon_eight_character_password_is_enough(auth_env):
+    # Decision 198: ordinary accounts need 8 characters that are not a common password.
+    async with auth_env.client() as client:
+        await register(client, "eight@example.com", password="Kq7#vM2p")
+    async with auth_env.engine.connect() as connection:
+        row = (
+            await connection.execute(select(User).where(User.email == "eight@example.com"))
+        ).one()
+    assert password_matches(row.password_hash, "Kq7#vM2p")

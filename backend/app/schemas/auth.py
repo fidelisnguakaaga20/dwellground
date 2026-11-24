@@ -5,6 +5,11 @@ import uuid
 from email_validator import EmailNotValidError, validate_email
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
+from app.core.common_passwords import common_password
+
+ORDINARY_PASSWORD_MINIMUM = 8
+STAFF_PASSWORD_MINIMUM = 15
+
 
 class EmailInput(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
@@ -47,12 +52,21 @@ class RegistrationInput(Credentials):
     @field_validator("password")
     @classmethod
     def registration_password(cls, value: SecretStr) -> SecretStr:
+        # Decision 198: ordinary accounts need 8 characters and a password that is not
+        # among the 20,000 most common ones. Staff keep 15 (see staff_password).
         password = value.get_secret_value()
-        if len(password) < 15:
-            raise ValueError("Use a password of at least 15 characters.")
-        if password.lower() in {"passwordpassword", "123456789012345", "qwertyuiopasdfgh"}:
-            raise ValueError("Choose a less predictable password.")
+        if len(password) < ORDINARY_PASSWORD_MINIMUM:
+            raise ValueError(f"Use a password of at least {ORDINARY_PASSWORD_MINIMUM} characters.")
+        if common_password(password):
+            raise ValueError("This password is too common. Choose a less predictable one.")
         return value
+
+    @staticmethod
+    def staff_password(value: SecretStr) -> SecretStr:
+        """Staff can see private data, so they keep the longer minimum."""
+        if len(value.get_secret_value()) < STAFF_PASSWORD_MINIMUM:
+            raise ValueError(f"Staff passwords need at least {STAFF_PASSWORD_MINIMUM} characters.")
+        return RegistrationInput.registration_password(value)
 
 
 class LoginInput(Credentials):

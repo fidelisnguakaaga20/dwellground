@@ -72,6 +72,7 @@ async def provision_staff(
 ) -> str:
     # No HTTP handler calls this function. Its caller must guard the local DB.
     payload = RegistrationInput(email=email, full_name=full_name, password=password)
+    RegistrationInput.staff_password(payload.password)
     if not synthetic_recipient(payload.email) or role not in STAFF_ROLES - {"research_analyst"}:
         raise ValueError(
             "Local staff provisioning requires a synthetic email and an M1 staff role."
