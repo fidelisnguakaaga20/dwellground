@@ -1,6 +1,11 @@
 # DWELLGROUND progress tracker
 
-Last updated: 23 November 2026 (Africa/Lagos).
+Last updated: 24 November 2026 (Africa/Lagos).
+
+## Google sign-in, privacy notice and terms (decisions 192-194)
+
+- Google sign-in for ordinary accounts built (migration 0047, off until the founder supplies a Google client). `/privacy` is a full notice naming NGU Top Product and Services; `/terms` added; sign-up links both. Privacy pack in `docs/PRIVACY_REVIEW_PACK.md` (free path, no paid DPCO review).
+- Verified by the quick check (decision 194) on `060c12f`; full check not rerun.
 
 ## Compact home page (decision 191)
 
