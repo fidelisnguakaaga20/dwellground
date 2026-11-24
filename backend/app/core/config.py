@@ -178,8 +178,9 @@ class Settings(BaseSettings):
             return self
         if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", self.smtp_host):
             raise ValueError("The SMTP host must be a plain host name.")
-        if self.smtp_port not in {465, 587}:
-            raise ValueError("Use SMTP port 587 (STARTTLS) or 465 (TLS).")
+        # 2525 is the relay's STARTTLS port for hosts that block 587 (decision 196).
+        if self.smtp_port not in {465, 587, 2525}:
+            raise ValueError("Use SMTP port 587 or 2525 (STARTTLS) or 465 (TLS).")
         if not re.fullmatch(r"[^@\s<>\"]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", self.mail_from):
             raise ValueError("The sender must be a plain email address.")
         if self.environment == "test":

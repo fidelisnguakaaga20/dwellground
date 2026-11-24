@@ -93,6 +93,12 @@ async def test_real_addresses_get_a_plain_email_over_starttls(tmp_path, relay):
     assert not message.is_multipart()
 
 
+async def test_port_2525_uses_starttls_for_hosts_that_block_587(tmp_path, relay):
+    mailbox = smtp_mail.mailbox_for(settings(tmp_path, smtp_port=2525))
+    await mailbox.deliver("person@gmail.com", "reset_password", "secret-token-4")
+    assert relay.calls[0][2] == 2525 and relay.calls[1] == ("starttls", True)
+
+
 async def test_port_465_uses_tls_from_the_start(tmp_path, relay):
     mailbox = smtp_mail.mailbox_for(settings(tmp_path, smtp_port=465))
     await mailbox.deliver_notice("person@gmail.com", "A viewing was confirmed.", "/account")
