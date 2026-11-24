@@ -8,6 +8,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.core.config import Settings
 
 MAX_AUTH_BODY = 16 * 1024
+GOOGLE_CALLBACK_PATH = "/api/v1/auth/google/callback"
 PHOTO_UPLOAD_PATH = re.compile(
     r"/api/v1/landlord/properties/[a-fA-F0-9-]{36}/photos/[a-fA-F0-9-]{36}/upload"
 )
@@ -52,7 +53,14 @@ class AuthSecurityMiddleware:
             await JSONResponse({"detail": detail}, status_code=status)(scope, receive, no_store)
 
         headers = {key.lower(): value for key, value in scope["headers"]}
-        if headers.get(b"sec-fetch-site", b"") in {b"cross-site", b"same-site"}:
+        # Google sends the browser back here from accounts.google.com, so this one GET is
+        # cross-site by design. Its single-use state, the Lax state cookie, PKCE and the
+        # nonce protect it; every other auth path still refuses cross-site requests.
+        google_return = scope["method"] == "GET" and scope["path"] == GOOGLE_CALLBACK_PATH
+        if not google_return and headers.get(b"sec-fetch-site", b"") in {
+            b"cross-site",
+            b"same-site",
+        }:
             await deny(403, "Cross-origin authentication requests are not allowed.")
             return
         if scope["method"] == "POST":

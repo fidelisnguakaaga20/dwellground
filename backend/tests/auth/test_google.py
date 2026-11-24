@@ -99,7 +99,12 @@ def google_query(response):
 async def come_back(client, fake, response, code="code-1", person=None, **claim_values):
     query = google_query(response)
     fake.people[code] = person or {**claims(query["nonce"]), **claim_values}
-    return await client.get(CALLBACK, params={"state": query["state"], "code": code})
+    # Real browsers mark Google's redirect back as cross-site (it comes from accounts.google.com).
+    return await client.get(
+        CALLBACK,
+        params={"state": query["state"], "code": code},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
 
 
 def landed(response):
@@ -384,3 +389,14 @@ async def test_exchange_posts_the_code_with_pkce_and_never_follows_redirects():
     State.google_transport = httpx.MockTransport(refuse)
     with pytest.raises(google_sign_in.GoogleFailure):
         await google_sign_in.exchange(Request, "the-code", "the-verifier")
+
+
+async def test_only_googles_return_may_arrive_cross_site(auth_env):
+    cross = {"Sec-Fetch-Site": "cross-site"}
+    async with auth_env.client() as client:
+        assert (await client.get(START, headers=cross)).status_code == 403
+        assert (await client.get(STATUS, headers=cross)).status_code == 403
+        assert (await client.get("/api/v1/auth/csrf", headers=cross)).status_code == 403
+        # The callback passes the browser check, then needs its own single-use state.
+        landed_at = await client.get(CALLBACK, params={"state": "x", "code": "y"}, headers=cross)
+        assert landed_at.status_code != 403
