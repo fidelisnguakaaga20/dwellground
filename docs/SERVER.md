@@ -1,6 +1,6 @@
 # The always-on live-test server
 
-DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-187). It is reachable at **https://dwellground.com** through a Cloudflare tunnel. Sign-up is closed: only invited, made-up `tester-NN@example.org` accounts work. No real personal data until the privacy review and paid backups are in place.
+DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-187). It is reachable at **https://dwellground.com** through a Cloudflare tunnel. Sign-up is closed: only invited, made-up `tester-NN@example.org` accounts work. No real personal data until off-server backups (done, decision 195) and a real email provider are in place; the founder approved real users on 23 November 2026.
 
 ## What runs where
 
@@ -59,5 +59,5 @@ The address stops working immediately; the app keeps running inside the server. 
 ## Before any real person's data
 
 1. The privacy review is done (NDPA).
-2. DigitalOcean's paid backups are switched on and the off-device encrypted copies of the nightly snapshots are set up.
+2. Done (decision 195, free): each nightly snapshot is sealed to the laptop's backup key in `.local/live-test/offsite/` (7 days); the laptop's task "DWELLGROUND backup download" runs `scripts/pull_backups.py pull` daily at 10:00 and at sign-in, checks each copy opens and keeps 35 days in `.local/server-backups/`. Keep a USB copy of `.local/server-backup-key/`.
 3. A real photo scanner and email provider are chosen (founder decisions).
