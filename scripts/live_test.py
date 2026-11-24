@@ -69,6 +69,11 @@ ENV = FOLDER / "live-test.env"
 TESTERS = FOLDER / "testers.txt"
 STAFF = FOLDER / "staff.txt"
 INVITES = FOLDER / "staff-invites"
+# Off-server copies (decision 195): sealed to the founder's public key, which is the only
+# key the server holds; the laptop downloads them with scripts/pull_backups.py.
+OFFSITE_KEY = FOLDER / "offsite-public.key"
+OFFSITE = FOLDER / "offsite"
+OFFSITE_KEEP_DAYS = 7
 APP_ROLE = "dwellground_live_app"
 TESTER = re.compile(r"tester-(\d{2,4})@example\.org")
 FIXED = {
@@ -428,6 +433,50 @@ def backup():
         f"{drill['restored_tables']} tables, {drill['restored_rows']} rows, "
         f"{drill['restored_media_files']} files."
     )
+    return seal_offsite(report["snapshot_id"])
+
+
+def seal_offsite(snapshot_id):
+    """Encrypt the new snapshot for the laptop's download and drop copies past a week."""
+    if not OFFSITE_KEY.is_file():
+        print("No off-server backup key on this machine yet; no encrypted copy made.")
+        return 0
+    OFFSITE.mkdir(mode=0o700, exist_ok=True)
+    tool = str(WORKSPACE / "scripts/offsite_backup.py")
+    steps = (
+        [
+            "seal",
+            "--snapshot",
+            str(FOLDER / "recovery" / snapshot_id),
+            "--public-key",
+            str(OFFSITE_KEY),
+            "--destination",
+            str(OFFSITE),
+        ],
+        [
+            "prune",
+            "--destination",
+            str(OFFSITE),
+            "--keep-days",
+            str(OFFSITE_KEEP_DAYS),
+            "--apply",
+        ],
+    )
+    for step in steps:
+        result = subprocess.run(
+            [sys.executable, tool, *step],
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=60 * 60,
+        )
+        # The tool prints names, sizes and digests only.
+        print(result.stdout.strip())
+        if result.returncode != 0:
+            raise RuntimeError(f"The encrypted off-server copy failed at {step[0]}.")
     return 0
 
 

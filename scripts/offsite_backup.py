@@ -14,6 +14,7 @@ kind in its own destination folder so pruning and the operations check see one k
   keygen  --private-out FILE --public-out FILE [--passphrase-file FILE]
   seal    --snapshot DIR --public-key FILE --destination DIR
   restore --archive FILE --private-key FILE [--passphrase-file FILE]
+  verify  --archive FILE --private-key FILE [--passphrase-file FILE]
   prune   --destination DIR [--keep-days 35] [--apply]
 
 Prints names, counts and digests only, never keys, passphrases or file contents.
@@ -462,6 +463,29 @@ def restore(archive, private_key, passphrase):
     }
 
 
+def verify(archive, private_key, passphrase):
+    """Decrypt and check every file of a backup without writing anything."""
+    archive = Path(archive)
+    if not archive.is_file() or not ARCHIVE_NAME.fullmatch(archive.name):
+        raise Refused("Choose a .dgbk backup file made by this tool.")
+    key = load_private(private_key, passphrase)
+    reader = Reader(decrypted(archive, key))
+    snapshot, files = read_index(reader)
+    if f"{snapshot}.dgbk" != archive.name:
+        raise Refused("The backup's contents do not match its file name.")
+    for item in files:
+        digest = hashlib.sha256()
+        remaining = item["size"]
+        while remaining:
+            data = reader.take(min(CHUNK, remaining))
+            digest.update(data)
+            remaining -= len(data)
+        if digest.hexdigest() != item["sha256"]:
+            raise Refused("A file in the backup failed its digest check.")
+    reader.finish()
+    return {"snapshot": snapshot, "files": len(files)}
+
+
 def prune(destination, keep_days, apply, moment=None):
     """Remove encrypted copies older than the rolling period; always keep the newest."""
     folder = check_destination(destination)
@@ -506,6 +530,10 @@ def main(argv=None):
     back.add_argument("--archive", required=True)
     back.add_argument("--private-key", required=True)
     back.add_argument("--passphrase-file")
+    check = commands.add_parser("verify", help="Check a backup opens, writing nothing")
+    check.add_argument("--archive", required=True)
+    check.add_argument("--private-key", required=True)
+    check.add_argument("--passphrase-file")
     expire = commands.add_parser("prune", help="Remove copies past the rolling period")
     expire.add_argument("--destination", required=True)
     expire.add_argument("--keep-days", type=int, default=35)
@@ -526,6 +554,15 @@ def main(argv=None):
             print(
                 f"Encrypted {result['archive']}: {result['bytes']} bytes, sha256 "
                 f"{result['sha256']}, key {result['key']}."
+            )
+        elif arguments.command == "verify":
+            result = verify(
+                arguments.archive,
+                arguments.private_key,
+                read_passphrase(arguments.passphrase_file),
+            )
+            print(
+                f"Backup {result['snapshot']} opens and all {result['files']} files match."
             )
         elif arguments.command == "restore":
             passphrase = read_passphrase(arguments.passphrase_file)

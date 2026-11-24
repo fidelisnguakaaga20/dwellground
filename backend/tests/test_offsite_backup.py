@@ -262,3 +262,29 @@ def test_command_line_prints_no_secrets(place, tmp_path, capsys):
     assert PASSPHRASE.decode() not in output and str(tmp_path) not in output
     assert "PRIVATE KEY" not in output and MARKER.decode() not in output
     assert "Refused: File error" in output
+
+
+def test_verify_opens_a_backup_without_writing_and_refuses_damage(place, tmp_path):
+    # Decision 195: the laptop proves every downloaded copy opens.
+    archive = (
+        place["offsite"]
+        / backup.seal(
+            make_snapshot(place["snapshots"], large=True), place["public"], place["offsite"]
+        )["archive"]
+    )
+    assert backup.verify(archive, place["private"], PASSPHRASE) == {"snapshot": NAME, "files": 8}
+    assert leftovers(place["snapshots"]) == []
+    original = archive.read_bytes()
+    damaged = bytearray(original)
+    damaged[backup.HEADER + 40] ^= 0x01
+    archive.write_bytes(bytes(damaged))
+    with pytest.raises(backup.Refused):
+        backup.verify(archive, place["private"], PASSPHRASE)
+    archive.write_bytes(original[:-7])
+    with pytest.raises(backup.Refused):
+        backup.verify(archive, place["private"], PASSPHRASE)
+    archive.write_bytes(original)
+    other = tmp_path / "other.key"
+    backup.keygen(other, tmp_path / "other.pub", PASSPHRASE)
+    with pytest.raises(backup.Refused, match="key does not match"):
+        backup.verify(archive, other, PASSPHRASE)

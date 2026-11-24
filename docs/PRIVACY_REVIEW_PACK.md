@@ -7,7 +7,7 @@ Prepared 23 November 2026 from the code and design records, for review by a Nige
 - DWELLGROUND is a web app (installable on phones) for renting homes in Abuja: renters search checked listings and contact owners; owners list homes, which staff check before publication; reviewed notes describe neighbourhoods.
 - Today it runs as a **private live test with made-up accounts only**. Sign-up is closed; no real person's data is collected. This pack is the condition for allowing real users.
 - Data controller: **NGU Top Product and Services**, registered business name, CAC number 3628239. Privacy contact: ngutopproductandservices@gmail.com.
-- **[Founder]** The business address for the privacy notice.
+- Business address: 13 Isty Albara Street, Harmony Estate, Dawaki, Abuja.
 - The founder acts as the privacy contact until a data protection officer is named.
 
 ## 2. Personal data held
@@ -129,7 +129,6 @@ Gaps before real data: paid off-server backups (DigitalOcean backups and the enc
 
 ## 11. Steps for the founder (free path, decision 193)
 
-1. Give the business address for the notice.
-2. The privacy notice (`/privacy`) and terms of use (`/terms`) are written from this pack. A paid DPCO review is deferred until DWELLGROUND earns money; until then the wording has not been checked by a lawyer.
-3. Keep a real pilot under about 200 people in six months, so registration with the NDPC is not expected to apply; register if that is passed.
-4. Before real users: free encrypted backups copied off the server, and providers for email (free tiers exist) and file scanning.
+1. The privacy notice (`/privacy`) and terms of use (`/terms`) are written from this pack. A paid DPCO review is deferred until DWELLGROUND earns money; until then the wording has not been checked by a lawyer.
+2. Keep a real pilot under about 200 people in six months, so registration with the NDPC is not expected to apply; register if that is passed.
+3. Before real users: free encrypted backups copied off the server, and providers for email (free tiers exist) and file scanning.

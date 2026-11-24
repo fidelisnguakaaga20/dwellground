@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CONTROLLER, CONTROLLER_NUMBER, PRIVACY_EMAIL } from "@/features/privacy/privacy-notice";
+import { CONTROLLER, CONTROLLER_ADDRESS, CONTROLLER_NUMBER, PRIVACY_EMAIL } from "@/features/privacy/privacy-notice";
 
 // Terms of use in plain words (decision 193).
 const link = "text-emerald-900 underline";
@@ -21,7 +21,7 @@ export function TermsOfUse() {
     <p className="mt-2 text-sm text-stone-600">Last updated 23 November 2026</p>
     <p className="mt-4 text-sm leading-relaxed">By creating an account or using DWELLGROUND you agree to these terms. Please read them with our <Link href="/privacy" className={link}>privacy notice</Link>.</p>
     <Part id="who" title="Who we are">
-      <p>DWELLGROUND is run by {CONTROLLER} (business name number {CONTROLLER_NUMBER}). Contact: <a href={`mailto:${PRIVACY_EMAIL}`} className={link}>{PRIVACY_EMAIL}</a>.</p>
+      <p>DWELLGROUND is run by {CONTROLLER} (business name number {CONTROLLER_NUMBER}), {CONTROLLER_ADDRESS}. Contact: <a href={`mailto:${PRIVACY_EMAIL}`} className={link}>{PRIVACY_EMAIL}</a>.</p>
     </Part>
     <Part id="what" title="What DWELLGROUND does">
       <p>DWELLGROUND helps renters find homes and contact owners directly, and shares reviewed notes about areas. We are not the landlord, an agent or a party to any rental agreement.</p>

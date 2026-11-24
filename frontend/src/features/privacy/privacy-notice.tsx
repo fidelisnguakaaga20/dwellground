@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 // from docs/PRIVACY_REVIEW_PACK.md and must change with it.
 export const CONTROLLER = "NGU Top Product and Services";
 export const CONTROLLER_NUMBER = "3628239";
+export const CONTROLLER_ADDRESS = "13 Isty Albara Street, Harmony Estate, Dawaki, Abuja";
 export const PRIVACY_EMAIL = "ngutopproductandservices@gmail.com";
 
 const link = "text-emerald-900 underline";
@@ -28,7 +29,7 @@ export function PrivacyNoticeIntro() {
     <p className="mt-2 text-sm text-stone-600">Last updated 23 November 2026</p>
     <p className="mt-4 text-sm leading-relaxed">This notice explains what DWELLGROUND collects about you, why, who can see it, how long we keep it and how to use your rights under the Nigeria Data Protection Act 2023.</p>
     <Section id="who" title="Who we are">
-      <p>DWELLGROUND is run by {CONTROLLER} (business name registered with the Corporate Affairs Commission, number {CONTROLLER_NUMBER}), which is responsible for your data. For any privacy question or request, email <a href={`mailto:${PRIVACY_EMAIL}`} className={link}>{PRIVACY_EMAIL}</a>.</p>
+      <p>DWELLGROUND is run by {CONTROLLER} (business name registered with the Corporate Affairs Commission, number {CONTROLLER_NUMBER}), {CONTROLLER_ADDRESS}, which is responsible for your data. For any privacy question or request, email <a href={`mailto:${PRIVACY_EMAIL}`} className={link}>{PRIVACY_EMAIL}</a>.</p>
     </Section>
     <Section id="collect" title="What we collect">
       <List items={[
