@@ -21,6 +21,9 @@
                stuck or failing, retention keeps up and the newest snapshot is under
                24 hours old (--offsite FOLDER also checks the newest encrypted copy).
                Counts only. Exit 0 all well, 1 attention needed, 2 could not run.
+  signup open|closed   Open or close public sign-up (needs real email to open).
+  scanner on|off       Turn real photo checking on, only after loopback ClamAV passes an
+               ordinary file and refuses the standard test virus, or turn it off.
 
 Made-up example.org addresses only: no real personal data. Nothing is exposed; starting
 a tunnel is the founder's decision. Prints counts and paths, never secrets.
@@ -37,6 +40,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 WORKSPACE = Path(__file__).resolve().parents[1]
@@ -51,6 +55,7 @@ from app.core.config import (
     SCHEMA_OWNER,
     Settings,
 )
+from app.integrations.media_scanner import MediaFailure, scan_bytes
 from app.models.auth import STAFF_ROLES, AuthAuditLog, AuthSession, User, UserRole
 from app.services.local_staff import assert_owned_live_test_database
 from app.services.mfa import provision_staff
@@ -81,7 +86,6 @@ FIXED = {
     "DWELLGROUND_AUTH_COOKIE_SECURE": "true",
     "DWELLGROUND_API_DOCS": "false",
     "DWELLGROUND_CLIENT_ADDRESS_HEADER": "cf-connecting-ip",
-    "DWELLGROUND_MEDIA_SCANNER": "unconfigured",
     # Separate local folders, so live-test files never mix with development ones.
     "DWELLGROUND_LOCAL_MAILBOX": ".local/live-test/mail",
     "DWELLGROUND_LOCAL_SMS_MAILBOX": ".local/live-test/sms",
@@ -136,6 +140,9 @@ def env_update(content, app_url, owner):
     if not values.get("DWELLGROUND_SELF_REGISTRATION"):
         # Closed until the founder opens it with "signup open" (decision 197).
         updates["DWELLGROUND_SELF_REGISTRATION"] = "false"
+    if not values.get("DWELLGROUND_MEDIA_SCANNER"):
+        # Off until "scanner on" proves ClamAV works (decision 202).
+        updates["DWELLGROUND_MEDIA_SCANNER"] = "unconfigured"
     if not values.get("DWELLGROUND_PHONE_OTP_KEY"):
         updates["DWELLGROUND_PHONE_OTP_KEY"] = secrets.token_urlsafe(32)
     if not values.get("DWELLGROUND_MFA_ENCRYPTION_KEY"):
@@ -202,6 +209,57 @@ def signup(state, path=ENV):
     print(
         f"Sign-up is {state} in the settings. Rerun server_units.py and restart the API "
         "for it to take effect."
+    )
+    return 0
+
+
+# The standard EICAR anti-virus test file, split so this script itself is not flagged.
+TEST_VIRUS = (
+    b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+)
+
+
+def scanner_problem(path=ENV, scan=scan_bytes):
+    """None when loopback ClamAV passes an ordinary file and refuses the test virus."""
+    port = env_values(read_env(path)).get("DWELLGROUND_MEDIA_CLAMAV_PORT") or "3310"
+    probe = SimpleNamespace(
+        media_scanner="clamav",
+        media_clamav_port=int(port),
+        media_scanner_timeout_seconds=20,
+    )
+    try:
+        scan(probe, b"DWELLGROUND scanner check: an ordinary harmless file.\n")
+    except MediaFailure as error:
+        return f"ClamAV did not pass an ordinary file ({error.code})"
+    try:
+        scan(probe, TEST_VIRUS)
+    except MediaFailure as error:
+        return (
+            None
+            if error.rejected
+            else f"ClamAV did not check the test virus ({error.code})"
+        )
+    return "ClamAV let the standard test virus through"
+
+
+def scanner(state, path=ENV, scan=scan_bytes):
+    """Turn real photo checking on only after ClamAV proves it works, or turn it off."""
+    if state == "on":
+        problem = scanner_problem(path, scan)
+        if problem:
+            print(f"Photo checking was not turned on: {problem}.")
+            return 1
+    before = read_env(path)
+    value = "clamav" if state == "on" else "unconfigured"
+    private_write(path, with_values(before, {"DWELLGROUND_MEDIA_SCANNER": value}))
+    found = problems(path)
+    if found:
+        private_write(path, before)
+        print(f"Photo checking was not changed: {'; '.join(found)}")
+        return 1
+    print(
+        f"Photo checking is {state} in the settings. Rerun server_units.py and restart the "
+        "API and photo worker for it to take effect."
     )
     return 0
 
@@ -556,6 +614,7 @@ def main(argv=None):
     commands.add_parser("health").add_argument("--offsite", metavar="FOLDER")
     commands.add_parser("address").add_argument("url")
     commands.add_parser("signup").add_argument("state", choices=("open", "closed"))
+    commands.add_parser("scanner").add_argument("state", choices=("on", "off"))
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
     staff = commands.add_parser("staff")
@@ -582,6 +641,8 @@ def main(argv=None):
         return 0
     if arguments.command == "signup":
         return signup(arguments.state)
+    if arguments.command == "scanner":
+        return scanner(arguments.state)
     if arguments.command == "check":
         found = problems()
         if found:

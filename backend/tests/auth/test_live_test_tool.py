@@ -159,3 +159,42 @@ def test_signup_opens_only_when_the_settings_would_start(tmp_path, monkeypatch, 
     assert script.signup("closed", env) == 1
     assert script.env_values(env.read_text())["DWELLGROUND_SELF_REGISTRATION"] == "true"
     assert "not changed" in capsys.readouterr().out
+
+
+def stand_in_clamav(passes_clean=True, catches_virus=True):
+    def scan(settings, content):
+        assert settings.media_scanner == "clamav" and settings.media_clamav_port == 3310
+        if content == tool().TEST_VIRUS:
+            if catches_virus:
+                raise tool().MediaFailure("scan_rejected", rejected=True)
+            return "ClamAV 1.0.0/1/Mon Nov 24 2026"
+        if not passes_clean:
+            raise tool().MediaFailure("scanner_unavailable")
+        return "ClamAV 1.0.0/1/Mon Nov 24 2026"
+
+    return scan
+
+
+def test_photo_checking_turns_on_only_when_clamav_proves_itself(tmp_path, monkeypatch, capsys):
+    # Decision 202: on only after an ordinary file passes and the test virus is refused.
+    script = tool()
+    env = tmp_path / "live-test.env"
+    env.write_text("DWELLGROUND_MEDIA_SCANNER=unconfigured" + chr(10), encoding="utf-8")
+    monkeypatch.setattr(script, "problems", lambda path: [])
+    scanner = "DWELLGROUND_MEDIA_SCANNER"
+    for broken in (stand_in_clamav(passes_clean=False), stand_in_clamav(catches_virus=False)):
+        assert script.scanner("on", env, broken) == 1
+        assert script.env_values(env.read_text())[scanner] == "unconfigured"
+    assert "not turned on" in capsys.readouterr().out
+    assert script.scanner("on", env, stand_in_clamav()) == 0
+    assert script.env_values(env.read_text())[scanner] == "clamav"
+    kept = script.env_values(script.env_update(env.read_text(), APP, OWNER))
+    assert kept[scanner] == "clamav"
+    assert script.scanner("off", env, stand_in_clamav(passes_clean=False)) == 0
+    assert script.env_values(env.read_text())[scanner] == "unconfigured"
+
+
+def test_new_settings_start_with_photo_checking_off():
+    script = tool()
+    values = script.env_values(script.env_update("", APP, OWNER))
+    assert values["DWELLGROUND_MEDIA_SCANNER"] == "unconfigured"

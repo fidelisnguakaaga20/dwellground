@@ -10,6 +10,7 @@ DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-1
 | Login | `ssh -i ~/.ssh/dwellground ops@178.62.31.93` | Key only; no passwords, no root login, repeated failures blocked |
 | Firewall | Only SSH (port 22) is open | The website has no open port; it goes out through the tunnel |
 | App | `/srv/dwellground/app`, owned by the `dwellground` service account | Same code and live-test settings as `live_test.py` (decision 168) |
+| Photo checker | ClamAV 1.5 (`clamav-daemon`, `clamav-freshclam`) on 127.0.0.1:3310 only (decision 202) | Socket override `/etc/systemd/system/clamav-daemon.socket.d/dwellground.conf`; `clamd.conf` adds loopback TCP, `ConcurrentDatabaseReload no` and `EnableVersionCommand true` (original kept as `clamd.conf.orig`). Turn on or off with `live_test.py scanner on|off`, then rerun `server_units.py` and restart the API and photo worker |
 | Database | Project-owned PostgreSQL 18 cluster on 127.0.0.1:15432 | Separate `dwellground_live_test` database and restricted app role |
 | Services | `dwellground-database`, `-api`, `-web`, `-media`, `-notices`, `-tunnel` | Restart after a failure and after a reboot |
 | Timers | `dwellground-retention.timer` (boot + 04:15), `dwellground-backup.timer` (02:30) | Backups are checked by restoring them into a fresh database |
@@ -60,4 +61,4 @@ The address stops working immediately; the app keeps running inside the server. 
 
 1. The privacy review is done (NDPA).
 2. Done (decision 195, free): each nightly snapshot is sealed to the laptop's backup key in `.local/live-test/offsite/` (7 days); the laptop's task "DWELLGROUND backup download" runs `scripts/pull_backups.py pull` daily at 10:00 and at sign-in, checks each copy opens and keeps 35 days in `.local/server-backups/`. Keep a USB copy of `.local/server-backup-key/`.
-3. A real photo scanner and email provider are chosen (founder decisions).
+3. Done: Brevo email (decision 196) and the free ClamAV photo checker on the server (decision 202).
