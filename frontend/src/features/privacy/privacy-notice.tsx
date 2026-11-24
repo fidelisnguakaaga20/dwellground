@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 export const CONTROLLER = "NGU Top Product and Services";
 export const CONTROLLER_NUMBER = "3628239";
 export const CONTROLLER_ADDRESS = "13 Isty Albara Street, Harmony Estate, Dawaki, Abuja";
-export const PRIVACY_EMAIL = "ngutopproductandservices@gmail.com";
+export const PRIVACY_EMAIL = "ngutopproductsandservices@gmail.com";
 
 const link = "text-emerald-900 underline";
 

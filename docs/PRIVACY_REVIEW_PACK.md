@@ -6,7 +6,7 @@ Prepared 23 November 2026 from the code and design records, for review by a Nige
 
 - DWELLGROUND is a web app (installable on phones) for renting homes in Abuja: renters search checked listings and contact owners; owners list homes, which staff check before publication; reviewed notes describe neighbourhoods.
 - Today it runs as a **private live test with made-up accounts only**. Sign-up is closed; no real person's data is collected. This pack is the condition for allowing real users.
-- Data controller: **NGU Top Product and Services**, registered business name, CAC number 3628239. Privacy contact: ngutopproductandservices@gmail.com.
+- Data controller: **NGU Top Product and Services**, registered business name, CAC number 3628239. Privacy contact: ngutopproductsandservices@gmail.com.
 - Business address: 13 Isty Albara Street, Harmony Estate, Dawaki, Abuja.
 - The founder acts as the privacy contact until a data protection officer is named.
 
