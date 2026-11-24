@@ -7,14 +7,18 @@ import secrets
 import uuid
 
 SYNTHETIC_PHONE = re.compile(r"\+447700900[0-9]{3}\Z")
+NOT_OPEN = (
+    "Text-message checks are not open yet. "
+    "Only test numbers from +447700900000 to +447700900999 work for now."
+)
 
 
 def normalize_test_phone(value: str) -> str:
     if not re.fullmatch(r"[+0-9 ()-]{8,40}", value):
-        raise ValueError("Use a synthetic phone number from +447700900000 to +447700900999.")
+        raise ValueError(NOT_OPEN)
     normalized = re.sub(r"[ ()-]", "", value)
     if not SYNTHETIC_PHONE.fullmatch(normalized):
-        raise ValueError("Use a synthetic phone number from +447700900000 to +447700900999.")
+        raise ValueError(NOT_OPEN)
     return normalized
 
 

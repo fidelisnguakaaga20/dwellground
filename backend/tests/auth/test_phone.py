@@ -423,3 +423,18 @@ async def test_phone_request_does_not_need_a_second_simultaneous_database_connec
         await account(client, auth_env)
         assert (await request_code(client)).status_code == 202
         assert (await confirm(client, sms(auth_env)[-1]["code"])).status_code == 200
+
+
+async def test_a_real_number_gets_a_plain_message_without_value_error(auth_env):
+    async with auth_env.client() as client:
+        await account(client, auth_env)
+        result = await request_code(client, "+2348031234567")
+    assert result.status_code == 422
+    assert result.json()["errors"] == [
+        {
+            "field": "phone",
+            "message": "Text-message checks are not open yet. "
+            "Only test numbers from +447700900000 to +447700900999 work for now.",
+        }
+    ]
+    assert sms(auth_env) == []

@@ -1472,7 +1472,7 @@ test("phone verification requires password, persists failed attempts, and update
   await page.getByLabel("Phone number", { exact: true }).fill("+2348012345678");
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Request code", exact: true }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("synthetic phone number");
+  await expect(page.locator("main").getByRole("alert")).toContainText("Text-message checks are not open yet");
   await page.getByLabel("Phone number", { exact: true }).fill(phone);
   await page.getByLabel("Current password").fill("Incorrect synthetic passphrase");
   await page.getByRole("button", { name: "Request code", exact: true }).click();

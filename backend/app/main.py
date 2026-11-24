@@ -164,7 +164,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             message = (
                 "Unsupported fields were supplied."
                 if item["type"] == "extra_forbidden"
-                else item["msg"]
+                else item["msg"].removeprefix("Value error, ")
                 if field != "form"
                 else "Check the submitted form."
             )
