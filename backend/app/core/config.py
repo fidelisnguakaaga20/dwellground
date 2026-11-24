@@ -134,6 +134,12 @@ class Settings(BaseSettings):
     google_authorization_endpoint: str = "https://accounts.google.com/o/oauth2/v2/auth"
     google_token_endpoint: str = "https://oauth2.googleapis.com/token"
     google_sign_in_limit: int = Field(default=20, ge=1, le=1000)
+    # Real email through an SMTP relay (decision 196). Unset: the local test sink is used.
+    smtp_host: str | None = Field(default=None, max_length=253)
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = Field(default=None, max_length=254)
+    smtp_password: SecretStr | None = None
+    mail_from: str | None = Field(default=None, max_length=254)
 
     @property
     def google_enabled(self) -> bool:
@@ -157,6 +163,27 @@ class Settings(BaseSettings):
                 raise ValueError("Google endpoints must use HTTPS.")
             if url.username or url.password or url.query or url.fragment:
                 raise ValueError("Google endpoints must be plain addresses.")
+        return self
+
+    @property
+    def smtp_enabled(self) -> bool:
+        return self.smtp_host is not None
+
+    @model_validator(mode="after")
+    def validate_smtp(self):
+        values = (self.smtp_host, self.smtp_username, self.smtp_password, self.mail_from)
+        if any(value is not None for value in values) and None in values:
+            raise ValueError("Set the SMTP host, username, password and sender together.")
+        if self.smtp_host is None:
+            return self
+        if not re.fullmatch(r"[A-Za-z0-9.-]{1,253}", self.smtp_host):
+            raise ValueError("The SMTP host must be a plain host name.")
+        if self.smtp_port not in {465, 587}:
+            raise ValueError("Use SMTP port 587 (STARTTLS) or 465 (TLS).")
+        if not re.fullmatch(r"[^@\s<>\"]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", self.mail_from):
+            raise ValueError("The sender must be a plain email address.")
+        if self.environment == "test":
+            raise ValueError("Tests never send real email.")
         return self
 
     @model_validator(mode="after")

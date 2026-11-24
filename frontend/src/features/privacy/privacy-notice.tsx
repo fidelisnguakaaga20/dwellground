@@ -65,8 +65,9 @@ export function PrivacyNoticeIntro() {
         "DigitalOcean stores our servers and data in London, United Kingdom.",
         "Cloudflare carries all traffic between your device and our servers, so it sees your internet address.",
         "Google handles sign-in only if you choose Google sign-in.",
+        "Brevo, in France, sends our emails, so it sees your email address and the message.",
       ]} />
-      <p>These companies are outside Nigeria. They may use your data only to provide their service to us, and we choose providers that protect it. Before we use any new provider, such as for email or text messages, we will update this notice.</p>
+      <p>These companies are outside Nigeria. They may use your data only to provide their service to us, and we choose providers that protect it. Before we use any new provider, such as for text messages, we will update this notice.</p>
     </Section>
   </>;
 }

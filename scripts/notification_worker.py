@@ -15,9 +15,9 @@ sys.path.insert(0, str(WORKSPACE / "backend"))
 from app.core.config import Settings
 from app.core.database import migration_heads
 from app.services import notice
-from app.services.local_mail import LocalMailbox
 from app.services.local_sms import LocalSmsMailbox
 from app.services.local_staff import assert_owned_service_database
+from app.services.smtp_mail import mailbox_for
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -58,7 +58,7 @@ async def run(arguments):
             print("Local notification worker target verified; nothing delivered.")
             return
         factory = async_sessionmaker(engine, expire_on_commit=False)
-        mailbox, sms_mailbox = LocalMailbox(settings), LocalSmsMailbox(settings)
+        mailbox, sms_mailbox = mailbox_for(settings), LocalSmsMailbox(settings)
         while True:
             try:
                 queued = await notice.queue_reminders(factory)

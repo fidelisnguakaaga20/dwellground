@@ -24,7 +24,7 @@ from pathlib import Path
 WORKSPACE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WORKSPACE / "scripts"))
 
-import offsite_backup  # noqa: E402
+import offsite_backup
 
 SERVER = "ops@178.62.31.93"
 SSH_KEY = Path.home() / ".ssh" / "dwellground"

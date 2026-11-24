@@ -14,9 +14,9 @@ from app.core.config import Settings
 from app.core.database import create_database_engine
 from app.core.mfa_security import cipher
 from app.models.auth import STAFF_ROLES
-from app.services.local_mail import LocalMailbox
 from app.services.local_staff import assert_owned_staff_database
 from app.services.mfa import provision_staff
+from app.services.smtp_mail import mailbox_for
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -45,7 +45,7 @@ async def run(arguments) -> None:
                 password=password,
                 role=arguments.role,
             )
-            mailbox = LocalMailbox(settings)
+            mailbox = mailbox_for(settings)
             mailbox.directory = WORKSPACE / ".local/staff-invites"
             await to_thread.run_sync(
                 mailbox._write,

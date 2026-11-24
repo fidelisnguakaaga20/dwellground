@@ -43,7 +43,7 @@ Not collected: date of birth, NIN, BVN, bank or card details, location tracking,
 | DigitalOcean | The server: database, photos, documents, nightly snapshots | London, United Kingdom | In use |
 | Cloudflare | Carries all web traffic (sees IP addresses and requests) | Global network, United States company | In use |
 | Google | Sign-in only, if the person chooses it | United States company | Built, switched off |
-| Email provider | Sign-in and notice emails | Not chosen | **[Founder]** |
+| Brevo | Sign-in and notice emails (sees email addresses and messages) | France (EU) | Chosen, free plan (decision 196) |
 | SMS provider | Phone verification codes | Not chosen | **[Founder]** |
 | Virus scanner for uploads | Checks uploaded files | Not chosen | **[Founder]** |
 
