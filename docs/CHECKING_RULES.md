@@ -1,6 +1,6 @@
 # DWELLGROUND checking rules (proposal for the founder, 24 November 2026)
 
-**Status: proposed, not approved.** When the founder approves, these rules are entered in the app as the pilot decision (F19) and the evidence policy (F20). Until then no house is published.
+**Status: superseded for publication by SRS-A-003 (25 November 2026).** Owners now list their own houses instantly (decision 204). These checks are kept only as the basis for a later, optional "Checked" badge, which needs a new founder decision.
 
 ## 1. Where and what
 

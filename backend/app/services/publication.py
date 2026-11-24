@@ -11,6 +11,7 @@ from app.models.availability import RentalAvailability
 from app.models.geography import PropertyLocation
 from app.models.listing_details import ListingDetails
 from app.models.media import MediaJob
+from app.models.owner_listing import OwnerListing
 from app.models.photo import PropertyPhoto
 from app.models.property import Property
 from app.models.publication import ListingPublication, ListingPublicationEvent
@@ -210,8 +211,20 @@ async def latest(database, property_id, lock=False):
 
 
 async def current_status(database, parent, timestamp=None):
-    """Owner-visible state; safe to compute without the synthetic switch."""
+    """Owner-visible state; safe to compute without the synthetic switch.
+
+    An owner-published listing (SRS-A-003) is decided by its own requirements; the event
+    is then None, because no administrator approved it.
+    """
     timestamp = timestamp or now()
+    head = await database.get(OwnerListing, parent.id)
+    if head is not None:
+        from app.services import owner_listing
+
+        reasons = await owner_listing.reasons(database, parent, head, timestamp)
+        if head.state == "removed":
+            return "suspended", ["suspended"], None
+        return ("not_published" if reasons else "published"), reasons, None
     try:
         _, event = await latest(database, parent.id)
     except HTTPException:
@@ -228,6 +241,9 @@ async def current_status(database, parent, timestamp=None):
 async def owner_status(database, parent):
     timestamp = now()
     state, reasons, event = await current_status(database, parent, timestamp)
+    if await database.get(OwnerListing, parent.id) is not None:
+        # Owner-published listings explain themselves through /listing (SRS-A-003).
+        reasons = ["suspended"] if state == "suspended" else []
     return PublicationStatus(
         property_id=parent.id,
         state=state,
@@ -350,7 +366,16 @@ async def decide(database, actor, property_id, payload, settings):
 
 
 async def suspend(database, actor_id, property_id, reason, settings):
-    """Appends a suspension to an approved listing; used by report moderation (F27)."""
+    """Appends a suspension to an approved listing; used by report moderation (F27).
+
+    An owner-published listing (SRS-A-003) is removed instead; that needs no synthetic
+    switch, because it only hides a listing.
+    """
+    if await database.get(OwnerListing, property_id) is not None:
+        from app.services import owner_listing
+
+        await owner_listing.remove(database, actor_id, property_id, reason)
+        return
     await enabled(database, settings)
     head, last = await latest(database, property_id, lock=True)
     if not (last and last.action == "approved"):

@@ -280,7 +280,7 @@ async def test_nonempty_raster_receipt_original_derivative_orphan_restoration(
         )
         media_recovery.seal_snapshot(destination)
         media_recovery.verify_snapshot(destination)
-        assert result["restored_tables"] == 96 and result["restored_media_files"] == 3
+        assert result["restored_tables"] == 98 and result["restored_media_files"] == 3
         assert result["preserved_orphan_files"] == 1 and result["row_fingerprints_match"]
         assert (
             result["restored_media_references_match"]

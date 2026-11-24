@@ -41,6 +41,7 @@ from app.models.geography import GeographyNode, PropertyLocation, PropertyLocati
 from app.models.listing_details import ListingDetails, ListingDetailsEvent
 from app.models.media import MediaJob
 from app.models.notice import Notice, NoticeDelivery, NotificationPreference
+from app.models.owner_listing import OwnerListing, OwnerListingEvent
 from app.models.photo import PhotoEvent, PropertyPhoto
 from app.models.pilot import PilotHead, PilotRevision
 from app.models.property import LandlordActivation, Property, PropertyEvent
@@ -158,6 +159,8 @@ __all__ = [
     "RentalEvent",
     "PropertyPhoto",
     "PhotoEvent",
+    "OwnerListing",
+    "OwnerListingEvent",
     "MediaJob",
     "RentalAvailability",
     "AvailabilityEvent",

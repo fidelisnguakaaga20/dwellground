@@ -240,7 +240,7 @@ function CaseCard({ item, busy, act }: { item: Case; busy: boolean; act: (item: 
       {item.state === "open" && <button type="button" onClick={() => act(item, "claim", {})} disabled={busy} className={`mt-3 ${primary}`}>Take this case</button>}
       {item.state === "reviewing" && !item.assigned_to_me && <p className="mt-3">Another administrator is handling this case.</p>}
       {handling && <div className="mt-3 space-y-3">
-        {item.publication_state === "published" && <div className="flex flex-wrap gap-3">
+        {(item.publication_state === "published" || item.publication_state === "not_published") && <div className="flex flex-wrap gap-3">
           <button type="button" onClick={() => act(item, "suspend-listing", { reason: "report_under_review" })} disabled={busy} className="rounded-lg border border-red-300 px-4 py-2 text-red-900 disabled:opacity-60">Suspend listing while reviewing</button>
           <button type="button" onClick={() => act(item, "suspend-listing", { reason: "policy_breach" })} disabled={busy} className="rounded-lg border border-red-300 px-4 py-2 text-red-900 disabled:opacity-60">Suspend listing for a policy breach</button>
         </div>}

@@ -18,20 +18,20 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 export function TermsOfUse() {
   return <>
     <h1 className="text-2xl font-semibold">Terms of use</h1>
-    <p className="mt-2 text-sm text-stone-600">Last updated 23 November 2026</p>
+    <p className="mt-2 text-sm text-stone-600">Last updated 25 November 2026</p>
     <p className="mt-4 text-sm leading-relaxed">By creating an account or using DWELLGROUND you agree to these terms. Please read them with our <Link href="/privacy" className={link}>privacy notice</Link>.</p>
     <Part id="who" title="Who we are">
       <p>DWELLGROUND is run by {CONTROLLER} (business name number {CONTROLLER_NUMBER}), {CONTROLLER_ADDRESS}. Contact: <a href={`mailto:${PRIVACY_EMAIL}`} className={link}>{PRIVACY_EMAIL}</a>.</p>
     </Part>
     <Part id="what" title="What DWELLGROUND does">
       <p>DWELLGROUND helps renters find homes and contact owners directly, and shares reviewed notes about areas. We are not the landlord, an agent or a party to any rental agreement.</p>
-      <p>We check listings before they are shown. Checks lower the risk but cannot guarantee a home, its owner or its condition. Always view a home and confirm who owns it before you pay anything. DWELLGROUND does not take payments.</p>
+      <p>Owners list their own homes. A listing marked &ldquo;Not checked yet&rdquo; has not been checked by us, and any check we do lowers the risk but cannot guarantee a home, its owner or its condition. Always view a home and confirm who owns it before you pay anything. DWELLGROUND does not take payments.</p>
     </Part>
     <Part id="account" title="Your account">
       <p>You must be 18 or over. Give true details, keep one account, and keep your password and sign-in codes private. You are responsible for what happens in your account.</p>
     </Part>
     <Part id="owners" title="If you list a home">
-      <p>List only homes you have the right to rent out. Keep the details, prices, charges and availability true and up to date, and show every charge a renter must pay. Use only photos you took or have permission to use.</p>
+      <p>List only homes you own or have the right to rent out; you confirm this each time you list. Fake listings are removed and the account is banned. Keep the details, prices, charges and availability true and up to date, and show every charge a renter must pay. Use only photos you took or have permission to use.</p>
     </Part>
     <Part id="not-allowed" title="Not allowed">
       <ul className="list-disc space-y-1 pl-5">

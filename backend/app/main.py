@@ -30,6 +30,7 @@ from app.api.lifecycle import router as lifecycle_router
 from app.api.listing_details import router as listing_details_router
 from app.api.mfa import router as mfa_router
 from app.api.notice import router as notice_router
+from app.api.owner_listing import router as owner_listing_router
 from app.api.phone import router as phone_router
 from app.api.photo import router as photo_router
 from app.api.pilot import router as pilot_router
@@ -131,6 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(finding_review_router, prefix="/api/v1")
     application.include_router(compensation_router, prefix="/api/v1")
     application.include_router(publication_router, prefix="/api/v1")
+    application.include_router(owner_listing_router, prefix="/api/v1")
     application.include_router(public_listing_router, prefix="/api/v1")
     application.include_router(enquiry_router, prefix="/api/v1")
     application.include_router(viewing_router, prefix="/api/v1")

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { GoogleSignIn } from "@/features/auth/google";
 
 const choices = [
-  { title: "Rent a home", text: "Search checked rentals and contact owners.", href: "/listings", action: "Browse rentals" },
-  { title: "List my house for rent", text: "We check it before renters can see it.", href: "/register?for=landlord", action: "Start listing" },
+  { title: "Rent a home", text: "Search rentals and contact owners directly.", href: "/listings", action: "Browse rentals" },
+  { title: "List my house for rent", text: "List it in minutes. No agent, no fee.", href: "/register?for=landlord", action: "Start listing" },
   { title: "Learn about an area", text: "Reviewed notes on Abuja neighborhoods.", href: "/areas", action: "Explore areas" },
 ];
 
@@ -18,7 +18,7 @@ export default function HomePage() {
         Rent direct.
       </h1>
       <p className="mt-2 max-w-lg text-sm leading-relaxed text-stone-600 sm:text-base">
-        Explore Abuja neighborhoods and connect with property owners. Rentals appear only after their checks are complete.
+        Explore Abuja neighborhoods and connect with property owners. No agency fees.
       </p>
 
       <h2 className="mt-4 text-base font-semibold">What would you like to do?</h2>

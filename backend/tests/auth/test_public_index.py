@@ -49,7 +49,6 @@ NOT_FEEDING = {
     "external_identities",
     "google_attempts",
     "viewings",
-    "user_reports",
     "rental_outcomes",
     "account_closure_requests",
     "account_lifecycle_events",

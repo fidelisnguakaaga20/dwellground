@@ -1274,6 +1274,49 @@ test("home page offers Google sign-in under Create account when Google is on", a
   expect(button!.y + button!.height).toBeLessThanOrEqual(menu!.y);
 });
 
+test("owners list a ready house through the honesty pop-up and can take it down (SRS-A-003)", async ({ page }) => {
+  // The listing rules are covered by the backend tests; the answers are stood in for here.
+  const id = "11111111-2222-4333-8444-555555555555";
+  const checks = ["Active account with a confirmed email", "Confirmed phone number", "At least one photo"].map((label, index) => ({ key: `k${index}`, label, status: "complete", issues: [] }));
+  const base = { property_id: id, reasons: [], checks, declaration: "I confirm this is my house, or I am allowed to rent it out, and that the details are true. I understand that fake listings are removed and the account is banned.", listed_at: null, removed_reason: null, server_time: "2026-11-24T10:00:00Z" };
+  const ready = { ...base, version: 0, state: "not_listed", published: false, can_publish: true, can_unpublish: false };
+  const listed = { ...base, version: 1, state: "listed", published: true, can_publish: false, can_unpublish: true, listed_at: "2026-11-24T10:00:00Z" };
+  const unlisted = { ...base, version: 2, state: "unlisted", published: false, can_publish: true, can_unpublish: false };
+  let current: object = ready;
+  const bodies: unknown[] = [];
+  await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ json: { csrf_token: "stand-in" } }));
+  await page.route(`**/api/v1/landlord/properties/${id}/listing**`, async (route) => {
+    const url = route.request().url();
+    if (route.request().method() === "POST") {
+      bodies.push(route.request().postDataJSON());
+      current = url.endsWith("/publish") ? listed : unlisted;
+    }
+    await route.fulfill({ json: current });
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/landlord/properties/${id}/publish`);
+  await expect(page.getByRole("heading", { name: "List your house", exact: true })).toBeVisible();
+  await expect(page.getByText("Everything is ready")).toBeVisible();
+  await page.getByRole("button", { name: "List my house", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Before you list" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText(/fake listings are removed and the account is banned/)).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: "List my house now" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(bodies).toEqual([]);
+  await page.getByRole("button", { name: "List my house", exact: true }).click();
+  await dialog.getByLabel("I confirm").check();
+  await confirm.click();
+  await expect(page.getByRole("status").filter({ hasText: "Your house is listed. Tenants can see it now." })).toBeVisible();
+  await expect(page.getByTestId("listing-status")).toContainText("Listed. Tenants can see your house.");
+  expect(bodies).toEqual([{ expected_version: 0, confirmed: true }]);
+  await page.getByRole("button", { name: "Take my house off DWELLGROUND" }).click();
+  await expect(page.getByTestId("listing-status")).toContainText("Not listed yet.");
+  expect(bodies.at(-1)).toEqual({ expected_version: 1 });
+});
+
 test("sign-up fits one small phone screen above the bottom menu", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/register");
@@ -2055,7 +2098,7 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(visitor).toHaveURL(/min_bedrooms=2.*max_move_in=3000000/);
     await expect(visitor.getByText("No published rentals match these filters.", { exact: false })).toBeVisible();
     await visitor.goto("/listings?area=00000000-0000-4000-8000-000000000000");
-    await expect(visitor.getByText("DWELLGROUND does not cover this area yet", { exact: false })).toBeVisible();
+    await expect(visitor.getByText("DWELLGROUND is not open in this area yet", { exact: false })).toBeVisible();
     expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const savedShell = await visitor.goto("/account/saved-listings");
     expect(savedShell?.headers()["cache-control"]).toContain("no-store");

@@ -30,6 +30,7 @@ const charges = { caution_deposit: "Caution deposit", service: "Service charge",
 const checks = { identity: "Identity reviewed", letting_authority: "Letting authority reviewed", photo_location: "Photos and location checked", property_visit: "Property visited" };
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DISCLAIMER = "Checks describe specific reviews on the dates shown. They do not guarantee legal title, ownership, safety or freedom from fraud.";
+const SAFETY = "Never pay any money before you have seen the house and met the owner.";
 
 function month(value: string) { const [year, number] = value.split("-"); return `${months[Number(number) - 1]} ${year}`; }
 function day(value: string) { return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
@@ -69,7 +70,7 @@ export function ListingCard({ item }: { item: Summary }) {
         <p>{rent(item.rent_amount_kobo, item.rent_period)}{item.rent_period === "month" && item.annual_equivalent_rent_kobo !== null && <span className="text-stone-600"> ({formatNaira(item.annual_equivalent_rent_kobo)} a year)</span>}</p>
         <p className="text-stone-600">Move-in total {item.total_mandatory_move_in_kobo === null ? "not complete" : formatNaira(item.total_mandatory_move_in_kobo)}</p>
         <p className="text-stone-600">{[item.furnishing && furnishings[item.furnishing], item.available_from && `Available from ${day(item.available_from)}`].filter(Boolean).join(" · ")}</p>
-        <p className="text-stone-600">{item.checks.length} of 4 checks complete{checked ? `, latest ${month(checked)}` : ""} · Availability confirmed {day(item.availability_confirmed_on)}</p>
+        <p className="text-stone-600">{item.checks.length === 0 ? "Not checked yet" : `${item.checks.length} of 4 checks complete${checked ? `, latest ${month(checked)}` : ""}`} · Availability confirmed {day(item.availability_confirmed_on)}</p>
       </div>
     </Link>
   );
@@ -160,12 +161,12 @@ export function ListingList({ query }: { query: Query }) {
   return (
     <Frame>
       <h1 className="mt-8 text-3xl font-semibold tracking-tight">Rentals</h1>
-      <p className="mt-3 text-stone-600">Each listing appears only while its owner checks, visit and availability are current. {DISCLAIMER}</p>
+      <p className="mt-3 text-stone-600">Owners list their own houses. A listing marked &ldquo;Not checked yet&rdquo; has not been checked by DWELLGROUND. {SAFETY}</p>
       <Filters key={search} query={query} areas={areas} />
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
       {!problem && result === null && <p role="status" className="mt-6">Loading listings…</p>}
-      {result && !result.area_supported && <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">DWELLGROUND does not cover this area yet, so it has no checked rentals there. We do not show other areas in its place.</p>}
-      {result?.area_supported && result.items.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">{filtered ? "No published rentals match these filters. Try a higher budget or fewer filters." : "No rentals are published yet. Listings appear here only after every check is complete."}</p>}
+      {result && !result.area_supported && <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">DWELLGROUND is not open in this area yet, so it has no rentals there. We do not show other areas in its place.</p>}
+      {result?.area_supported && result.items.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">{filtered ? "No published rentals match these filters. Try a higher budget or fewer filters." : "No rentals are published yet. New houses appear here as soon as their owners list them."}</p>}
       {result && !result.complete && <p role="status" className="mt-6 text-sm text-stone-600">Results may be incomplete. Choose an area or add filters to narrow the search.</p>}
       <ul className="mt-6 grid gap-4 sm:grid-cols-2">
         {result?.items.map(item => <li key={item.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><ListingCard item={item} /></li>)}
@@ -258,12 +259,18 @@ export function ListingDetail({ listingId, initial = null }: { listingId: string
           <SaveButton listingId={listing.id} />
         </header>
         {listing.photo_ids.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{listing.photo_ids.map((photo, index) => <Photo key={photo} src={`/api/v1/listings/${listing.id}/photos/${photo}`} alt={`Photo ${index + 1} of ${listing.photo_ids.length}`} className="aspect-[4/3] w-full rounded-xl bg-stone-100 object-cover" />)}</div>}
-        <section aria-labelledby="checks-heading" className="rounded-2xl bg-emerald-50 p-5 text-sm">
+        {listing.checks.length === 0 ? <section aria-labelledby="checks-heading" className="rounded-2xl bg-amber-50 p-5 text-sm text-amber-950">
+          <h2 id="checks-heading" className="text-lg font-semibold">Not checked yet</h2>
+          <p className="mt-2">The owner listed this house and confirmed it is theirs to rent. DWELLGROUND has not checked it.</p>
+          <p className="mt-2">Availability confirmed: {day(listing.availability_confirmed_on)}</p>
+          <p className="mt-3 font-medium">{SAFETY} If anything feels wrong, report this listing below.</p>
+        </section> : <section aria-labelledby="checks-heading" className="rounded-2xl bg-emerald-50 p-5 text-sm">
           <h2 id="checks-heading" className="text-lg font-semibold">Completed checks</h2>
           <ul className="mt-3 space-y-1">{listing.checks.map(check => <li key={check.category}>{checks[check.category]}: {month(check.checked_month)}</li>)}
             <li>Availability confirmed: {day(listing.availability_confirmed_on)}</li></ul>
           <p className="mt-3 text-stone-700">{DISCLAIMER}</p>
-        </section>
+          <p className="mt-2 font-medium">{SAFETY}</p>
+        </section>}
         <ContactPanel listingId={listing.id} options={listing.contact_options} addressShared={listing.viewing_address_shared} />
         <ListingReport listingId={listing.id} />
         <section aria-labelledby="costs-heading">

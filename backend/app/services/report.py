@@ -366,6 +366,11 @@ async def resolve(database, actor: User, report_id, payload) -> CaseView:
     row.state, row.resolution = "resolved", payload.resolution
     report_event(database, row, actor.id, "resolved", moment, detail=payload.resolution, note=note)
     await database.flush()
+    if payload.resolution != "action_taken":
+        # An owner-published listing hidden while this was reviewed comes back (SRS-A-003).
+        from app.services import owner_listing
+
+        await owner_listing.restore(database, actor.id, row.property_id)
     await notice.notify(database, row.reporter_id, "report_closed", "/account/reports")
     return await case_view(database, row, actor)
 

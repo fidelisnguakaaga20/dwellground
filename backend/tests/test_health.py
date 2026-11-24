@@ -118,6 +118,9 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/publication-decisions/{property_id}",
         "/api/v1/auth/publication-decisions/{property_id}/decide",
         "/api/v1/landlord/properties/{property_id}/publication",
+        "/api/v1/landlord/properties/{property_id}/listing",
+        "/api/v1/landlord/properties/{property_id}/listing/publish",
+        "/api/v1/landlord/properties/{property_id}/listing/unpublish",
         "/api/v1/landlord/properties/{property_id}/field-visit",
         "/api/v1/auth/verification-assignments/verifiers",
         "/api/v1/auth/verification-assignments/{property_id}",
@@ -258,6 +261,11 @@ async def test_api_exposes_only_authorized_operations() -> None:
     assert set(schema["paths"][decisions + "/decide"]) == {"post"}
     owner_publication = "/api/v1/landlord/properties/{property_id}/publication"
     assert set(schema["paths"][owner_publication]) == {"get"}
+    # SRS-A-003: owners list and unlist their own houses.
+    owner_listing = "/api/v1/landlord/properties/{property_id}/listing"
+    assert set(schema["paths"][owner_listing]) == {"get"}
+    for action in ("publish", "unpublish"):
+        assert set(schema["paths"][f"{owner_listing}/{action}"]) == {"post"}
     for path in ("", "/saved", "/{property_id}", "/{property_id}/photos/{photo_id}"):
         assert set(schema["paths"]["/api/v1/listings" + path]) == {"get"}
     assert set(schema["paths"]["/api/v1/listings/{property_id}/saved"]) == {"put", "delete"}

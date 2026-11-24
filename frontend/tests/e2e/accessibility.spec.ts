@@ -19,7 +19,7 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PUBLIC = ["/", "/listings", `/listings/${unknown}`, "/areas", `/areas/${unknown}`, "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/install", "/privacy", "/terms", "/reopen", "/staff-setup", "/test-email-help"];
 const PERSONAL = ["/account", "/account/security", "/account/notifications", "/account/privacy", "/account/closure", "/verify-phone"];
 const TENANT = ["/account/saved-listings", "/account/enquiries", `/account/enquiries/${unknown}`, "/account/viewings", `/account/viewings/${unknown}`, "/account/reports", "/account/landlord"];
-const LANDLORD = (id: string) => ["/landlord/properties", ...["availability", "costs", "details", "evidence", "field-visit", "location", "photos", "review", "visit-photos"].map((part) => `/landlord/properties/${id}/${part}`)];
+const LANDLORD = (id: string) => ["/landlord/properties", ...["availability", "costs", "details", "evidence", "field-visit", "location", "photos", "publish", "review", "visit-photos"].map((part) => `/landlord/properties/${id}/${part}`)];
 const STAFF = (id: string) => [
   "/account/administration", "/account/area-assignments", "/account/area-correction-reviews", "/account/area-corrections", "/account/area-observations", "/account/area-reviews",
   "/account/evidence-policy", "/account/geography", "/account/listing-reviews", "/account/moderation", "/account/notice-deliveries", "/account/pilot", "/account/staff", "/account/verification-assignments",

@@ -1,6 +1,13 @@
 # DWELLGROUND progress tracker
 
-Last updated: 24 November 2026 (Africa/Lagos).
+Last updated: 25 November 2026 (Africa/Lagos).
+
+## Instant listing, photo checking and live areas (SRS-A-003, decisions 201-205)
+
+- Decision 201: plain message for real phone numbers (text messages still need a paid provider).
+- Decision 202: free ClamAV photo checker on the live server (loopback only); `live_test.py scanner on` verified a clean file passes and the EICAR test file is refused with the live settings.
+- Decisions 203-205: checking-rules proposal, then SRS-A-003 instant listing (owners publish after an honesty pop-up; "Not checked yet" label; hidden after reports from three people; staff removal), migration 0048 (98 tables), and `live_test.py areas EMAIL` to open Dawaki and Gwarinpa.
+- Verified by the quick check: 87 + 187 related database cases (two groups, including the 6 new owner-listing cases, migration round trip/drift and every restore drill at 98 tables), 50 non-database cases (route list updated), Ruff, lint/types/build, secret scan and all 38 browser journeys (one journey's expected wording was updated and rerun). Full release check not rerun.
 
 ## Google sign-in, privacy notice and terms (decisions 192-194)
 

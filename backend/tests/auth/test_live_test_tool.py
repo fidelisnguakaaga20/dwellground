@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -198,3 +199,32 @@ def test_new_settings_start_with_photo_checking_off():
     script = tool()
     values = script.env_values(script.env_update("", APP, OWNER))
     assert values["DWELLGROUND_MEDIA_SCANNER"] == "unconfigured"
+
+
+async def test_open_areas_records_dawaki_and_gwarinpa_once_per_run(auth_env):
+    # Decision 205: the founder's privileged administrator opens the two pilot areas.
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.models.geography import GeographyNode
+    from app.services import pilot
+    from tests.auth.test_lifecycle import administrator
+
+    script = tool()
+    async with auth_env.client() as staff, auth_env.client() as other:
+        founder = "founder-admin@example.com"
+        await administrator(auth_env, staff, founder, "privileged_administrator")
+        await administrator(auth_env, other, "plain-admin@example.com")
+    for email in ("plain-admin@example.com", "nobody@example.com"):
+        async with AsyncSession(auth_env.engine) as database, database.begin():
+            with pytest.raises(ValueError, match="privileged administrator"):
+                await script.open_areas(database, email)
+    for expected in (1, 2):
+        async with AsyncSession(auth_env.engine) as database, database.begin():
+            assert await script.open_areas(database, "Founder-Admin@example.com") == expected
+    async with AsyncSession(auth_env.engine) as database:
+        labels = sorted((await database.scalars(select(GeographyNode.label))).all())
+        decision = pilot.values(await pilot.current(database))
+    assert labels == ["Dawaki", "Federal Capital Territory", "Gwarinpa", "Nigeria"]
+    assert len(decision.neighborhood_ids) == 2 and decision.include_localities
+    assert set(decision.property_types) == {"self_contained", "flat", "house"}
+    assert pilot.effective(decision, datetime.now(UTC)) == "approved"

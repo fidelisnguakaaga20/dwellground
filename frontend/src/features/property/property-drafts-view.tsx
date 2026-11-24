@@ -121,11 +121,10 @@ export function PropertyDraftsView() {
       {editing && <section className="mt-8 border-t border-stone-200 pt-6" aria-label="Draft editor">
         <h2 className="text-xl font-semibold">{selected ? (readOnly ? "Archived property draft" : "Edit property draft") : "New property draft"}</h2>
         {selected && <><p className="mt-2 break-all text-xs text-stone-600">Reference: {selected.id} · Version {selected.version}</p><button disabled={busy} onClick={() => void open(selected.id)} className="mt-3 text-sm underline">Reload selected draft</button></>}
+        {selected && <Link href={`/landlord/properties/${selected.id}/publish`} className="mt-4 block font-medium text-emerald-900 underline">List this house</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/costs`} className="mt-4 block text-sm text-emerald-900 underline">Rental terms and costs</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/photos`} className="mt-4 block text-sm text-emerald-900 underline">Property photos</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/availability`} className="mt-4 block text-sm text-emerald-900 underline">Rental availability</Link>}
-        {selected && <Link href={`/landlord/properties/${selected.id}/review`} className="mt-4 block text-sm text-emerald-900 underline">Review checklist</Link>}
-        {selected && <Link href={`/landlord/properties/${selected.id}/evidence`} className="mt-4 block text-sm text-emerald-900 underline">Evidence status</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/details`} className="mt-4 block text-sm text-emerald-900 underline">Amenities and sharing choices</Link>}
         {selected && <Link href={`/landlord/properties/${selected.id}/location`} className="mt-4 block text-sm text-emerald-900 underline">Property area</Link>}
         <form onSubmit={(event) => void save(event)} className="mt-5 space-y-5" aria-busy={busy}>

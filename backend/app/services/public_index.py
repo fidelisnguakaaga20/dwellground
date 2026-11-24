@@ -21,9 +21,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.models.geography import GeographyNode, PropertyLocation
+from app.models.owner_listing import OwnerListing
 from app.models.property import Property
 from app.models.public_index import PublicListingChange, PublicListingRow
-from app.services import public_listing, publication
+from app.services import owner_listing, public_listing, publication
 
 logger = logging.getLogger("dwellground.public_index")
 # Advisory lock namespace for listing re-checks (any fixed 32-bit number unused elsewhere).
@@ -40,12 +41,20 @@ async def checked(database, property_id, timestamp):
     parent = await database.get(Property, property_id)
     if parent is None:
         return None
+    head = await database.get(OwnerListing, property_id)
     try:
-        _, reasons, event = await publication.current_status(database, parent, timestamp)
+        if head is not None:
+            # Owner-published (SRS-A-003): its own requirements, no approval event.
+            reasons = await owner_listing.reasons(database, parent, head, timestamp)
+            event = None
+        else:
+            _, reasons, event = await publication.current_status(database, parent, timestamp)
     except HTTPException:
         return None
     # Coverage is applied live by every read, so a pilot change needs no re-check.
-    if event is None or event.action != "approved" or not set(reasons) <= {"coverage"}:
+    if not set(reasons) <= {"coverage"} or (
+        head is None and (event is None or event.action != "approved")
+    ):
         return None
     location = await database.get(PropertyLocation, parent.id)
     node = (
@@ -56,11 +65,15 @@ async def checked(database, property_id, timestamp):
     if node is None:
         return None
     try:
-        listing, deadline = await public_listing.assemble(database, parent, event)
+        listing, deadline = (
+            await public_listing.assemble_owner(database, parent)
+            if head is not None
+            else await public_listing.assemble(database, parent, event)
+        )
     except HTTPException, ValidationError:
         return None
     return {
-        "publication_version": event.version,
+        "publication_version": head.version if head is not None else event.version,
         "location_node_id": node.id,
         "location_kind": node.kind,
         "location_parent_id": node.parent_id,
@@ -70,7 +83,7 @@ async def checked(database, property_id, timestamp):
         "annual_rent_kobo": listing.costs.annual_equivalent_rent_kobo,
         "move_in_kobo": listing.costs.total_mandatory_move_in_kobo,
         "available_from": listing.available_from,
-        "approved_at": event.created_at,
+        "approved_at": head.listed_at if head is not None else event.created_at,
         "listing": listing.model_dump(mode="json"),
         "valid_until": deadline,
     }

@@ -24,6 +24,8 @@
   signup open|closed   Open or close public sign-up (needs real email to open).
   scanner on|off       Turn real photo checking on, only after loopback ClamAV passes an
                ordinary file and refuses the standard test virus, or turn it off.
+  areas EMAIL  Open Dawaki and Gwarinpa (FCT) for listing, recorded as the pilot decision
+               by that privileged administrator for one year (SRS-A-003, decision 205).
 
 Made-up example.org addresses only: no real personal data. Nothing is exposed; starting
 a tunnel is the founder's decision. Prints counts and paths, never secrets.
@@ -38,7 +40,8 @@ import re
 import secrets
 import subprocess
 import sys
-from datetime import UTC, datetime
+import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
@@ -464,6 +467,91 @@ async def reset_tester(database, email):
     return password
 
 
+OPEN_AREAS = ("Dawaki", "Gwarinpa")
+PLACES = uuid.UUID("5d1f0c2e-9a4b-4c1e-8f3a-6b2d7e9c0a14")
+
+
+def place(kind, label, parent=None):
+    """The same id on every run, so opening areas twice adds nothing twice."""
+    from app.schemas.geography import NodeCreate
+
+    identity = uuid.uuid5(PLACES, f"{kind}:{label}")
+    return NodeCreate(request_id=identity, parent_id=parent, kind=kind, label=label)
+
+
+async def open_areas(database, email):
+    """Record Dawaki and Gwarinpa as open for listing, as the named administrator."""
+    from app.models.pilot import PilotHead
+    from app.schemas.pilot import PilotSave
+    from app.services import pilot
+    from app.services.geography import create_node
+
+    actor = await database.scalar(
+        select(User).where(User.email == email.strip().lower())
+    )
+    roles = (
+        set(
+            await database.scalars(
+                select(UserRole.role).where(UserRole.user_id == actor.id)
+            )
+        )
+        if actor
+        else set()
+    )
+    if (
+        actor is None
+        or actor.status != "active"
+        or roles != {"privileged_administrator"}
+    ):
+        raise ValueError(
+            "Give the email of an active, sole-role privileged administrator."
+        )
+    moment = datetime.now(UTC)
+    country = await create_node(database, actor, place("country", "Nigeria"), moment)
+    region = await create_node(
+        database,
+        actor,
+        place("region", "Federal Capital Territory", country.id),
+        moment,
+    )
+    areas = [
+        (
+            await create_node(
+                database, actor, place("neighborhood", label, region.id), moment
+            )
+        ).id
+        for label in OPEN_AREAS
+    ]
+    head = await database.get(PilotHead, 1)
+    decision = PilotSave(
+        expected_version=head.version if head else 0,
+        state="approved",
+        region_id=region.id,
+        neighborhood_ids=areas,
+        include_localities=True,
+        property_types=["self_contained", "flat", "house"],
+        information_categories=[
+            "road_access",
+            "transport",
+            "amenities",
+            "water",
+            "electricity",
+            "drainage",
+            "commuting",
+        ],
+        coverage_reference="SRS-A-003-DAWAKI-GWARINPA",
+        verification_reference="SRS-A-003-OWNER-LISTING",
+        responsibility_reference="FOUNDER-ADMINISTRATOR",
+        privacy_reference="PRIVACY-NOTICE",
+        fct_confirmed=True,
+        operating_decision_confirmed=True,
+        valid_from=moment,
+        valid_until=moment + timedelta(days=365),
+    )
+    saved_decision = await pilot.save(database, actor, decision)
+    return saved_decision.version
+
+
 async def with_database(step, path=ENV):
     """Account steps connect as the schema owner and need only setup, not the address."""
     stored = env_values(read_env(path)).get("DWELLGROUND_MIGRATION_DATABASE_URL")
@@ -615,6 +703,7 @@ def main(argv=None):
     commands.add_parser("address").add_argument("url")
     commands.add_parser("signup").add_argument("state", choices=("open", "closed"))
     commands.add_parser("scanner").add_argument("state", choices=("on", "off"))
+    commands.add_parser("areas").add_argument("email")
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
     staff = commands.add_parser("staff")
@@ -643,6 +732,15 @@ def main(argv=None):
         return signup(arguments.state)
     if arguments.command == "scanner":
         return scanner(arguments.state)
+    if arguments.command == "areas":
+        version = asyncio.run(
+            with_database(lambda database: open_areas(database, arguments.email))
+        )
+        print(
+            f"Dawaki and Gwarinpa are open for listing until this time next year "
+            f"(pilot decision {version})."
+        )
+        return 0
     if arguments.command == "check":
         found = problems()
         if found:

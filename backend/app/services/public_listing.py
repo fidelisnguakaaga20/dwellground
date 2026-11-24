@@ -113,15 +113,8 @@ async def assemble(database, parent, event):
     The deadline is the earliest of the availability confirmation's expiry and each
     accepted check's expiry; the pilot decision's end is applied live by reads.
     """
-    from app.services.enquiry import contact_options
-
     offer = await database.get(RentalOffer, event.offer_id)
-    terms = await rental_detail(database, offer)
-    details = await database.get(ListingDetails, parent.id)
-    declaration = await database.get(RentalAvailability, offer.id)
-    if declaration is None or declaration.expires_at is None:
-        raise HTTPException(404, NOT_FOUND)
-    deadlines = [declaration.expires_at]
+    deadlines = []
     checks = []
     for category in publication.CHECKS:
         head = await database.get(VerificationFinding, (parent.id, category))
@@ -130,6 +123,28 @@ async def assemble(database, parent, event):
         checks.append(
             PublicCheck(category=category, checked_month=accepted.created_at.strftime("%Y-%m"))
         )
+    return await build(database, parent, offer, checks, deadlines)
+
+
+async def assemble_owner(database, parent):
+    """The public listing for an owner-published house (SRS-A-003): no checks to show."""
+    from app.services import owner_listing
+
+    offer = await owner_listing.offer_of(database, parent)
+    if offer is None:
+        raise HTTPException(404, NOT_FOUND)
+    return await build(database, parent, offer, [], [])
+
+
+async def build(database, parent, offer, checks, deadlines):
+    from app.services.enquiry import contact_options
+
+    terms = await rental_detail(database, offer)
+    details = await database.get(ListingDetails, parent.id)
+    declaration = await database.get(RentalAvailability, offer.id)
+    if declaration is None or declaration.expires_at is None:
+        raise HTTPException(404, NOT_FOUND)
+    deadlines = [declaration.expires_at, *deadlines]
     listing = PublicListing(
         id=parent.id,
         neighbourhood=await neighbourhood(database, parent),
