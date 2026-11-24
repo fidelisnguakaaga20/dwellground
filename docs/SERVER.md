@@ -1,6 +1,6 @@
 # The always-on live-test server
 
-DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-187). It is reachable at **https://dwellground.com** through a Cloudflare tunnel. Sign-up is closed: only invited, made-up `tester-NN@example.org` accounts work. No real personal data until off-server backups (done, decision 195) and a real email provider are in place; the founder approved real users on 23 November 2026.
+DWELLGROUND's private live test runs on one DigitalOcean server (decisions 186-187). It is reachable at **https://dwellground.com** through a Cloudflare tunnel. Sign-up is open to real people (decision 197) while the Brevo relay is configured; `live_test.py signup closed` closes it. Invited made-up `tester-NN@example.org` accounts still work. No real personal data until off-server backups (done, decision 195) and a real email provider are in place; the founder approved real users on 23 November 2026.
 
 ## What runs where
 

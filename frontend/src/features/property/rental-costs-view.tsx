@@ -99,7 +99,7 @@ export function RentalCostsView({ propertyId }: { propertyId: string }) {
   const costs = offer?.costs;
   return <>
     <h1 className="text-2xl font-semibold">Rental terms and move-in costs</h1>
-    <p className="mt-4 text-sm leading-relaxed">Private draft for {parent?.label ?? "your property"}. Use synthetic amounts. Rent, upfront rent and the total cash required are shown separately. Saving does not publish an offer or collect payment.</p>
+    <p className="mt-4 text-sm leading-relaxed">Private draft for {parent?.label ?? "your property"}. Rent, upfront rent and the total cash required are shown separately. Saving does not publish an offer or collect payment.</p>
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={() => void reload()} className="mt-5 text-sm text-emerald-900 underline disabled:opacity-50">Reload saved costs</button>

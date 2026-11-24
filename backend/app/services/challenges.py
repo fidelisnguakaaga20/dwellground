@@ -9,13 +9,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth_security import new_session_secret, secret_hash
 from app.models.auth import ORDINARY_ROLES, AuthChallenge, User
 from app.services.auth import SessionContext, roles_for
-from app.services.local_mail import synthetic_recipient
 
 INVALID_LINK = "This link is invalid or expired. Request a new one."
 
 
-async def eligible_user(database: AsyncSession, user: User | None) -> bool:
-    if user is None or user.status != "active" or not synthetic_recipient(user.email):
+async def eligible_user(database: AsyncSession, user: User | None, mailbox=None) -> bool:
+    """Active ordinary accounts; when issuing, also one the configured mailbox can reach."""
+    if user is None or user.status != "active":
+        return False
+    if mailbox is not None and not mailbox.can_deliver(user.email):
         return False
     roles = await roles_for(database, user)
     return bool(roles) and set(roles) <= ORDINARY_ROLES

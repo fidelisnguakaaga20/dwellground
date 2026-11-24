@@ -41,7 +41,7 @@ async def request_challenge(payload: EmailInput, request: Request, purpose: str)
             user = await database.scalar(
                 select(User).where(User.email == payload.email).with_for_update()
             )
-            if await eligible_user(database, user) and not (
+            if await eligible_user(database, user, request.app.state.mailbox) and not (
                 purpose == "verify_email" and user.email_verified_at is not None
             ):
                 await issue_challenge(database, request, user, purpose)

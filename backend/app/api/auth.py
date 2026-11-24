@@ -32,7 +32,6 @@ from app.services.auth import (
     source_address,
 )
 from app.services.challenges import issue_challenge
-from app.services.local_mail import synthetic_recipient
 from app.services.mfa import verify_factor
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
@@ -104,7 +103,7 @@ async def register(payload: RegistrationInput, request: Request) -> MessageRespo
         if user_id is not None:
             database.add(UserRole(user_id=user_id, role="tenant"))
             database.add(AuthAuditLog(user_id=user_id, action="registered"))
-            if synthetic_recipient(payload.email):
+            if request.app.state.mailbox.can_deliver(payload.email):
                 user = await database.get(User, user_id)
                 await issue_challenge(database, request, user, "verify_email")
     return MessageResponse(message=REGISTRATION_MESSAGE)

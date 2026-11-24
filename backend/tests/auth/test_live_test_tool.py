@@ -143,3 +143,19 @@ async def test_account_steps_refuse_any_database_but_the_live_test_one(auth_env,
 def test_tester_count_is_bounded():
     with pytest.raises(ValueError, match="between 1 and 50"):
         tool().main(["testers", "0"])
+
+
+def test_signup_opens_only_when_the_settings_would_start(tmp_path, monkeypatch, capsys):
+    # Decision 197: an existing choice is kept on rerun; opening is refused without real email.
+    script = tool()
+    env = tmp_path / "live-test.env"
+    env.write_text("DWELLGROUND_SELF_REGISTRATION=false" + chr(10), encoding="utf-8")
+    monkeypatch.setattr(script, "problems", lambda path: [])
+    assert script.signup("open", env) == 0
+    assert script.env_values(env.read_text())["DWELLGROUND_SELF_REGISTRATION"] == "true"
+    kept = script.env_values(script.env_update(env.read_text(), APP, OWNER))
+    assert kept["DWELLGROUND_SELF_REGISTRATION"] == "true"
+    monkeypatch.setattr(script, "problems", lambda path: ["open sign-up needs real email"])
+    assert script.signup("closed", env) == 1
+    assert script.env_values(env.read_text())["DWELLGROUND_SELF_REGISTRATION"] == "true"
+    assert "not changed" in capsys.readouterr().out

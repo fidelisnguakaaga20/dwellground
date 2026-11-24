@@ -91,7 +91,7 @@ export function PhoneVerificationView() {
         <div className="mt-6 space-y-3 text-sm"><p className="font-medium">Phone verified: {status.verified_phone}</p><p>Changing a verified number is not available yet.</p></div>
       ) : (
         <>
-          <p id="phone-help" className="mt-4 text-sm leading-relaxed text-stone-600">Use a fictional test number from +447700900000 to +447700900999. Codes appear in the local SMS test mailbox. No real SMS is sent.</p>
+          <p id="phone-help" className="mt-4 text-sm leading-relaxed text-stone-600">Confirming a phone by text message is not available yet, so contacting owners will open later. For now only test numbers (+447700900000 to +447700900999) work.</p>
           {status.pending_phone && (
             <form onSubmit={(event) => void submit(event, true)} className="mt-6 space-y-4" aria-busy={busy}>
               <p className="text-sm">Pending number: {status.pending_phone}. The code expires at {new Date(status.expires_at!).toLocaleTimeString()} and has {status.attempts_remaining} attempts remaining.</p>
@@ -100,7 +100,7 @@ export function PhoneVerificationView() {
             </form>
           )}
           <form onSubmit={(event) => void submit(event, false)} className="mt-6 space-y-4 border-t border-stone-200 pt-6" aria-busy={busy}>
-            <label className="block text-sm font-medium">Synthetic phone number<input name="phone" type="tel" autoComplete="off" placeholder="+447700900123" defaultValue={status.pending_phone ?? ""} required maxLength={40} aria-describedby="phone-help" disabled={busy} className={inputStyle} /></label>
+            <label className="block text-sm font-medium">Phone number<input name="phone" type="tel" autoComplete="off" placeholder="+447700900123" defaultValue={status.pending_phone ?? ""} required maxLength={40} aria-describedby="phone-help" disabled={busy} className={inputStyle} /></label>
             <PasswordOrGoogle id="phone-password" goal="phone" name="password" disabled={busy} className={inputStyle} />
             <p className="text-xs text-stone-600">Requesting another code replaces the earlier code. Wait at least 60 seconds between requests.</p>
             <button type="submit" disabled={busy} className={buttonStyle}>{busy ? "Please wait…" : status.pending_phone ? "Request another code" : "Request code"}</button>

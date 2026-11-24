@@ -41,6 +41,9 @@ class LocalMailbox:
         self.directory = BACKEND_DIRECTORY.parent / settings.local_mailbox
         self.origin = settings.auth_link_origin
 
+    def can_deliver(self, email: str) -> bool:
+        return synthetic_recipient(email)
+
     async def deliver(self, email: str, purpose: str, secret: str | None = None) -> None:
         if not synthetic_recipient(email):
             raise ValueError(

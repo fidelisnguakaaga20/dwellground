@@ -128,7 +128,7 @@ export function PropertyPhotosView({ propertyId }: { propertyId: string }) {
   const archived = parent?.state === "archived";
   return <>
     <h1 className="text-2xl font-semibold">Property photos</h1>
-    <p className="mt-4 text-sm leading-relaxed">Private photos for {parent?.label ?? "your property"}. Use synthetic test images only. Private previews appear only after successful scanning and safe processing. Originals are never opened, and no public links are provided.</p>
+    <p className="mt-4 text-sm leading-relaxed">Private photos for {parent?.label ?? "your property"}. Private previews appear only after successful scanning and safe processing. Originals are never opened, and no public links are provided.</p>
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await refresh(); } catch (failure) { failed(failure); } finally { setBusy(false); } }} className="mt-5 text-sm text-emerald-900 underline disabled:opacity-50">Reload saved photos</button>
@@ -136,7 +136,7 @@ export function PropertyPhotosView({ propertyId }: { propertyId: string }) {
       <p data-testid="photo-count" className="mt-5 text-sm">{result.current_count} of {result.limit} current photos</p>
       {!result.scanner_configured && <p className="mt-4 rounded-lg bg-stone-50 p-3 text-sm">Photo processing is waiting for scanner setup. Uploads remain private; previews cannot be created yet.</p>}
       {archived ? <p className="mt-4 text-sm">This property is archived. Photo records are read-only.</p> : <form onSubmit={(event) => void upload(event)} className="mt-6 space-y-4" aria-busy={busy}>
-        <label htmlFor="property-photo" className="block text-sm font-medium">Choose a synthetic photo</label>
+        <label htmlFor="property-photo" className="block text-sm font-medium">Choose a photo</label>
         <input ref={input} id="property-photo" type="file" required accept="image/jpeg,image/png,image/webp" disabled={busy || result.current_count >= result.limit} className="block w-full min-w-0 max-w-full rounded-lg border border-stone-300 p-3 text-sm disabled:opacity-50" onChange={(event) => {
           const selected = event.target.files?.[0] ?? null; retryKey.current = null; setError(""); setNotice("");
           if (selected && (selected.size === 0 || selected.size > 10 * 1024 * 1024)) { clearFile(); setError("Choose an image of at most 10 MiB."); }
@@ -154,7 +154,7 @@ export function PropertyPhotosView({ propertyId }: { propertyId: string }) {
         {!archived && photo.state === "quarantined" && <button disabled={busy} onClick={() => void remove(photo)} className="mt-3 text-red-900 underline disabled:opacity-50" aria-label={`Remove photo ${index + 1}`}>Remove photo</button>}
       </li>)}</ol>
       {result.items.length === 0 && <p className="mt-5 text-sm">No photos uploaded yet.</p>}
-      <p className="mt-6 text-sm leading-relaxed">Removing a photo does not erase retained originals. This local prototype allows 24 lifetime uploads per property and 240 MiB retained per owner. Quarantined or removed photos do not verify a property or approve publication.</p>
+      <p className="mt-6 text-sm leading-relaxed">Removing a photo does not erase retained originals. Each property allows 24 uploads in total, and each owner up to 240 MiB of kept photos. Quarantined or removed photos do not verify a property or approve publication.</p>
     </>}
     <Link href="/landlord/properties" className="mt-8 inline-block text-sm text-emerald-900 underline">Back to my property drafts</Link>
   </>;

@@ -26,7 +26,6 @@ export function RetentionSchedule() {
   }, []);
   return <section aria-labelledby="how-long" className="mt-8">
     <h2 id="how-long" className="text-lg font-semibold">How long we keep your data</h2>
-    <p role="note" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Proposed periods. They have not yet been reviewed under the Nigeria Data Protection Act and may change before real launch.</p>
     <p className="mt-4 text-sm leading-relaxed">We keep each kind of record only as long as it is needed. When a period ends, the record is deleted or stripped of anything that identifies you.</p>
     {problem && <p role="alert" className="mt-4 text-sm text-red-900">{problem}</p>}
     {!items && !problem && <p className="mt-4 text-sm" role="status">Loading…</p>}

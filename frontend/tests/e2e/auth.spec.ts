@@ -1016,7 +1016,7 @@ test("synthetic photos have private processed previews, safe interrupted retries
   const photoPath = `/landlord/properties/${parent.id}/photos`;
   await page.goto(photoPath);
   await expect(page.getByTestId("photo-count")).toHaveText("0 of 12 current photos");
-  const chooser = page.getByLabel("Choose a synthetic photo", { exact: true });
+  const chooser = page.getByLabel("Choose a photo", { exact: true });
   await chooser.setInputFiles({ name: "fake.png", mimeType: "image/png", buffer: Buffer.from("<svg>not a photo</svg>") });
   await page.getByRole("button", { name: "Upload to private quarantine", exact: true }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("valid, single-frame");
@@ -1442,15 +1442,15 @@ test("phone verification requires password, persists failed attempts, and update
   await expect(page.getByRole("status")).toContainText("Email verified");
   await signIn(page, email);
   await page.getByRole("link", { name: "Verify your phone", exact: true }).click();
-  await page.getByLabel("Synthetic phone number").fill("+2348012345678");
+  await page.getByLabel("Phone number", { exact: true }).fill("+2348012345678");
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Request code", exact: true }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("synthetic phone number");
-  await page.getByLabel("Synthetic phone number").fill(phone);
+  await page.getByLabel("Phone number", { exact: true }).fill(phone);
   await page.getByLabel("Current password").fill("Incorrect synthetic passphrase");
   await page.getByRole("button", { name: "Request code", exact: true }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
-  await page.getByLabel("Synthetic phone number").fill(phone);
+  await page.getByLabel("Phone number", { exact: true }).fill(phone);
   await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Request code", exact: true }).click();
   await expect(page.getByLabel("Verification code")).toBeVisible();
@@ -1484,7 +1484,7 @@ test("phone page redirects guests and guides accounts with unverified email", as
   await page.getByRole("link", { name: "Verify your phone", exact: true }).click();
   await expect(page.getByText(/Verify your email first/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Verify email", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Synthetic phone number")).toHaveCount(0);
+  await expect(page.getByLabel("Phone number", { exact: true })).toHaveCount(0);
 });
 
 function authenticatorCode(secret: string) {
@@ -1578,7 +1578,6 @@ test("closure requires password confirmation, closes access on every device and 
     expect(exported.account.email).toBe(email);
     await expect(page.getByRole("status")).toContainText("Your data file has been downloaded");
     await page.getByRole("link", { name: "how long we keep data", exact: true }).click();
-    await expect(page.getByRole("note")).toContainText("Proposed periods");
     await expect(page.getByRole("list", { name: "Retention schedule" })).toContainText("Closed accounts");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy notice");
     await expect(page.locator("main")).toContainText("NGU Top Product and Services");

@@ -110,7 +110,7 @@ export function PropertyDraftsView() {
 
   return <>
     <h1 className="text-2xl font-semibold">My property drafts</h1>
-    <p className="mt-4 text-sm leading-relaxed">Prepare a private record for each physical unit. Drafts cannot appear in rental search. Use synthetic property details only in this local prototype.</p>
+    <p className="mt-4 text-sm leading-relaxed">Prepare a private record for each physical unit. Drafts cannot appear in rental search.</p>
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     {!list ? <div className="mt-6"><p role="status">{busy ? "Loading drafts…" : "Drafts unavailable."}</p>{!busy && <><button onClick={() => void reload()} className="mt-4 text-sm underline">Reload drafts</button><Link href="/account/landlord" className="mt-4 block text-sm text-emerald-900 underline">Landlord setup</Link></>}</div> : <>

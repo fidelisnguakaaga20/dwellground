@@ -41,6 +41,10 @@ class SmtpMailbox:
         self.origin = settings.auth_link_origin
         self.local = LocalMailbox(settings)
 
+    def can_deliver(self, email: str) -> bool:
+        # Real addresses go to the relay; made-up tester addresses to the local sink.
+        return True
+
     async def deliver(self, email: str, purpose: str, secret: str | None = None) -> None:
         if synthetic_recipient(email):
             return await self.local.deliver(email, purpose, secret)

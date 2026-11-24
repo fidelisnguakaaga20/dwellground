@@ -62,7 +62,7 @@ def test_a_complete_live_test_profile_starts_with_secure_cookies():
         ),
         ({"phone_otp_key": None}, "PHONE_OTP_KEY"),
         ({"mfa_encryption_key": None}, "MFA_ENCRYPTION_KEY"),
-        ({"self_registration": True}, "SELF_REGISTRATION=false"),
+        ({"self_registration": True}, "open sign-up needs real email"),
         ({"api_docs": True}, "API_DOCS=false"),
     ],
 )
@@ -72,6 +72,21 @@ def test_each_missing_safeguard_refuses_to_start(overrides, problem):
     message = str(failure.value)
     assert problem in message
     assert PASSWORD not in message and MFA_KEY not in message and OTP_KEY not in message
+
+
+def test_open_sign_up_is_allowed_only_with_real_email():
+    # Decision 197: people who sign up must be able to confirm their email.
+    relay = {
+        "smtp_host": "smtp-relay.example.net",
+        "smtp_port": 2525,
+        "smtp_username": "relay-user@example.net",
+        "smtp_password": "synthetic-relay-key",
+        "mail_from": "no-reply@example.org",
+    }
+    settings = live(self_registration=True, **relay)
+    assert settings.self_registration and settings.smtp_enabled
+    with pytest.raises(ValidationError, match="open sign-up needs real email"):
+        live(self_registration=True)
 
 
 def test_every_problem_is_listed_at_once():

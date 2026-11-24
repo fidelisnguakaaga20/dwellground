@@ -370,8 +370,12 @@ class Settings(BaseSettings):
             problems.append("set DWELLGROUND_PHONE_OTP_KEY")
         if self.mfa_encryption_key is None:
             problems.append("set DWELLGROUND_MFA_ENCRYPTION_KEY")
-        if self.self_registration:
-            problems.append("set DWELLGROUND_SELF_REGISTRATION=false (accounts by invitation)")
+        # Open sign-up only with real email, so new people can confirm it (decision 197).
+        if self.self_registration and not self.smtp_enabled:
+            problems.append(
+                "open sign-up needs real email: set the DWELLGROUND_SMTP_ settings, or "
+                "DWELLGROUND_SELF_REGISTRATION=false (accounts by invitation)"
+            )
         if self.api_docs:
             problems.append("set DWELLGROUND_API_DOCS=false")
         if problems:

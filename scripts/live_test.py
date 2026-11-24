@@ -79,7 +79,6 @@ TESTER = re.compile(r"tester-(\d{2,4})@example\.org")
 FIXED = {
     "DWELLGROUND_ENVIRONMENT": "live_test",
     "DWELLGROUND_AUTH_COOKIE_SECURE": "true",
-    "DWELLGROUND_SELF_REGISTRATION": "false",
     "DWELLGROUND_API_DOCS": "false",
     "DWELLGROUND_CLIENT_ADDRESS_HEADER": "cf-connecting-ip",
     "DWELLGROUND_MEDIA_SCANNER": "unconfigured",
@@ -134,6 +133,9 @@ def env_update(content, app_url, owner):
     updates = {k: v for k, v in FIXED.items() if values.get(k) != v}
     updates["DWELLGROUND_DATABASE_URL"] = app_url
     updates["DWELLGROUND_MIGRATION_DATABASE_URL"] = owner
+    if not values.get("DWELLGROUND_SELF_REGISTRATION"):
+        # Closed until the founder opens it with "signup open" (decision 197).
+        updates["DWELLGROUND_SELF_REGISTRATION"] = "false"
     if not values.get("DWELLGROUND_PHONE_OTP_KEY"):
         updates["DWELLGROUND_PHONE_OTP_KEY"] = secrets.token_urlsafe(32)
     if not values.get("DWELLGROUND_MFA_ENCRYPTION_KEY"):
@@ -183,6 +185,25 @@ def problems(path=ENV):
     except ValidationError as error:
         return [item["msg"].removeprefix("Value error, ") for item in error.errors()]
     return []
+
+
+def signup(state, path=ENV):
+    """Open or close public sign-up; opening is refused unless the settings would start."""
+    before = read_env(path)
+    after = with_values(
+        before, {"DWELLGROUND_SELF_REGISTRATION": str(state == "open").lower()}
+    )
+    private_write(path, after)
+    found = problems(path)
+    if found:
+        private_write(path, before)
+        print(f"Sign-up was not changed: {'; '.join(found)}")
+        return 1
+    print(
+        f"Sign-up is {state} in the settings. Rerun server_units.py and restart the API "
+        "for it to take effect."
+    )
+    return 0
 
 
 def stored_app_password(content):
@@ -534,6 +555,7 @@ def main(argv=None):
         commands.add_parser(name)
     commands.add_parser("health").add_argument("--offsite", metavar="FOLDER")
     commands.add_parser("address").add_argument("url")
+    commands.add_parser("signup").add_argument("state", choices=("open", "closed"))
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
     staff = commands.add_parser("staff")
@@ -558,6 +580,8 @@ def main(argv=None):
         private_write(ENV, address_update(read_env(), arguments.url))
         print("Public address recorded. Run check.")
         return 0
+    if arguments.command == "signup":
+        return signup(arguments.state)
     if arguments.command == "check":
         found = problems()
         if found:
