@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { accountMutation } from "@/lib/auth-api";
 
 type Notice = { id: string; kind: string; text: string; link: string; created_at: string; read: boolean };
@@ -38,14 +38,14 @@ function message(failure: unknown) {
 }
 
 /** A link with the unread count, for signed-in account pages only. */
-export function NoticeLink() {
+export function NoticeLink({ className = "mt-4 block text-sm text-emerald-900 underline", children }: { className?: string; children?: ReactNode }) {
   const [unread, setUnread] = useState<number | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     read<NoticeList>("/api/v1/auth/notices", controller.signal).then(view => setUnread(view.unread)).catch(() => undefined);
     return () => controller.abort();
   }, []);
-  return <Link href="/account/notifications" className="mt-4 block text-sm text-emerald-900 underline">Notifications{unread ? ` (${unread} new)` : ""}</Link>;
+  return <Link href="/account/notifications" className={className}>{children}<span>Notifications{unread ? ` (${unread} new)` : ""}</span></Link>;
 }
 
 function SettingsForm() {

@@ -34,7 +34,7 @@ test("evidence policy and synthetic document quarantine stay private through los
     await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
     await page.getByRole("button", { name: "Confirm authenticator" }).click();
     await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
-    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await accountItem(page, "Account security");
     await page.getByRole("link", { name: "Evidence access and retention policy", exact: true }).click();
     await expect(page.getByTestId("policy-version")).toContainText("Recorded revision: 0");
     await expect(page.getByRole("group", { name: "Identity evidence", exact: true }).getByLabel("Raw retention days from collection")).toHaveValue("");
@@ -182,7 +182,7 @@ test("pilot decisions require privileged MFA, recover lost receipts and never pu
     await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
     await page.getByRole("button", { name: "Confirm authenticator" }).click();
     await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
-    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await accountItem(page, "Account security");
     await page.getByRole("link", { name: "Pilot operating decisions", exact: true }).click();
     await expect(page.getByText("Recorded revision: 0", { exact: false })).toBeVisible();
     await page.route("**/api/v1/auth/pilot", async route => {
@@ -299,7 +299,7 @@ test("preliminary assignments require independent MFA staff, recover lost accept
       await target.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
       await target.getByRole("button", { name: "Confirm authenticator" }).click();
       await target.getByRole("link", { name: "I have saved my codes — continue" }).click();
-      await target.getByRole("link", { name: "Account security", exact: true }).click();
+      await accountItem(target, "Account security");
       await target.getByRole("link", { name: "Preliminary verification assignments", exact: true }).click();
     }
     async function mutate(client: APIRequestContext, url: string, data: unknown) {
@@ -550,7 +550,7 @@ test("provisional geography uses privileged MFA, keeps owner selection private a
   await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
   await page.getByRole("button", { name: "Confirm authenticator" }).click();
   await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
-  await page.getByRole("link", { name: "Account security", exact: true }).click();
+  await accountItem(page, "Account security");
   await page.getByRole("link", { name: "Provisional location catalog", exact: true }).click();
   for (const [kind, label] of [["country", "Browser Synthetic Country"], ["region", "Browser Synthetic FCT"], ["neighborhood", "Browser Synthetic Neighborhood"], ["locality", "Browser Synthetic Estate"]]) {
     await page.getByLabel("Place type", { exact: true }).selectOption(kind);
@@ -653,7 +653,7 @@ test("preliminary rejection recovers a lost receipt and preserves owner history 
     await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
     await page.getByRole("button", { name: "Confirm authenticator" }).click();
     await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
-    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await accountItem(page, "Account security");
     await page.getByRole("link", { name: "Preliminary listing triage", exact: true }).click();
     const candidate = page.getByTestId(`candidate-${parent.id}`);
     await candidate.getByRole("button", { name: "Open current checks", exact: true }).click();
@@ -746,7 +746,7 @@ test("MFA administrator triage preserves private fields, recovers lost actions a
     await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
     await page.getByRole("button", { name: "Confirm authenticator" }).click();
     await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
-    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await accountItem(page, "Account security");
     await page.getByRole("link", { name: "Preliminary listing triage", exact: true }).click();
     const candidate = page.getByTestId(`candidate-${parent.id}`);
     await candidate.getByRole("button", { name: "Open current checks", exact: true }).click();
@@ -1206,6 +1206,14 @@ test("a session started in another tab is handled without discarding or replacin
   await expect(page.getByText(email, { exact: true })).toBeVisible();
 });
 
+// Decision 207: rare account items sit under "More" for ordinary accounts; staff see them directly.
+async function accountItem(page: Page, name: string, role: "link" | "button" = "link") {
+  await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+  const more = page.locator("details[data-more]");
+  if (await more.count() && !(await more.evaluate((element) => (element as HTMLDetailsElement).open))) await more.locator("summary").click();
+  await page.getByRole(role, { name, exact: true }).click();
+}
+
 async function createViaApi(request: APIRequestContext, email: string, fullName: string) {
   const bootstrap = await request.get("/api/v1/auth/csrf");
   expect(bootstrap.status()).toBe(200);
@@ -1376,7 +1384,7 @@ test("Remember Me and sign out everywhere revoke a second browser context", asyn
     const second = await other.newPage();
     await signIn(second, email);
     await expect(second.getByText(email, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Sign out everywhere" }).click();
+    await accountItem(page, "Sign out everywhere", "button");
     await expect(page).toHaveURL(/\/login$/);
     expect((await other.request.get("/api/v1/auth/me")).status()).toBe(401);
     await second.reload();
@@ -1594,7 +1602,7 @@ test("staff setup, mandatory MFA, backup-code replay protection and guarded audi
   expect(Boolean(backup && backup.length === 32)).toBe(true);
   await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
   await expect(page.getByText(invite.email, { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Account security", exact: true }).click();
+  await accountItem(page, "Account security");
   await expect(page.getByText(/Staff MFA is active/)).toBeVisible();
   await page.getByRole("button", { name: "View authentication audit" }).click();
   await expect(page.locator("main li")).not.toHaveCount(0);
@@ -1624,7 +1632,7 @@ test("ordinary accounts cannot access staff authentication audit", async ({ page
   await createViaApi(context.request, email, "Synthetic Ordinary Resident");
   await signIn(page, email);
   expect((await context.request.get("/api/v1/auth/security/audit")).status()).toBe(403);
-  await page.getByRole("link", { name: "Account security", exact: true }).click();
+  await accountItem(page, "Account security");
   await expect(page.getByText("You are signed in with an ordinary account.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "View authentication audit" })).toHaveCount(0);
 });
@@ -1638,7 +1646,7 @@ test("closure requires password confirmation, closes access on every device and 
     const second = await other.newPage();
     await signIn(second, email, true);
     // F29: download a copy of your own data first; the password is required.
-    await page.getByRole("link", { name: "Your data and privacy", exact: true }).click();
+    await accountItem(page, "Your data and privacy");
     await page.getByLabel("Current password").fill(password);
     const downloading = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download my data", exact: true }).click();
@@ -1654,7 +1662,7 @@ test("closure requires password confirmation, closes access on every device and 
     await page.getByRole("link", { name: "terms of use", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terms of use");
     await page.goto("/account");
-    await page.getByRole("link", { name: "Request account closure", exact: true }).click();
+    await accountItem(page, "Request account closure");
     await expect(page.getByText(/reopen the account/)).toBeVisible();
     await page.getByLabel("Current password").fill("Incorrect synthetic password");
     await page.getByLabel("Type CLOSE to confirm").fill("CLOSE");
@@ -1715,7 +1723,7 @@ test("administrator suspends and reactivates ordinary accounts while revoked ses
     await page.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
     await page.getByRole("button", { name: "Confirm authenticator" }).click();
     await page.getByRole("link", { name: "I have saved my codes — continue" }).click();
-    await page.getByRole("link", { name: "Account security", exact: true }).click();
+    await accountItem(page, "Account security");
     await page.getByRole("link", { name: "Manage ordinary accounts", exact: true }).click();
     const card = page.getByRole("list", { name: "Ordinary accounts", exact: true }).locator(":scope > li").filter({ has: page.getByText(email, { exact: true }) });
     await expect(card).toContainText("Status: active");
@@ -2117,9 +2125,9 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(visitor.getByText("You have no viewings yet.", { exact: false })).toBeVisible();
     await visitor.goto(`/account/viewings/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This viewing is not available.");
-    // The account page links straight to renting pages instead of hiding them under security.
+    // The account page shows renting pages as big buttons; rare items sit under More (decision 207).
     await visitor.goto("/account");
-    const renting = visitor.getByRole("navigation", { name: "Renting", exact: true });
+    const renting = visitor.getByRole("navigation", { name: "Quick actions", exact: true });
     await expect(renting.getByRole("link", { name: "Enquiries", exact: true })).toBeVisible();
     await expect(renting.getByRole("link", { name: "Viewings", exact: true })).toBeVisible();
     await expect(visitor.getByText("Property listings are not available yet", { exact: false })).toHaveCount(0);
@@ -2196,7 +2204,7 @@ test("area guides stay honest when empty, show only reviewed notes and reject fa
       await target.getByLabel("Authenticator code", { exact: true }).fill(authenticatorCode(key!));
       await target.getByRole("button", { name: "Confirm authenticator" }).click();
       await target.getByRole("link", { name: "I have saved my codes — continue" }).click();
-      await target.getByRole("link", { name: "Account security", exact: true }).click();
+      await accountItem(target, "Account security");
     }
     await activate(geography, "area-geography-invite.json");
     async function mutate(url: string, data: unknown) {
@@ -2333,7 +2341,7 @@ test("short stays are hidden while renting is finished and their saved answers s
   const email = `browser-stay-${Date.now()}@example.com`;
   await createViaApi(context.request, email, "Synthetic Stay Visitor");
   await signIn(page, email);
-  await expect(page.getByRole("heading", { name: "Renting", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Quick actions", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "A quick question (optional)" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Answer the short-stay question" })).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/short stay|short-stay/i);
