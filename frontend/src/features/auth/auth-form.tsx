@@ -9,7 +9,7 @@ import { GoogleOutcome, GoogleSignIn } from "@/features/auth/google";
 
 const inputStyle = "mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 text-base outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
 
-export function AuthForm({ mode, landlord = false }: { mode: "register" | "login"; landlord?: boolean }) {
+export function AuthForm({ mode, landlord = false, staff = false }: { mode: "register" | "login"; landlord?: boolean; staff?: boolean }) {
   const registering = mode === "register";
   // The goal comes only from the link the person followed (?for=landlord). It is never
   // sent to the server and grants nothing; anyone can list a house later from their account.
@@ -118,16 +118,16 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">{registering ? "Create your account" : "Sign in"}</h1>
-      <p className="mt-2 text-sm text-stone-600">
+      <h1 className="text-2xl font-semibold">{registering ? "Create your account" : staff ? "Staff sign in" : "Sign in"}</h1>
+      {staff ? <p className="mt-2 text-sm text-stone-600">For DWELLGROUND staff. Enter the code from your authenticator app or one backup code.</p> : <p className="mt-2 text-sm text-stone-600">
         {registering && listing && "Then you can list your house. "}
         {registering ? "Already have an account? " : "New to DWELLGROUND? "}
         <Link href={`${registering ? "/login" : "/register"}${goalQuery}`} className="font-medium text-emerald-900 underline underline-offset-4">
           {registering ? "Sign in" : "Create an account"}
         </Link>
-      </p>
-      <GoogleOutcome />
-      <GoogleSignIn landlord={listing} />
+      </p>}
+      {!staff && <GoogleOutcome />}
+      {!staff && <GoogleSignIn landlord={listing} />}
       <form onSubmit={submit} className="mt-4 space-y-3" aria-busy={busy}>
         {registering && (
           <label className="block text-sm font-medium">
@@ -146,13 +146,13 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
           </p>
           <PasswordInput id="account-password" name="password" autoComplete={registering ? "new-password" : "current-password"} required minLength={registering ? 8 : 1} maxLength={128} disabled={busy} aria-describedby={registering ? "password-help" : undefined} className={inputStyle} />
         </div>
-        {!registering && (
+        {staff && (
           <label className="block text-sm font-medium">
-            Staff authenticator or backup code (staff only)
+            Staff authenticator or backup code
             <input name="mfa_code" type="text" autoComplete="one-time-code" maxLength={32} disabled={busy} className={inputStyle} />
           </label>
         )}
-        {!registering && (
+        {!registering && !staff && (
           <label className="flex items-center gap-3 text-sm">
             <input name="remember_me" type="checkbox" disabled={busy} className="size-4 accent-emerald-900" />
             Remember me for up to 30 days
@@ -164,9 +164,14 @@ export function AuthForm({ mode, landlord = false }: { mode: "register" | "login
         </button>
       </form>
       {registering && <p className="mt-3 text-xs leading-relaxed text-stone-600">By creating an account you agree to the <Link href="/terms" className="text-emerald-900 underline">terms of use</Link> and the <Link href="/privacy" className="text-emerald-900 underline">privacy notice</Link>.</p>}
-      {!registering && <Link href="/forgot-password" className="mt-4 inline-block text-sm text-emerald-900 underline">Forgot password?</Link>}
-      {!registering && <Link href="/reopen" className="mt-3 block text-sm text-emerald-900 underline">Closed your account? Reopen it within 30 days</Link>}
-      {!registering && <p className="mt-3 text-xs text-stone-600">Staff must enter an authenticator or backup code. Remember Me applies to ordinary accounts. Invited staff can <Link href="/staff-setup" className="text-emerald-900 underline">set up an authenticator</Link>.</p>}
+      {!registering && !staff && <p className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-sm">
+        <Link href="/forgot-password" className="text-emerald-900 underline">Forgot password?</Link>
+        <span aria-hidden="true" className="text-stone-400">·</span>
+        <Link href="/reopen" className="text-emerald-900 underline">Reopen a closed account</Link>
+        <span aria-hidden="true" className="text-stone-400">·</span>
+        <Link href="/login?staff=1" className="text-stone-600 underline">Staff</Link>
+      </p>}
+      {staff && <p className="mt-3 text-sm text-stone-600">New staff member? <Link href="/staff-setup" className="text-emerald-900 underline">Set up an authenticator</Link>. Not staff? <Link href="/login" className="text-emerald-900 underline">Normal sign in</Link>.</p>}
     </>
   );
 }

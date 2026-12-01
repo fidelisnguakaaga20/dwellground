@@ -63,7 +63,7 @@ export function AccountView() {
     try {
       await accountMutation(all ? "logout-all" : "logout", {});
       setAccount(null);
-      window.location.replace("/login");
+      window.location.replace(staff ? "/login?staff=1" : "/login");
     } catch (failure) {
       if (failure instanceof AccountError && failure.status === 401) {
         setAccount(null);

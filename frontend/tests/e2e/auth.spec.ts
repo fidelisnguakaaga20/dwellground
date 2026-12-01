@@ -1325,6 +1325,22 @@ test("owners list a ready house through the honesty pop-up and can take it down 
   expect(bodies.at(-1)).toEqual({ expected_version: 1 });
 });
 
+test("sign-in fits one small phone screen and keeps staff codes on the staff page (decision 208)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/login");
+  await expect(page.getByLabel(/Staff authenticator/)).toHaveCount(0);
+  await expect(page.getByLabel("Remember me")).toBeVisible();
+  const links = await page.getByRole("link", { name: "Staff", exact: true }).boundingBox();
+  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(links!.y + links!.height).toBeLessThanOrEqual(menu!.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Staff sign in", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Staff authenticator or backup code")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveCount(0);
+  await expect(page.getByLabel("Remember me")).toHaveCount(0);
+});
+
 test("sign-up fits one small phone screen above the bottom menu", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/register");
@@ -1582,12 +1598,12 @@ test("staff setup, mandatory MFA, backup-code replay protection and guarded audi
   if (!directory) throw new Error("Use the isolated browser helper.");
   const invite = JSON.parse(await readFile(path.join(directory, "staff-invite.json"), "utf8")) as { email: string; bootstrap_token: string };
   const staffPassword = "Synthetic browser staff passphrase 2026!";
-  await page.goto("/login");
+  await page.goto("/login?staff=1");
   await page.getByLabel("Email address").fill(invite.email);
   await page.getByLabel("Password", { exact: true }).fill(staffPassword);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
-  await page.getByRole("link", { name: "set up an authenticator" }).click();
+  await page.getByRole("link", { name: "Set up an authenticator" }).click();
   await page.getByLabel("Staff email").fill(invite.email);
   await page.getByLabel("Password", { exact: true }).fill(staffPassword);
   await page.getByLabel("Activation token", { exact: true }).fill(invite.bootstrap_token);
@@ -1609,17 +1625,16 @@ test("staff setup, mandatory MFA, backup-code replay protection and guarded audi
   expect((await context.request.get("/api/v1/auth/security")).ok()).toBe(true);
   await page.getByRole("link", { name: "Back to account" }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?staff=1$/);
   await page.getByLabel("Email address").fill(invite.email);
   await page.getByLabel("Password", { exact: true }).fill(staffPassword);
   await page.getByLabel("Staff authenticator or backup code").fill(backup!);
-  await page.getByLabel("Remember me").check();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/account$/);
   expect((await context.cookies()).find((cookie) => cookie.name === "dwellground_session")?.expires).toBe(-1);
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?staff=1$/);
   await page.getByLabel("Email address").fill(invite.email);
   await page.getByLabel("Password", { exact: true }).fill(staffPassword);
   await page.getByLabel("Staff authenticator or backup code").fill(backup!);
@@ -1688,7 +1703,7 @@ test("closure requires password confirmation, closes access on every device and 
     await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     // Changed their mind: reopening within 30 days needs the same email and password.
-    await page.getByRole("link", { name: "Closed your account? Reopen it within 30 days" }).click();
+    await page.getByRole("link", { name: "Reopen a closed account" }).click();
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill("Incorrect synthetic password");
     await page.getByRole("button", { name: "Reopen my account" }).click();
