@@ -167,7 +167,7 @@ export function AuthForm({ mode, landlord = false, staff = false }: { mode: "reg
       {!registering && !staff && <p className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-sm">
         <Link href="/forgot-password" className="text-emerald-900 underline">Forgot password?</Link>
         <span aria-hidden="true" className="text-stone-400">·</span>
-        <Link href="/reopen" className="text-emerald-900 underline">Reopen a closed account</Link>
+        <Link href="/reopen" className="text-emerald-900 underline">Reopen account</Link>
         <span aria-hidden="true" className="text-stone-400">·</span>
         <Link href="/login?staff=1" className="text-stone-600 underline">Staff</Link>
       </p>}

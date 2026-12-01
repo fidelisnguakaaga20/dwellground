@@ -1339,6 +1339,14 @@ test("sign-in fits one small phone screen and keeps staff codes on the staff pag
   await expect(page.getByLabel("Staff authenticator or backup code")).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveCount(0);
   await expect(page.getByLabel("Remember me")).toHaveCount(0);
+  // After Google finds an existing password account, the page still fits one screen.
+  await page.route("**/api/v1/auth/google", (route) => route.fulfill({ json: { enabled: true, linked: false, has_password: false } }));
+  await page.goto("/login?google=exists");
+  await expect(page.locator("main").getByRole("alert")).toContainText("This email already has an account.");
+  const staffLink = await page.getByRole("link", { name: "Staff", exact: true }).boundingBox();
+  const bar = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  expect(staffLink!.y + staffLink!.height).toBeLessThanOrEqual(bar!.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("sign-up fits one small phone screen above the bottom menu", async ({ page }) => {
@@ -1703,7 +1711,7 @@ test("closure requires password confirmation, closes access on every device and 
     await expect(page.locator("form").getByRole("alert")).toContainText("Email or password is incorrect");
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     // Changed their mind: reopening within 30 days needs the same email and password.
-    await page.getByRole("link", { name: "Reopen a closed account" }).click();
+    await page.getByRole("link", { name: "Reopen account" }).click();
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill("Incorrect synthetic password");
     await page.getByRole("button", { name: "Reopen my account" }).click();

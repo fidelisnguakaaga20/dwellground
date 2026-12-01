@@ -14,7 +14,7 @@ export type ConfirmGoal = "landlord" | "phone" | "closure" | "privacy";
 const OUTCOMES: Record<string, { text: string; good?: boolean }> = {
   failed: { text: "Google sign-in did not finish. Please try again." },
   cancelled: { text: "Google sign-in was cancelled." },
-  exists: { text: "An account already uses this email. Sign in with your password, then connect Google in Account security." },
+  exists: { text: "This email already has an account. Sign in below with its password, then connect Google in Account security." },
   closed: { text: "Sign-up is by invitation during the live test, so a new Google account cannot join yet." },
   unavailable: { text: "This account cannot sign in with Google." },
   linked: { text: "Google is now connected. Next time you can sign in with Google.", good: true },
@@ -49,7 +49,7 @@ export function GoogleOutcome() {
   const outcome = useGoogleOutcome();
   if (!outcome) return null;
   const { text, good } = OUTCOMES[outcome];
-  return <p role={good ? "status" : "alert"} className={`mt-4 rounded-lg border p-3 text-sm ${good ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>{text}</p>;
+  return <p role={good ? "status" : "alert"} className={`mt-3 rounded-lg border px-3 py-2 text-xs leading-snug ${good ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>{text}</p>;
 }
 
 function GoogleMark() {
