@@ -10,7 +10,7 @@ from app.schemas.auth import Credentials, EmptyInput
 
 
 class LandlordEnrollment(EmptyInput):
-    # None: use a fresh Google confirmation instead (SRS-A-002).
+    # Optional (decision 210): when sent, it must match the current password.
     password: SecretStr | None = None
     acknowledgement: bool = Field(strict=True)
 

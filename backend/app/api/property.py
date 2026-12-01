@@ -67,7 +67,10 @@ async def enroll(payload: LandlordEnrollment, request: Request, response: Respon
             raise HTTPException(403, "Verify your email before enabling landlord capability.")
         if "landlord" in context.roles:
             raise HTTPException(409, "Landlord capability is already enabled.")
-        await confirm_identity(request, context, payload.password)
+        # Decision 210: turning on listing reveals nothing private and changes no credential,
+        # so the signed-in session is enough. A password, if one is sent, must still match.
+        if payload.password is not None:
+            await confirm_identity(request, context, payload.password)
         database.add(UserRole(user_id=user_id, role="landlord"))
         database.add(LandlordActivation(user_id=user_id))
         context.user.updated_at = datetime.now(UTC)

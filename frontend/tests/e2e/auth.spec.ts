@@ -1775,11 +1775,9 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
   try {
     await signIn(await otherDevice.newPage(), email, true);
     await page.getByRole("link", { name: "List a house for rent", exact: true }).click();
-    await page.getByLabel("Current password").fill("Incorrect synthetic password");
+    // Decision 210: signed in is enough; only the honesty pledge is needed.
+    await expect(page.getByLabel("Current password")).toHaveCount(0);
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Turn on listing", exact: true }).click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
-    await page.getByLabel("Current password").fill(password);
     await page.getByRole("button", { name: "Turn on listing", exact: true }).click();
     await expect(page).toHaveURL(/\/landlord\/properties$/);
     expect((await otherDevice.request.get("/api/v1/auth/me")).status()).toBe(401);

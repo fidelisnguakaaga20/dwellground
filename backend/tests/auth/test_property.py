@@ -99,6 +99,9 @@ async def test_enrollment_requires_verified_email_password_ack_and_no_privilege_
         ):
             assert (await enable(client, **fields)).status_code == 422
         assert (await client.get(ROOT)).status_code == 403
+        # Decision 210: the signed-in session is enough; no password is needed.
+        enabled = await post(client, "landlord-enrollment", {"acknowledgement": True})
+        assert enabled.status_code == 200, enabled.text
 
 
 async def test_staff_and_mixed_staff_accounts_cannot_self_enroll_or_access_drafts(auth_env):

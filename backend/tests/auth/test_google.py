@@ -293,7 +293,7 @@ async def test_staff_never_use_google(auth_env, fake):
 async def test_fresh_google_confirmation_allows_one_protected_action(auth_env, fake):
     async with auth_env.client(**GOOGLE) as client:
         await come_back(client, fake, await begin(client))
-        refused = await post(client, "landlord-enrollment", {"acknowledgement": True})
+        refused = await post(client, "privacy/export", {})
         assert refused.status_code == 400
         assert "confirm it's you with Google" in refused.json()["detail"]
         started = await begin(client, "confirm", "landlord")
@@ -307,11 +307,20 @@ async def test_fresh_google_confirmation_allows_one_protected_action(auth_env, f
             client, fake, await begin(client, "confirm", "landlord"), code="code-3"
         )
         assert landed(confirmed) == (303, "/account/landlord?google=confirmed")
+        exported = await post(client, "privacy/export", {})
+        assert exported.status_code == 200, exported.text
+        # Used up by that action.
+        again = await post(client, "privacy/export", {})
+        assert again.status_code == 400
+
+
+async def test_turning_on_listing_needs_no_second_confirmation(auth_env, fake):
+    # Decision 210: a signed-in Google user turns on listing straight away.
+    async with auth_env.client(**GOOGLE) as client:
+        await come_back(client, fake, await begin(client))
         enrolled = await post(client, "landlord-enrollment", {"acknowledgement": True})
         assert enrolled.status_code == 200, enrolled.text
-        # Used up by that action (the enrollment also started a fresh session).
-        export = await post(client, "privacy/export", {})
-        assert export.status_code == 400
+        assert "landlord" in enrolled.json()["roles"]
 
 
 async def test_confirmation_expires_and_needs_the_same_google_account(auth_env, fake):
