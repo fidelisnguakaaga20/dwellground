@@ -1792,23 +1792,31 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     const account = await (await context.request.get("/api/v1/auth/me")).json();
     expect(account.roles).toEqual(["landlord", "tenant"]);
     expect(account.phone_verified).toBe(false);
-    await page.getByRole("button", { name: "New property draft", exact: true }).click();
-    await page.getByLabel("Draft label", { exact: true }).fill(label);
-    await page.getByLabel("Property type", { exact: true }).selectOption("flat");
+    // Decision 212: a new landlord sees the add form at once and goes straight into the steps.
+    await page.getByLabel("Name for this house (only you see it)").fill(label);
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(page).toHaveURL(/\/list\?step=1$/);
+    await expect(page.getByRole("heading", { name: "List your house", exact: true })).toBeVisible();
+    await page.getByLabel("Type", { exact: true }).selectOption("flat");
+    await page.getByLabel("Furnishing", { exact: true }).selectOption("unfurnished");
     await page.getByLabel("Bedrooms", { exact: true }).fill("0");
-    await page.getByLabel("Private exact address", { exact: true }).fill(address);
-    await page.getByRole("button", { name: "Save private draft", exact: true }).click();
-    await expect(page.getByRole("status")).toContainText("Private draft saved");
+    await page.getByLabel("Bathrooms", { exact: true }).fill("1");
+    await page.getByLabel("About the area", { exact: true }).fill("Synthetic quiet street");
+    await page.getByLabel("About the house", { exact: true }).fill("Synthetic flat");
+    await page.getByLabel("Exact address (private)", { exact: true }).fill(address);
+    await page.getByRole("button", { name: "Save and continue", exact: true }).click();
+    await expect(page).toHaveURL(/\/list\?step=2$/);
+    await expect(page.getByRole("link", { name: "Step 1: House details (done)" })).toBeVisible();
     const list = await (await context.request.get("/api/v1/landlord/properties")).json();
     const propertyId = list.items[0].id as string;
+    expect(list.items[0].version).toBe(2);
     expect(JSON.stringify(list)).not.toContain(address);
     const shell = await context.request.get("/landlord/properties");
     expect(shell.headers()["cache-control"]).toContain("no-store");
     expect(shell.headers()["referrer-policy"]).toBe("no-referrer");
     expect(await shell.text()).not.toContain(address);
-    await page.getByLabel("Draft label", { exact: true }).fill("Updated Synthetic Flat");
-    await page.getByRole("button", { name: "Save private draft", exact: true }).click();
-    await expect(page.getByRole("list", { name: "My property drafts", exact: true })).toContainText("Version 2");
+    await page.goto("/landlord/properties");
+    await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText(label);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 
@@ -1825,14 +1833,13 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     expect((await otherOwner.request.get(`/api/v1/landlord/properties/${propertyId}`)).status()).toBe(404);
     expect((await (await otherOwner.request.get("/api/v1/landlord/properties")).json()).items).toEqual([]);
 
-    await page.getByRole("button", { name: "Archive draft", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Archived property draft", exact: true })).toBeVisible();
-    await expect(page.getByLabel("Draft label", { exact: true })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Save private draft", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Remove this house", exact: true }).click();
+    await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText("Removed");
+    await expect(page.getByRole("link", { name: "Continue listing", exact: true })).toHaveCount(0);
     const detail = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}`)).json();
     expect(detail.state).toBe("archived");
     expect(detail.bedrooms).toBe(0);
-    expect(detail.bathrooms).toBe(null);
+    expect(detail.bathrooms).toBe(1);
     expect((await context.request.get("/api/v1/rentals")).status()).toBe(404);
   } finally { await otherDevice.close(); await otherOwner.close(); }
 });
@@ -1849,7 +1856,7 @@ test("landlord setup guides unverified accounts and private draft pages reject g
   expect((await context.request.get("/api/v1/landlord/properties")).status()).toBe(403);
   await page.goto("/landlord/properties");
   await expect(page.locator("main").getByRole("alert")).toContainText("permission");
-  await expect(page.getByRole("button", { name: "New property draft", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
 });
 
 test("private rental costs match the SRS, exclude optional charges, preserve cents and reject stale edits", async ({ page, context }) => {

@@ -13,7 +13,13 @@ export function LandlordEnrollmentView() {
   useEffect(() => {
     const controller = new AbortController();
     const load = async () => {
-      try { const user = await currentAccount(controller.signal); if (!controller.signal.aborted) setAccount(user); }
+      try {
+        const user = await currentAccount(controller.signal);
+        if (controller.signal.aborted) return;
+        // Decision 212: listing is already on, so go straight to the houses.
+        if (user.roles.includes("landlord")) { window.location.replace("/landlord/properties"); return; }
+        setAccount(user);
+      }
       catch (failure) {
         if (controller.signal.aborted) return;
         setAccount(null);

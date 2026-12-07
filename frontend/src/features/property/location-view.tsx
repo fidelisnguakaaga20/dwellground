@@ -11,7 +11,7 @@ type Saved = { node_id: string | null; path: Place[]; version: number; property_
 const children: Record<string, Kind[]> = { root: ["country"], country: ["region"], region: ["administrative_unit", "neighborhood"], administrative_unit: ["neighborhood"], neighborhood: ["locality"], locality: [] };
 const labels: Record<Kind, string> = { country: "Country", region: "State, FCT or region", administrative_unit: "Applicable administrative unit", neighborhood: "Neighborhood", locality: "Estate or locality" };
 
-export function LocationView({ propertyId }: { propertyId?: string }) {
+export function LocationView({ propertyId, embedded = false }: { propertyId?: string; embedded?: boolean }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [choice, setChoice] = useState<string | null>(null);
@@ -85,8 +85,8 @@ export function LocationView({ propertyId }: { propertyId?: string }) {
   const childKinds = children[here?.kind ?? "root"];
   const control = "mt-2 block w-full rounded-lg border border-stone-300 bg-white p-3 text-sm";
   return <div className="min-w-0 break-words">
-    <h1 className="text-2xl font-semibold">{propertyId ? "Property area" : "Provisional location catalog"}</h1>
-    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">All catalog places are provisional. No pilot neighborhoods or coverage are approved. Selecting an area does not verify a property, share its address or publish a listing. Use synthetic place names for this local prototype.</p>
+    {!embedded && <><h1 className="text-2xl font-semibold">{propertyId ? "Property area" : "Provisional location catalog"}</h1>
+    <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">All catalog places are provisional. No pilot neighborhoods or coverage are approved. Selecting an area does not verify a property, share its address or publish a listing. Use synthetic place names for this local prototype.</p></>}
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={() => void load(parent)} className="mt-5 text-sm underline disabled:opacity-40">Reload locations</button>
@@ -102,6 +102,6 @@ export function LocationView({ propertyId }: { propertyId?: string }) {
       {saved?.can_update && <form onSubmit={(event) => void save(event)} className="mt-6 text-sm"><p>Area to save: <strong>{choiceLabel}</strong></p><fieldset disabled={busy} className="mt-3 flex flex-col items-start gap-4">{here && ["neighborhood", "locality"].includes(here.kind) && <button type="button" onClick={() => { setChoice(here.id); setChoiceLabel(catalog.path.map((item) => item.label).join(" / ")); }} className="underline">Select this area</button>}<button type="button" onClick={() => { setChoice(null); setChoiceLabel("Unknown"); }} className="underline">Leave area unknown</button><button className="rounded-lg bg-emerald-900 px-4 py-3 text-white">Save provisional area</button></fieldset></form>}
       {!propertyId && catalog.can_manage && childKinds.length > 0 && <form onSubmit={(event) => void create(event)} className="mt-7 text-sm"><fieldset disabled={busy}><legend className="font-semibold">Add a provisional place</legend><label htmlFor="place-kind" className="mt-3 block">Place type</label><select id="place-kind" value={kind} onChange={(event) => setKind(event.target.value as Kind)} className={control}>{childKinds.map((item) => <option key={item} value={item}>{labels[item]}</option>)}</select><label htmlFor="place-label" className="mt-4 block">Place label</label><input id="place-label" value={label} onChange={(event) => setLabel(event.target.value)} minLength={2} maxLength={80} required autoComplete="off" className={control} /><button className="mt-4 rounded-lg bg-emerald-900 px-4 py-3 text-white">Add provisional place</button></fieldset></form>}
     </>}
-    <nav className="mt-8 flex flex-col gap-4 text-sm text-emerald-900">{propertyId ? <><Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/review`} className="underline">Review checklist</Link><Link href="/landlord/properties" className="underline">Back to my property drafts</Link></> : <Link href="/account/security" className="underline">Account security</Link>}</nav>
+    {!embedded && <nav className="mt-8 flex flex-col gap-4 text-sm text-emerald-900">{propertyId ? <><Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/review`} className="underline">Review checklist</Link><Link href="/landlord/properties" className="underline">Back to my property drafts</Link></> : <Link href="/account/security" className="underline">Account security</Link>}</nav>}
   </div>;
 }

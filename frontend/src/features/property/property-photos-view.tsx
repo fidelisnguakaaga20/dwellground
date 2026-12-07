@@ -10,7 +10,7 @@ type Photo = { id: string; state: "quarantined" | "removed" | "withdrawn"; versi
 type Result = { items: Photo[]; current_count: number; limit: 12; scanner_configured: boolean };
 type Parent = { label: string; state: "draft" | "archived" };
 
-export function PropertyPhotosView({ propertyId }: { propertyId: string }) {
+export function PropertyPhotosView({ propertyId, embedded = false }: { propertyId: string; embedded?: boolean }) {
   const [parent, setParent] = useState<Parent | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -127,8 +127,8 @@ export function PropertyPhotosView({ propertyId }: { propertyId: string }) {
 
   const archived = parent?.state === "archived";
   return <>
-    <h1 className="text-2xl font-semibold">Property photos</h1>
-    <p className="mt-4 text-sm leading-relaxed">Private photos for {parent?.label ?? "your property"}. Private previews appear only after successful scanning and safe processing. Originals are never opened, and no public links are provided.</p>
+    {!embedded && <><h1 className="text-2xl font-semibold">Property photos</h1>
+    <p className="mt-4 text-sm leading-relaxed">Private photos for {parent?.label ?? "your property"}. Private previews appear only after successful scanning and safe processing. Originals are never opened, and no public links are provided.</p></>}
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await refresh(); } catch (failure) { failed(failure); } finally { setBusy(false); } }} className="mt-5 text-sm text-emerald-900 underline disabled:opacity-50">Reload saved photos</button>
@@ -156,6 +156,6 @@ export function PropertyPhotosView({ propertyId }: { propertyId: string }) {
       {result.items.length === 0 && <p className="mt-5 text-sm">No photos uploaded yet.</p>}
       <p className="mt-6 text-sm leading-relaxed">Removing a photo does not erase retained originals. Each property allows 24 uploads in total, and each owner up to 240 MiB of kept photos. Quarantined or removed photos do not verify a property or approve publication.</p>
     </>}
-    <Link href="/landlord/properties" className="mt-8 inline-block text-sm text-emerald-900 underline">Back to my property drafts</Link>
+    {!embedded && <Link href="/landlord/properties" className="mt-8 inline-block text-sm text-emerald-900 underline">Back to my property drafts</Link>}
   </>;
 }

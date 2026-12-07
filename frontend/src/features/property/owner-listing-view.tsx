@@ -11,8 +11,12 @@ type Status = {
   listed_at: string | null; removed_reason: string | null; server_time: string;
 };
 
-function fixLink(key: string, propertyId: string) {
+// Inside the guided listing page, each item links to its step there (decision 212).
+const STEP_OF: Record<string, number> = { property_details: 1, area: 2, coverage: 2, costs: 3, photos: 4, amenities: 5, availability: 6 };
+
+function fixLink(key: string, propertyId: string, embedded = false) {
   const id = encodeURIComponent(propertyId);
+  if (embedded && STEP_OF[key]) return `/landlord/properties/${id}/list?step=${STEP_OF[key]}`;
   const links: Record<string, string> = {
     account: "/account", phone: "/verify-phone", property_details: "/landlord/properties",
     area: `/landlord/properties/${id}/location`, coverage: `/landlord/properties/${id}/location`,
@@ -25,7 +29,7 @@ function fixLink(key: string, propertyId: string) {
 const primary = "rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-50";
 const secondary = "rounded-lg border border-stone-300 px-5 py-3 font-medium hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-50";
 
-export function OwnerListingView({ propertyId }: { propertyId: string }) {
+export function OwnerListingView({ propertyId, embedded = false, onChanged }: { propertyId: string; embedded?: boolean; onChanged?: () => void }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -65,7 +69,7 @@ export function OwnerListingView({ propertyId }: { propertyId: string }) {
     try {
       const body = action === "publish" ? { expected_version: status.version, confirmed } : { expected_version: status.version };
       const result = await propertyMutation<Status>(`${path}/${action}`, body);
-      setStatus(result);
+      setStatus(result); onChanged?.();
       setNotice(action === "publish" ? "Your house is listed. Tenants can see it now." : "Your house is off DWELLGROUND. You can list it again at any time.");
       closeDialog();
     } catch (failure) {
@@ -77,8 +81,8 @@ export function OwnerListingView({ propertyId }: { propertyId: string }) {
 
   const missing = status?.checks.filter(item => item.status !== "complete") ?? [];
   return <>
-    <h1 className="text-2xl font-semibold">List your house</h1>
-    <p className="mt-3 text-sm leading-relaxed text-stone-600">Finish the items below, then list your house. Tenants see it straight away. Your exact address stays private until you agree a viewing.</p>
+    {!embedded && <><h1 className="text-2xl font-semibold">List your house</h1>
+    <p className="mt-3 text-sm leading-relaxed text-stone-600">Finish the items below, then list your house. Tenants see it straight away. Your exact address stays private until you agree a viewing.</p></>}
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     {!status ? <p role="status" className="mt-6">{busy ? "Loading…" : "Unavailable. Reload to try again."}</p> : <>
@@ -94,7 +98,7 @@ export function OwnerListingView({ propertyId }: { propertyId: string }) {
           <p className="font-medium">{item.status === "complete" ? "✓ " : ""}{item.label}</p>
           {item.status !== "complete" && <>
             {item.issues.map((issue, index) => <p key={index} className="mt-1 text-stone-700">{issue}</p>)}
-            {fixLink(item.key, propertyId) && <Link href={fixLink(item.key, propertyId)} className="mt-1 inline-block text-emerald-900 underline">Fix this</Link>}
+            {fixLink(item.key, propertyId, embedded) && <Link href={fixLink(item.key, propertyId, embedded)} className="mt-1 inline-block text-emerald-900 underline">Fix this</Link>}
           </>}
         </li>)}</ul>
       </section>}
@@ -115,8 +119,8 @@ export function OwnerListingView({ propertyId }: { propertyId: string }) {
         <button type="button" onClick={closeDialog} className={secondary}>Cancel</button>
       </div>
     </dialog>
-    <nav aria-label="Property workspace" className="mt-8 flex flex-col gap-3 text-sm text-emerald-900">
+    {!embedded && <nav aria-label="Property workspace" className="mt-8 flex flex-col gap-3 text-sm text-emerald-900">
       <Link href="/landlord/properties" className="underline">Back to my houses</Link>
-    </nav>
+    </nav>}
   </>;
 }

@@ -17,7 +17,7 @@ type Amenity = "unknown" | "present" | "absent";
 type Values = Record<keyof typeof amenities, Amenity> & Record<keyof typeof choices, boolean | null>;
 type Details = Values & { version: number; property_version: number; can_update: boolean; complete: boolean; issues: string[]; updated_at: string | null };
 
-export function ListingDetailsView({ propertyId }: { propertyId: string }) {
+export function ListingDetailsView({ propertyId, embedded = false }: { propertyId: string; embedded?: boolean }) {
   const [data, setData] = useState<Details | null>(null);
   const [values, setValues] = useState<Values | null>(null);
   const [busy, setBusy] = useState(true);
@@ -78,8 +78,8 @@ export function ListingDetailsView({ propertyId }: { propertyId: string }) {
   }
 
   return <>
-    <h1 className="text-2xl font-semibold">Amenities and sharing choices</h1>
-    <p className="mt-4 text-sm leading-relaxed">Record what the unit offers and choose how contact details may be shared in future. These are owner statements; they do not verify service quality or publish the property.</p>
+    {!embedded && <><h1 className="text-2xl font-semibold">Amenities and sharing choices</h1>
+    <p className="mt-4 text-sm leading-relaxed">Record what the unit offers and choose how contact details may be shared in future. These are owner statements; they do not verify service quality or publish the property.</p></>}
     <p className="mt-4 rounded-lg bg-amber-50 p-4 text-sm">Saving shares no phone number, WhatsApp contact or address. Future contact sharing requires your current permission and an eligible tenant/listing; exact addresses also require a confirmed viewing with named participants. Previously copied details cannot be recalled.</p>
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
@@ -113,10 +113,10 @@ export function ListingDetailsView({ propertyId }: { propertyId: string }) {
         {data.can_update && <button disabled={busy} className="mt-6 rounded-lg bg-emerald-900 px-4 py-3 text-sm text-white disabled:opacity-50">Save amenities and choices</button>}
       </form>
     </>}
-    <nav aria-label="Property workspace" className="mt-8 flex flex-col gap-4 text-sm text-emerald-900">
+    {!embedded && <nav aria-label="Property workspace" className="mt-8 flex flex-col gap-4 text-sm text-emerald-900">
       <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/review`} className="underline">Review checklist</Link>
       <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/availability`} className="underline">Rental availability</Link>
       <Link href="/landlord/properties" className="underline">Back to my property drafts</Link>
-    </nav>
+    </nav>}
   </>;
 }

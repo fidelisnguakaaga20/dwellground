@@ -16,7 +16,7 @@ function blank(category: string, purpose: string): EditCharge { return { categor
 function defaults(): EditCharge[] { return categories.slice(0, 5).map(([category, purpose]) => blank(category, purpose)); }
 function editCharge(charge: Charge): EditCharge { const { amount_kobo, due_before_move_in_kobo, ...rest } = charge; return { ...rest, amount: nairaText(amount_kobo), upfront: nairaText(due_before_move_in_kobo) }; }
 
-export function RentalCostsView({ propertyId }: { propertyId: string }) {
+export function RentalCostsView({ propertyId, embedded = false }: { propertyId: string; embedded?: boolean }) {
   const [parent, setParent] = useState<Parent | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [rent, setRent] = useState("");
@@ -98,8 +98,8 @@ export function RentalCostsView({ propertyId }: { propertyId: string }) {
   const readOnly = parent?.state === "archived" || offer?.state === "archived";
   const costs = offer?.costs;
   return <>
-    <h1 className="text-2xl font-semibold">Rental terms and move-in costs</h1>
-    <p className="mt-4 text-sm leading-relaxed">Private draft for {parent?.label ?? "your property"}. Rent, upfront rent and the total cash required are shown separately. Saving does not publish an offer or collect payment.</p>
+    {!embedded && <><h1 className="text-2xl font-semibold">Rental terms and move-in costs</h1>
+    <p className="mt-4 text-sm leading-relaxed">Private draft for {parent?.label ?? "your property"}. Rent, upfront rent and the total cash required are shown separately. Saving does not publish an offer or collect payment.</p></>}
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={() => void reload()} className="mt-5 text-sm text-emerald-900 underline disabled:opacity-50">Reload saved costs</button>
@@ -146,8 +146,8 @@ export function RentalCostsView({ propertyId }: { propertyId: string }) {
         <p className="mt-5 text-sm">Cost completeness does not approve this offer for publication or verify the property.</p>
       </section>}
     </>}
-    <Link href="/landlord/properties" className="mt-8 inline-block text-sm text-emerald-900 underline">Back to my property drafts</Link>
+    {!embedded && <><Link href="/landlord/properties" className="mt-8 inline-block text-sm text-emerald-900 underline">Back to my property drafts</Link>
     <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/availability`} className="mt-4 block text-sm text-emerald-900 underline">Rental availability</Link>
-    <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/review`} className="mt-4 block text-sm text-emerald-900 underline">Review checklist</Link>
+    <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/review`} className="mt-4 block text-sm text-emerald-900 underline">Review checklist</Link></>}
   </>;
 }

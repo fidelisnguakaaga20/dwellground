@@ -14,7 +14,7 @@ type Availability = {
 const labels = { unknown: "Unknown", available: "Available", pending: "Pending", rented: "Rented", withdrawn: "Withdrawn" };
 function date(value: string) { return new Date(value).toLocaleString("en-NG", { timeZoneName: "short" }); }
 
-export function RentalAvailabilityView({ propertyId }: { propertyId: string }) {
+export function RentalAvailabilityView({ propertyId, embedded = false }: { propertyId: string; embedded?: boolean }) {
   const [data, setData] = useState<Availability | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -74,8 +74,8 @@ export function RentalAvailabilityView({ propertyId }: { propertyId: string }) {
 
   const status = deadlinePassed ? "unknown" : data?.effective_state;
   return <>
-    <h1 className="text-2xl font-semibold">Rental availability</h1>
-    <p className="mt-4 text-sm leading-relaxed">Record whether this unit is still available. This is your private declaration. It does not verify the property, approve a listing or publish it.</p>
+    {!embedded && <><h1 className="text-2xl font-semibold">Rental availability</h1>
+    <p className="mt-4 text-sm leading-relaxed">Record whether this unit is still available. This is your private declaration. It does not verify the property, approve a listing or publish it.</p></>}
     {error && <p role="alert" className="mt-4 text-sm text-red-900">{error}</p>}
     {notice && <p role="status" className="mt-4 text-sm text-emerald-900">{notice}</p>}
     <button disabled={busy} onClick={() => void load()} className="mt-5 text-sm text-emerald-900 underline disabled:opacity-50">Reload availability</button>
@@ -102,10 +102,10 @@ export function RentalAvailabilityView({ propertyId }: { propertyId: string }) {
         </div>
       </fieldset>}
     </>}
-    <nav aria-label="Property workspace" className="mt-8 flex flex-col gap-4 text-sm text-emerald-900">
+    {!embedded && <nav aria-label="Property workspace" className="mt-8 flex flex-col gap-4 text-sm text-emerald-900">
       <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/review`} className="underline">Review checklist</Link>
       <Link href={`/landlord/properties/${encodeURIComponent(propertyId)}/costs`} className="underline">Rental terms and costs</Link>
       <Link href="/landlord/properties" className="underline">Back to my property drafts</Link>
-    </nav>
+    </nav>}
   </>;
 }
