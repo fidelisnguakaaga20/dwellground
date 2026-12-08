@@ -1771,7 +1771,7 @@ test("administrator suspends and reactivates ordinary accounts while revoked ses
 test("landlord onboarding rotates sessions and private drafts support edit, owner isolation and archive", async ({ page, context, browser }) => {
   test.setTimeout(60_000);
   const email = `browser-owner-${Date.now()}@example.com`;
-  const label = "Synthetic Private Flat";
+  const label = "2-bedroom flat";
   const address = "99 Fictional Street, Test Unit A";
   await createViaApi(context.request, email, "Synthetic Property Owner");
   await page.goto(await testMailLink(email, "verify_email"));
@@ -1792,21 +1792,20 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     const account = await (await context.request.get("/api/v1/auth/me")).json();
     expect(account.roles).toEqual(["landlord", "tenant"]);
     expect(account.phone_verified).toBe(false);
-    // Decision 212: a new landlord sees the add form at once and goes straight into the steps.
-    await page.getByLabel("Name for this house (only you see it)").fill(label);
-    await page.getByRole("button", { name: "Start", exact: true }).click();
-    await expect(page).toHaveURL(/\/list\?step=1$/);
+    // Decision 215: one tap opens the one-page form; nothing else is asked first.
+    await page.getByRole("button", { name: "Start listing my house", exact: true }).click();
+    await expect(page).toHaveURL(/\/list$/);
     await expect(page.getByRole("heading", { name: "List your house", exact: true })).toBeVisible();
-    await page.getByLabel("Type", { exact: true }).selectOption("flat");
-    await page.getByLabel("Furnishing", { exact: true }).selectOption("unfurnished");
-    await page.getByLabel("Bedrooms", { exact: true }).fill("0");
+    await page.getByRole("group", { name: "Type", exact: true }).getByText("Flat", { exact: true }).click();
+    await page.getByRole("group", { name: "Furnishing", exact: true }).getByText("Unfurnished", { exact: true }).click();
+    await page.getByLabel("Bedrooms", { exact: true }).fill("2");
     await page.getByLabel("Bathrooms", { exact: true }).fill("1");
-    await page.getByLabel("About the area", { exact: true }).fill("Synthetic quiet street");
+    await page.getByLabel("About the street", { exact: true }).fill("Synthetic quiet street");
     await page.getByLabel("About the house", { exact: true }).fill("Synthetic flat");
     await page.getByLabel("Exact address (private)", { exact: true }).fill(address);
-    await page.getByRole("button", { name: "Save and continue", exact: true }).click();
-    await expect(page).toHaveURL(/\/list\?step=2$/);
-    await expect(page.getByRole("link", { name: "Step 1: House details (done)" })).toBeVisible();
+    await page.getByRole("button", { name: "Save and finish later", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved. Come back any time" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /The house\s*Done/ })).toBeVisible();
     const list = await (await context.request.get("/api/v1/landlord/properties")).json();
     const propertyId = list.items[0].id as string;
     expect(list.items[0].version).toBe(2);
@@ -1817,6 +1816,7 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     expect(await shell.text()).not.toContain(address);
     await page.goto("/landlord/properties");
     await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText(label);
+    await expect(page.getByRole("button", { name: "Add another house", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 
@@ -1838,10 +1838,84 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     await expect(page.getByRole("link", { name: "Continue listing", exact: true })).toHaveCount(0);
     const detail = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}`)).json();
     expect(detail.state).toBe("archived");
-    expect(detail.bedrooms).toBe(0);
+    expect(detail.bedrooms).toBe(2);
     expect(detail.bathrooms).toBe(1);
     expect((await context.request.get("/api/v1/rentals")).status()).toBe(404);
   } finally { await otherDevice.close(); await otherOwner.close(); }
+});
+
+test("one-page listing form: tap an open area, fill rent and amenities, then see what is left (decision 215)", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 375, height: 667 });
+  // The test servers have no open areas, so the area list and the area save are stood in for.
+  const gwarinpa = { id: "aaaaaaaa-1111-4222-8333-444444444444", label: "Gwarinpa" };
+  const dawaki = { id: "bbbbbbbb-1111-4222-8333-444444444444", label: "Dawaki" };
+  const areaSaves: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/areas", (route) => route.fulfill({ json: { items: [dawaki, gwarinpa] } }));
+  await page.route("**/api/v1/landlord/properties/*/location", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = route.request().postDataJSON();
+    areaSaves.push(body);
+    await route.fulfill({ json: { property_id: "x", node_id: gwarinpa.id, path: [gwarinpa], version: 1, property_version: body.expected_property_version, updated_at: null, can_update: true, pilot_approved: false } });
+  });
+  const email = `browser-form-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Form Owner");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  await page.goto("/account/landlord");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Turn on listing", exact: true }).click();
+  await page.getByRole("button", { name: "Start listing my house", exact: true }).click();
+  await expect(page).toHaveURL(/\/list$/);
+  const propertyId = new URL(page.url()).pathname.split("/").at(-2)!;
+
+  await page.getByRole("group", { name: "Type", exact: true }).getByText("Flat", { exact: true }).click();
+  await page.getByLabel("Bedrooms", { exact: true }).fill("2");
+  await page.getByLabel("Bathrooms", { exact: true }).fill("2");
+  await page.getByRole("group", { name: "Furnishing", exact: true }).getByText("Semi-furnished", { exact: true }).click();
+  await page.getByLabel("About the house", { exact: true }).fill("Synthetic tiled flat");
+  await page.getByLabel("About the street", { exact: true }).fill("Synthetic quiet street");
+  await page.getByLabel("Exact address (private)", { exact: true }).fill("12 Fictional Close");
+
+  const areas = page.getByRole("group", { name: "Tap the area the house is in", exact: true });
+  await expect(areas.getByText("Dawaki", { exact: true })).toBeVisible();
+  await areas.getByText("Gwarinpa", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Gwarinpa", exact: true })).toBeChecked();
+  expect(areaSaves).toEqual([{ node_id: gwarinpa.id, expected_version: 0, expected_property_version: 1 }]);
+
+  await page.getByLabel("Rent (₦)", { exact: true }).fill("1,500,000");
+  await page.getByLabel("Caution deposit (₦)", { exact: true }).fill("200000");
+  await expect(page.getByLabel("When is it returned?", { exact: true })).toHaveValue(/Returned when the tenant moves out/);
+  for (const name of ["Service charge (₦)", "Agreement fee (₦)", "Estate charge (₦)", "Utility deposit (₦)"]) await page.getByLabel(name, { exact: true }).fill("0");
+  await expect(page.getByRole("radio", { name: "No", exact: true }).first()).toBeChecked();
+  for (const name of ["Water supply", "Electricity connection", "Parking space", "Fenced compound", "Security guard", "Internet connection"]) {
+    await page.getByRole("group", { name, exact: true }).getByText("Yes", { exact: true }).click();
+  }
+  for (const name of ["Renters who enquire may see my phone number", "Renters who enquire may reach me on WhatsApp", "Share the exact address once a viewing is agreed"]) {
+    await page.getByRole("group", { name, exact: true }).getByText("No", { exact: true }).click();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "List my house", exact: true }).click();
+
+  // The real backend decides: only the photo (and the stood-in area) are left.
+  const left = page.getByRole("alert").filter({ hasText: "Almost there" });
+  await expect(left).toContainText("At least one photo");
+  for (const done of ["House details", "Rent and move-in costs", "Amenities", "Still available"]) await expect(left).not.toContainText(done);
+  for (const section of ["The house", "Rent and charges", "What the house has"]) {
+    await expect(page.getByRole("heading", { name: new RegExp(`${section}\\s*Done`) })).toBeVisible();
+  }
+  await expect(page.getByRole("dialog", { name: "Before you list" })).toBeHidden();
+  const offer = (await (await context.request.get(`/api/v1/landlord/properties/${propertyId}/rental-offer`)).json()).offer;
+  expect(offer.costs.complete).toBe(true);
+  expect(offer.costs.total_mandatory_move_in_kobo).toBe(170_000_000);
+  expect(offer.costs.agency_charge_kobo).toBe(0);
+  const house = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}`)).json();
+  expect(house.label).toBe("2-bedroom flat, Gwarinpa");
+  const availability = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}/availability`)).json();
+  expect(availability.fresh).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
 test("landlord setup guides unverified accounts and private draft pages reject guests and tenants", async ({ page, context }) => {
@@ -1856,7 +1930,7 @@ test("landlord setup guides unverified accounts and private draft pages reject g
   expect((await context.request.get("/api/v1/landlord/properties")).status()).toBe(403);
   await page.goto("/landlord/properties");
   await expect(page.locator("main").getByRole("alert")).toContainText("permission");
-  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start listing my house", exact: true })).toHaveCount(0);
 });
 
 test("private rental costs match the SRS, exclude optional charges, preserve cents and reject stale edits", async ({ page, context }) => {

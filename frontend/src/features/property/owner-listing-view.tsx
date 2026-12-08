@@ -11,18 +11,13 @@ type Status = {
   listed_at: string | null; removed_reason: string | null; server_time: string;
 };
 
-// Inside the guided listing page, each item links to its step there (decision 212).
-const STEP_OF: Record<string, number> = { property_details: 1, area: 2, coverage: 2, costs: 3, photos: 4, amenities: 5, availability: 6 };
+// Every listing part is filled in on the one-page form (decision 215).
+const SECTION_OF: Record<string, string> = { property_details: "house", area: "area", coverage: "area", costs: "rent", photos: "photos", amenities: "amenities" };
 
-function fixLink(key: string, propertyId: string, embedded = false) {
+function fixLink(key: string, propertyId: string) {
   const id = encodeURIComponent(propertyId);
-  if (embedded && STEP_OF[key]) return `/landlord/properties/${id}/list?step=${STEP_OF[key]}`;
-  const links: Record<string, string> = {
-    account: "/account", phone: "/verify-phone", property_details: "/landlord/properties",
-    area: `/landlord/properties/${id}/location`, coverage: `/landlord/properties/${id}/location`,
-    costs: `/landlord/properties/${id}/costs`, amenities: `/landlord/properties/${id}/details`,
-    photos: `/landlord/properties/${id}/photos`, availability: `/landlord/properties/${id}/availability`,
-  };
+  if (SECTION_OF[key]) return `/landlord/properties/${id}/list#${SECTION_OF[key]}`;
+  const links: Record<string, string> = { account: "/account", phone: "/verify-phone", availability: `/landlord/properties/${id}/list` };
   return links[key];
 }
 
@@ -98,7 +93,7 @@ export function OwnerListingView({ propertyId, embedded = false, onChanged }: { 
           <p className="font-medium">{item.status === "complete" ? "✓ " : ""}{item.label}</p>
           {item.status !== "complete" && <>
             {item.issues.map((issue, index) => <p key={index} className="mt-1 text-stone-700">{issue}</p>)}
-            {fixLink(item.key, propertyId, embedded) && <Link href={fixLink(item.key, propertyId, embedded)} className="mt-1 inline-block text-emerald-900 underline">Fix this</Link>}
+            {fixLink(item.key, propertyId) && <Link href={fixLink(item.key, propertyId)} className="mt-1 inline-block text-emerald-900 underline">Fix this</Link>}
           </>}
         </li>)}</ul>
       </section>}

@@ -1,11 +1,10 @@
 import { AuthFrame } from "@/features/auth/auth-frame";
-import { ListingWizard } from "@/features/property/listing-wizard";
+import { ListingForm } from "@/features/property/listing-form";
 
 export const dynamic = "force-dynamic";
 
-export default async function ListPage({ params, searchParams }: { params: Promise<{ propertyId: string }>; searchParams: Promise<{ step?: string | string[] }> }) {
+// Decision 215: one page holds the whole listing form; old "?step=" links still open it.
+export default async function ListPage({ params }: { params: Promise<{ propertyId: string }> }) {
   const { propertyId } = await params;
-  const { step } = await searchParams;
-  const number = Math.min(6, Math.max(1, Number(Array.isArray(step) ? step[0] : step) || 1));
-  return <AuthFrame><ListingWizard key={`${propertyId}-${number}`} propertyId={propertyId} step={number} /></AuthFrame>;
+  return <AuthFrame><ListingForm key={propertyId} propertyId={propertyId} /></AuthFrame>;
 }
