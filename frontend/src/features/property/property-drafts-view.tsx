@@ -9,6 +9,17 @@ import { AccountError, currentAccount, propertyMutation, propertyQuery } from "@
 
 type Summary = { id: string; label: string; state: "draft" | "archived"; version: number };
 type DraftPage = { items: Summary[]; page: number; page_size: number; has_more: boolean };
+type Listing = { state: "not_listed" | "listed" | "unlisted" | "removed"; published: boolean };
+
+function HouseState({ house, listing }: { house: Summary; listing?: Listing }) {
+  if (house.state !== "draft") return <p className="mt-0.5 text-stone-600">Removed</p>;
+  if (!listing) return <p className="mt-0.5 text-stone-600">Not listed yet</p>;
+  const [text, colour] = listing.published ? ["Live: renters can see it", "bg-emerald-50 text-emerald-900"]
+    : listing.state === "listed" ? ["Hidden for now: tap Edit to see why", "bg-amber-50 text-amber-950"]
+    : listing.state === "removed" ? ["Taken down by DWELLGROUND", "bg-red-50 text-red-900"]
+    : ["Not listed yet", "bg-stone-100 text-stone-700"];
+  return <p className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${colour}`}>{text}</p>;
+}
 
 export function PropertyDraftsView() {
   const router = useRouter();
@@ -16,6 +27,8 @@ export function PropertyDraftsView() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(true);
+  // Decision 217: each house says whether renters can see it.
+  const [listings, setListings] = useState<Record<string, Listing>>({});
   const generation = useRef(0);
   const requestId = useRef<string | null>(null);
   const clearPrivate = useCallback(() => { generation.current++; setList(null); requestId.current = null; }, []);
@@ -28,6 +41,11 @@ export function PropertyDraftsView() {
       const data = await propertyQuery<DraftPage>(`?page=${page}&page_size=20`, signal);
       if (signal?.aborted || current !== generation.current) return;
       setList(data); setError("");
+      const found = await Promise.all(data.items.filter((house) => house.state === "draft").map(async (house) => {
+        try { return [house.id, await propertyQuery<Listing>(`/${encodeURIComponent(house.id)}/listing`, signal)] as const; } catch { return null; }
+      }));
+      if (signal?.aborted || current !== generation.current) return;
+      setListings(Object.fromEntries(found.filter((entry) => entry !== null)));
     } catch (failure) {
       if (signal?.aborted || current !== generation.current) return;
       clearPrivate();
@@ -84,9 +102,10 @@ export function PropertyDraftsView() {
       <button type="button" disabled={busy} onClick={() => void add()} className="mt-4 w-full rounded-xl bg-orange-700 px-5 py-3.5 text-base font-semibold text-white hover:bg-orange-800 disabled:opacity-60">{busy ? "Please wait…" : list.items.length === 0 ? "Start listing my house" : "Add another house"}</button>
       {list.items.length > 0 && <ul aria-label="My houses" className="mt-4 space-y-2">{list.items.map((house) => <li key={house.id} className="rounded-xl border border-stone-200 bg-white p-3 text-sm">
         <p className="break-words font-semibold">{house.label}</p>
-        <p className="mt-0.5 text-stone-600">{house.state === "draft" ? "In progress or listed" : "Removed"}</p>
+        <HouseState house={house} listing={listings[house.id]} />
         {house.state === "draft" && <div className="mt-2 flex flex-wrap items-center gap-3">
-          <Link href={`/landlord/properties/${encodeURIComponent(house.id)}/list`} className="rounded-lg bg-orange-700 px-3 py-2 font-medium text-white hover:bg-orange-800">Continue listing</Link>
+          <Link href={`/landlord/properties/${encodeURIComponent(house.id)}/list`} className="rounded-lg bg-orange-700 px-3 py-2 font-medium text-white hover:bg-orange-800">{listings[house.id]?.state === "listed" ? "Edit" : "Finish listing"}</Link>
+          {listings[house.id]?.published && <Link href={`/listings/${encodeURIComponent(house.id)}`} className="text-emerald-900 underline">See it as renters do</Link>}
           <button type="button" disabled={busy} onClick={() => void remove(house)} className="text-red-900 underline disabled:opacity-50">Remove this house</button>
         </div>}
       </li>)}</ul>}

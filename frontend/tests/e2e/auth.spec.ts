@@ -1817,6 +1817,9 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     await page.goto("/landlord/properties");
     await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText(label);
     await expect(page.getByRole("button", { name: "Add another house", exact: true })).toBeVisible();
+    // Decision 217: each house says whether renters can see it.
+    await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText("Not listed yet");
+    await expect(page.getByRole("link", { name: "Finish listing", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 
@@ -1835,7 +1838,7 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
 
     await page.getByRole("button", { name: "Remove this house", exact: true }).click();
     await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText("Removed");
-    await expect(page.getByRole("link", { name: "Continue listing", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Finish listing", exact: true })).toHaveCount(0);
     const detail = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}`)).json();
     expect(detail.state).toBe("archived");
     expect(detail.bedrooms).toBe(2);
@@ -1932,6 +1935,12 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   expect(house.label).toBe("2-bedroom flat, Gwarinpa");
   const availability = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}/availability`)).json();
   expect(availability.fresh).toBe(true);
+  // Decision 217: a live house shows as live in "My houses" with an Edit button (status stood in).
+  await page.route(`**/api/v1/landlord/properties/${propertyId}/listing`, (route) => route.fulfill({ json: { state: "listed", published: true } }));
+  await page.goto("/landlord/properties");
+  await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText("Live: renters can see it");
+  await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveAttribute("href", `/landlord/properties/${propertyId}/list`);
+  await expect(page.getByRole("link", { name: "See it as renters do", exact: true })).toHaveAttribute("href", `/listings/${propertyId}`);
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
@@ -2217,11 +2226,15 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(visitor.getByRole("heading", { name: "Rentals", exact: true })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Rent", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(visitor.getByText("No rentals are published yet.", { exact: false })).toBeVisible();
+    // Decision 217: areas are tap links that show houses at once; the rest fold under "More filters".
+    await expect(visitor.getByRole("navigation", { name: "Areas", exact: true }).getByRole("link", { name: "All areas", exact: true })).toHaveAttribute("aria-current", "page");
     // Filters are a plain GET form; an empty filtered search says so honestly.
     const searchForm = visitor.getByRole("form", { name: "Search rentals" });
+    await expect(searchForm).toBeHidden();
+    await visitor.getByText("More filters", { exact: true }).click();
     await searchForm.getByLabel("Bedrooms at least").selectOption("2");
     await searchForm.getByLabel("Total move-in budget (₦)").fill("3000000");
-    await searchForm.getByRole("button", { name: "Search", exact: true }).click();
+    await searchForm.getByRole("button", { name: "Show houses", exact: true }).click();
     await expect(visitor).toHaveURL(/min_bedrooms=2.*max_move_in=3000000/);
     await expect(visitor.getByText("No published rentals match these filters.", { exact: false })).toBeVisible();
     await visitor.goto("/listings?area=00000000-0000-4000-8000-000000000000");

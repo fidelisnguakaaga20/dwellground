@@ -2,7 +2,7 @@
 
 Last updated: 8 December 2026 (Africa/Lagos).
 
-## Easier listing, phone codes and design (decisions 206-216, 1-8 December 2026)
+## Easier listing, phone codes and design (decisions 206-217, 1-8 December 2026)
 
 - Decisions 206-211: colourful home page and bottom menu, one-screen account, sign-in and landlord setup pages, no second sign-in to turn on listing.
 - Decision 212: guided six-step listing page, replaced by decision 215.
@@ -10,6 +10,7 @@ Last updated: 8 December 2026 (Africa/Lagos).
 - Decision 214: no phone needed to list or enquire until texts work; live on dwellground.com.
 - Decision 215: one-page listing form with open areas to tap, photos that upload when chosen and a short rent form; "My houses" starts a house in one tap. Verified by the quick check: lint, types, build, secret scan and all 40 browser journeys in one run (8 December 2026). Open: D12 (evening-only visit-photo journey failure); weekly full release check not run since 16 November.
 - Decision 216: red outline and note on required listing boxes left empty (on leaving a box, or all after "List my house"), and a short pop-up after every action that saves. Verified by the quick check: lint, types, build, secret scan and all 40 browser journeys in one run (8 December 2026).
+- Decision 217: Rent page shows all houses at once with area tap buttons and folded "More filters"; My houses shows Live / Hidden / Not listed yet with Edit. Verified by the quick check: lint, types, build, secret scan and all 40 browser journeys in one run (8 December 2026).
 
 ## Instant listing, photo checking and live areas (SRS-A-003, decisions 201-205)
 

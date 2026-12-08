@@ -82,56 +82,72 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const input = "mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2";
 
-// A plain GET form: filters work without JavaScript and every search has a shareable address.
-function Filters({ query, areas }: { query: Query; areas: Area[] | null }) {
+// Decision 217: renters tap an area and its houses show at once. Each area is a plain link,
+// so it works without JavaScript and every search has a shareable address; the other
+// filters stay a plain GET form, folded under "More filters".
+function AreaButtons({ query, areas }: { query: Query; areas: Area[] | null }) {
+  const chip = "block rounded-full border-2 px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
+  const link = (area: string | undefined) => `/listings${address({ ...query, area, page: undefined })}`;
+  const choices = [{ id: "", label: "All areas" }, ...(areas ?? [])];
   return (
-    <form method="get" action="/listings" aria-label="Search rentals" className="mt-6 grid gap-4 rounded-2xl border border-stone-200 bg-white p-4 sm:grid-cols-2">
-      <Field label="Area">
-        <select name="area" defaultValue={query.area ?? ""} className={input}>
-          <option value="">Any covered area</option>
-          {areas?.map(area => <option key={area.id} value={area.id}>{area.label}</option>)}
-          {query.area && areas && !areas.some(area => area.id === query.area) && <option value={query.area}>Area not covered</option>}
-        </select>
-      </Field>
-      <Field label="Property type">
-        <select name="property_type" defaultValue={query.property_type ?? ""} className={input}>
-          <option value="">Any type</option>
-          {(Object.keys(types) as PropertyType[]).map(value => <option key={value} value={value}>{types[value]}</option>)}
-        </select>
-      </Field>
-      <Field label="Bedrooms at least">
-        <select name="min_bedrooms" defaultValue={query.min_bedrooms ?? ""} className={input}>
-          <option value="">Any</option>
-          <option value="0">Studio or more</option>
-          {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}</option>)}
-        </select>
-      </Field>
-      <Field label="Furnishing">
-        <select name="furnishing" defaultValue={query.furnishing ?? ""} className={input}>
-          <option value="">Any</option>
-          {(Object.keys(furnishings) as Furnishing[]).map(value => <option key={value} value={value}>{furnishings[value]}</option>)}
-        </select>
-      </Field>
-      <Field label="Yearly rent up to (₦)">
-        <input name="max_annual_rent" type="number" inputMode="numeric" min={1} step={1} defaultValue={query.max_annual_rent ?? ""} className={input} />
-      </Field>
-      <Field label="Total move-in budget (₦)">
-        <input name="max_move_in" type="number" inputMode="numeric" min={1} step={1} defaultValue={query.max_move_in ?? ""} className={input} />
-      </Field>
-      <Field label="Available by">
-        <input name="available_by" type="date" defaultValue={query.available_by ?? ""} className={input} />
-      </Field>
-      <Field label="Sort by">
-        <select name="sort" defaultValue={query.sort ?? "newest"} className={input}>
-          <option value="newest">Newest</option>
-          <option value="move_in">Lowest move-in total</option>
-        </select>
-      </Field>
-      <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
-        <button type="submit" className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-4">Search</button>
-        <Link href="/listings" className="text-sm text-emerald-900 underline underline-offset-4">Clear filters</Link>
-      </div>
-    </form>
+    <nav aria-label="Areas" className="mt-4">
+      <p className="text-sm font-medium">Tap an area</p>
+      <ul className="mt-2 flex flex-wrap gap-2">{choices.map(area => {
+        const current = (query.area ?? "") === area.id;
+        return <li key={area.id || "all"}><Link href={link(area.id || undefined)} aria-current={current ? "page" : undefined}
+          className={`${chip} ${current ? "border-emerald-900 bg-emerald-900 text-white" : "border-emerald-200 bg-white text-emerald-950"}`}>{area.label}</Link></li>;
+      })}</ul>
+    </nav>
+  );
+}
+
+function Filters({ query }: { query: Query }) {
+  const open = FILTERS.some(name => !["area", "sort"].includes(name) && query[name]) || (query.sort ?? "newest") !== "newest";
+  return (
+    <details open={open} className="mt-3 rounded-2xl border border-stone-200 bg-white">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-emerald-900">More filters</summary>
+      <form method="get" action="/listings" aria-label="Search rentals" className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
+        {query.area && <input type="hidden" name="area" value={query.area} />}
+        <Field label="Property type">
+          <select name="property_type" defaultValue={query.property_type ?? ""} className={input}>
+            <option value="">Any type</option>
+            {(Object.keys(types) as PropertyType[]).map(value => <option key={value} value={value}>{types[value]}</option>)}
+          </select>
+        </Field>
+        <Field label="Bedrooms at least">
+          <select name="min_bedrooms" defaultValue={query.min_bedrooms ?? ""} className={input}>
+            <option value="">Any</option>
+            <option value="0">Studio or more</option>
+            {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value}</option>)}
+          </select>
+        </Field>
+        <Field label="Furnishing">
+          <select name="furnishing" defaultValue={query.furnishing ?? ""} className={input}>
+            <option value="">Any</option>
+            {(Object.keys(furnishings) as Furnishing[]).map(value => <option key={value} value={value}>{furnishings[value]}</option>)}
+          </select>
+        </Field>
+        <Field label="Yearly rent up to (₦)">
+          <input name="max_annual_rent" type="number" inputMode="numeric" min={1} step={1} defaultValue={query.max_annual_rent ?? ""} className={input} />
+        </Field>
+        <Field label="Total move-in budget (₦)">
+          <input name="max_move_in" type="number" inputMode="numeric" min={1} step={1} defaultValue={query.max_move_in ?? ""} className={input} />
+        </Field>
+        <Field label="Available by">
+          <input name="available_by" type="date" defaultValue={query.available_by ?? ""} className={input} />
+        </Field>
+        <Field label="Sort by">
+          <select name="sort" defaultValue={query.sort ?? "newest"} className={input}>
+            <option value="newest">Newest</option>
+            <option value="move_in">Lowest move-in total</option>
+          </select>
+        </Field>
+        <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+          <button type="submit" className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-4">Show houses</button>
+          <Link href={`/listings${query.area ? `?area=${encodeURIComponent(query.area)}` : ""}`} className="text-sm text-emerald-900 underline underline-offset-4">Clear filters</Link>
+        </div>
+      </form>
+    </details>
   );
 }
 
@@ -160,15 +176,17 @@ export function ListingList({ query }: { query: Query }) {
   const page = result?.page ?? 1;
   return (
     <Frame>
-      <h1 className="mt-8 text-3xl font-semibold tracking-tight">Rentals</h1>
-      <p className="mt-3 text-stone-600">Owners list their own houses. A listing marked &ldquo;Not checked yet&rdquo; has not been checked by DWELLGROUND. {SAFETY}</p>
-      <Filters key={search} query={query} areas={areas} />
+      <h1 className="mt-6 text-3xl font-semibold tracking-tight">Rentals</h1>
+      <p className="mt-2 text-sm text-stone-600">Owners list their own houses. &ldquo;Not checked yet&rdquo; means DWELLGROUND has not checked it. {SAFETY}</p>
+      <AreaButtons query={query} areas={areas} />
+      <Filters key={search} query={query} />
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
       {!problem && result === null && <p role="status" className="mt-6">Loading listings…</p>}
       {result && !result.area_supported && <p role="status" className="mt-6 rounded-lg bg-amber-50 p-4 text-sm leading-relaxed text-amber-950">DWELLGROUND is not open in this area yet, so it has no rentals there. We do not show other areas in its place.</p>}
       {result?.area_supported && result.items.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">{filtered ? "No published rentals match these filters. Try a higher budget or fewer filters." : "No rentals are published yet. New houses appear here as soon as their owners list them."}</p>}
       {result && !result.complete && <p role="status" className="mt-6 text-sm text-stone-600">Results may be incomplete. Choose an area or add filters to narrow the search.</p>}
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+      {result?.area_supported && result.items.length > 0 && page === 1 && !result.has_more && <p className="mt-4 text-sm font-medium">{result.items.length === 1 ? "1 house" : `${result.items.length} houses`}{query.area && areas?.find(area => area.id === query.area) ? ` in ${areas.find(area => area.id === query.area)!.label}` : ""}</p>}
+      <ul className="mt-3 grid gap-4 sm:grid-cols-2">
         {result?.items.map(item => <li key={item.id} className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"><ListingCard item={item} /></li>)}
       </ul>
       {result && (page > 1 || result.has_more) && <nav aria-label="Pages" className="mt-6 flex gap-4 text-sm">
