@@ -39,7 +39,13 @@ export function nairaBox(kobo: number | null | undefined): string {
 
 /** Naira from a box; commas and spaces are allowed for readability. */
 export function kobo(text: string): number | null {
-  return parseNaira(text.replace(/[,\s]/g, ""));
+  try { return parseNaira(text.replace(/[,\s]/g, "")); }
+  catch { throw new Error("Amounts must be numbers only, for example 1500000."); }
+}
+
+/** Like kobo(), but undefined instead of an error when the box is not a number. */
+export function koboOrBad(text: string): number | null | undefined {
+  try { return kobo(text); } catch { return undefined; }
 }
 
 function today(): string {

@@ -14,7 +14,7 @@ type Result = { items: Photo[]; current_count: number; limit: number; scanner_co
 const CHECKING = ["pending", "running", "retry"];
 const MAX_BYTES = 10 * 1024 * 1024;
 
-export function ListingPhotos({ propertyId, disabled, onChanged }: { propertyId: string; disabled: boolean; onChanged: () => void }) {
+export function ListingPhotos({ propertyId, disabled, onChanged, onSay, invalid }: { propertyId: string; disabled: boolean; onChanged: () => void; onSay?: (text: string) => void; invalid?: boolean }) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,11 +59,13 @@ export function ListingPhotos({ propertyId, disabled, onChanged }: { propertyId:
 
   async function send(files: File[]) {
     setBusy(true); setError("");
+    let added = 0;
     try {
       for (const file of files) {
         if (file.size === 0 || file.size > MAX_BYTES) { setError(`${file.name} is too big. Each photo can be up to 10 MB.`); continue; }
         // A fresh key per photo; the server ignores an exact repeat of the same key.
         await propertyPhotoUpload<Photo>(propertyId, crypto.randomUUID(), file);
+        added += 1;
       }
     } catch (failure) {
       if (failure instanceof AccountError && failure.status === 401) window.location.replace("/login");
@@ -71,6 +73,7 @@ export function ListingPhotos({ propertyId, disabled, onChanged }: { propertyId:
     } finally {
       if (input.current) input.current.value = "";
       await load(); setBusy(false); onChanged();
+      if (added > 0) onSay?.(added === 1 ? "Photo added. It shows once it is checked." : `${added} photos added. They show once they are checked.`);
     }
   }
 
@@ -79,6 +82,7 @@ export function ListingPhotos({ propertyId, disabled, onChanged }: { propertyId:
     try {
       const version = action === "retry" ? photo.processing?.version ?? 0 : photo.version;
       await propertyMutation(`${path}/${encodeURIComponent(photo.id)}/${action}`, { expected_version: version });
+      onSay?.(action === "remove" ? "Photo removed." : "Checking the photo again.");
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "That did not work. Try again.");
     } finally { await load(); setBusy(false); onChanged(); }
@@ -89,12 +93,13 @@ export function ListingPhotos({ propertyId, disabled, onChanged }: { propertyId:
   return <div className="space-y-3 text-sm">
     {!result ? <p role="status">{error || "Loading photos…"}</p> : <>
       {!result.scanner_configured && <p className="rounded-lg bg-amber-50 p-3">Photo checking is switched off right now, so new photos wait until it is back.</p>}
-      <input ref={input} id="listing-photo" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={disabled || busy || full} className="peer sr-only"
+      <input ref={input} id="listing-photo" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={disabled || busy || full} className="peer sr-only" aria-invalid={invalid || undefined} aria-describedby={invalid ? "listing-photo-error" : undefined}
         onChange={(event) => { const files = [...(event.target.files ?? [])]; if (files.length) void send(files); }} />
-      <label htmlFor="listing-photo" className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-sky-300 bg-sky-50 px-3 py-4 text-center font-medium text-sky-900 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${disabled || busy || full ? "opacity-50" : ""}`}>
+      <label htmlFor="listing-photo" className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed ${invalid ? "border-red-600" : "border-sky-300"} bg-sky-50 px-3 py-4 text-center font-medium text-sky-900 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${disabled || busy || full ? "opacity-50" : ""}`}>
         <span>{busy ? "Uploading…" : full ? "Photo limit reached" : "Add photos"}</span>
         <span className="mt-0.5 text-xs font-normal text-sky-800">JPEG, PNG or WebP, up to 10 MB each</span>
       </label>
+      {invalid && <p id="listing-photo-error" className="text-xs font-medium text-red-700">Add at least one photo.</p>}
       <p className="text-xs text-stone-600">Show the rooms and the outside. Do not include people or documents.</p>
       {error && <p role="alert" className="text-red-900">{error}</p>}
       {shown.length > 0 && <ul aria-label="Your photos" className="grid grid-cols-3 gap-2">{shown.map((photo, index) => {

@@ -1884,11 +1884,20 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   await areas.getByText("Gwarinpa", { exact: true }).click();
   await expect(page.getByRole("radio", { name: "Gwarinpa", exact: true })).toBeChecked();
   expect(areaSaves).toEqual([{ node_id: gwarinpa.id, expected_version: 0, expected_property_version: 1 }]);
+  // Decision 216: every action that saves shows a short pop-up.
+  await expect(page.getByRole("status").filter({ hasText: "Area saved: Gwarinpa." })).toBeVisible();
 
   await page.getByLabel("Rent (₦)", { exact: true }).fill("1,500,000");
   await page.getByLabel("Caution deposit (₦)", { exact: true }).fill("200000");
   await expect(page.getByLabel("When is it returned?", { exact: true })).toHaveValue(/Returned when the tenant moves out/);
-  for (const name of ["Service charge (₦)", "Agreement fee (₦)", "Estate charge (₦)", "Utility deposit (₦)"]) await page.getByLabel(name, { exact: true }).fill("0");
+  for (const name of ["Service charge (₦)", "Agreement fee (₦)", "Estate charge (₦)"]) await page.getByLabel(name, { exact: true }).fill("0");
+  // Decision 216: a required box left empty turns red once the owner leaves it.
+  const utility = page.getByLabel("Utility deposit (₦)", { exact: true });
+  await utility.focus();
+  await utility.blur();
+  await expect(utility).toHaveAttribute("aria-invalid", "true");
+  await expect(utility).toHaveAccessibleDescription("Type 0 if there is none.");
+  await expect(page.getByLabel("Caution deposit (₦)", { exact: true })).not.toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("radio", { name: "No", exact: true }).first()).toBeChecked();
   for (const name of ["Water supply", "Electricity connection", "Parking space", "Fenced compound", "Security guard", "Internet connection"]) {
     await page.getByRole("group", { name, exact: true }).getByText("Yes", { exact: true }).click();
@@ -1897,6 +1906,14 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
     await page.getByRole("group", { name, exact: true }).getByText("No", { exact: true }).click();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "List my house", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Almost there. Fill in the parts marked in red." })).toBeVisible();
+  await expect(utility).toBeFocused();
+  await expect(page.getByRole("alert").filter({ hasText: "Almost there" })).toContainText("Rent and move-in costs");
+  await expect(page.getByText("Add at least one photo.", { exact: true })).toBeVisible();
+  await utility.fill("0");
+  await expect(utility).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("alert").filter({ hasText: "Almost there" })).not.toContainText("Rent and move-in costs");
   await page.getByRole("button", { name: "List my house", exact: true }).click();
 
   // The real backend decides: only the photo (and the stood-in area) are left.
