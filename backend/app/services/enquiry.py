@@ -62,7 +62,10 @@ def clean(value: str) -> str:
 
 def require_contactable(user: User) -> None:
     """SRS 19: only phone-verified tenants may enquire or see contact details."""
-    if user.email_verified_at is None or user.phone_verified_at is None:
+    from app.services import phone_rule
+
+    # Decision 214: the phone part applies only once real texts can be sent.
+    if user.email_verified_at is None or not phone_rule.confirmed(user):
         raise HTTPException(403, "Confirm your email address and phone number first.")
 
 

@@ -22,7 +22,7 @@ from app.models.photo import PropertyPhoto
 from app.models.rental import RentalOffer
 from app.models.report import UserReport
 from app.schemas.owner_listing import OwnerListingStatus
-from app.services import pilot
+from app.services import phone_rule, pilot
 from app.services.availability import detail as availability_detail
 from app.services.listing_details import issues as details_issues
 from app.services.rental import detail as rental_detail
@@ -118,10 +118,17 @@ async def requirements(database, parent, timestamp):
             if owner and owner.status == "active" and owner.email_verified_at
             else ["Confirm your email address."],
         ),
-        check(
-            "phone",
-            "Confirmed phone number",
-            [] if owner and owner.phone_verified_at else ["Confirm your phone number."],
+        # Decision 214: only while real texts can be sent; otherwise the item is not shown.
+        *(
+            [
+                check(
+                    "phone",
+                    "Confirmed phone number",
+                    [] if owner and owner.phone_verified_at else ["Confirm your phone number."],
+                )
+            ]
+            if phone_rule.required()
+            else []
         ),
         check("property_details", "House details and private address", property_issues(parent)),
         check(

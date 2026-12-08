@@ -55,7 +55,7 @@ from app.core.auth_security import PASSWORD_HASHER, new_session_secret
 from app.core.config import Settings
 from app.core.database import create_database_engine, migration_heads
 from app.core.logging import configure_logging
-from app.services import public_index
+from app.services import phone_rule, public_index
 from app.services.smtp_mail import mailbox_for
 from app.services.termii_sms import sms_for
 
@@ -63,6 +63,7 @@ from app.services.termii_sms import sms_for
 def create_app(settings: Settings | None = None) -> FastAPI:
     configured = settings if settings is not None else Settings()
     configure_logging()
+    phone_rule.configure(configured)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:

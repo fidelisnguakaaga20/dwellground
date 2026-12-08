@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 
 from app.models.auth import User
 from app.models.owner_listing import OwnerListingEvent
-from app.services import media
+from app.services import media, phone_rule
 from tests.auth.support import migrate
 from tests.auth.test_enquiry import tenant
 from tests.auth.test_geography import choose
@@ -131,7 +131,14 @@ async def test_owner_lists_after_the_declaration_and_tenants_see_it_unchecked(au
             assert actions == ["listed", "unlisted", "listed"]
 
 
-async def test_missing_items_block_listing_and_lapses_hide_it(auth_env):
+def texts_on(monkeypatch):
+    """Decision 214: real texts work, so a confirmed phone is required again."""
+    monkeypatch.setattr(phone_rule, "configure", lambda settings: None)
+    monkeypatch.setattr(phone_rule, "_required", True)
+
+
+async def test_missing_items_block_listing_and_lapses_hide_it(auth_env, monkeypatch):
+    texts_on(monkeypatch)
     with synthetic_scanner() as (port, _):
         async with (
             auth_env.client(**options(port)) as owner,
@@ -237,3 +244,31 @@ async def test_migration_round_trip_drift_and_refusal_while_listings_exist(auth_
         await migrate(auth_env.database_url, "downgrade", "0047_google_sign_in")
     async with auth_env.engine.connect() as db:
         assert await db.scalar(select(func.count()).select_from(OwnerListingEvent)) == 1
+
+
+async def test_without_texts_a_phone_is_not_needed_and_returns_when_texts_start(
+    auth_env, monkeypatch
+):
+    # Decision 214: nobody can confirm a real phone until texts work, so it is not asked for.
+    from tests.auth.test_enquiry import ask
+
+    with synthetic_scanner() as (port, _):
+        async with (
+            auth_env.client(**options(port)) as owner,
+            auth_env.client(**options(port)) as renter,
+            auth_env.client(**options(port)) as guest,
+        ):
+            parent = await ready(auth_env, owner, phone=False)
+            before = await status(owner, parent)
+            assert before["can_publish"] is True
+            assert "phone" not in [item["key"] for item in before["checks"]]
+            assert (await publish(owner, parent)).status_code == 200
+            assert await shown(guest, parent)
+            await tenant(auth_env, renter, "renter@example.com", phone=None)
+            asked = await ask(renter, parent)
+            assert asked.status_code == 200, asked.json()
+            # Texts start: the same listing is hidden until the owner confirms a phone.
+            texts_on(monkeypatch)
+            after = await status(owner, parent)
+            assert after["published"] is False and "phone" in after["reasons"]
+            assert (await ask(renter, parent)).status_code == 403

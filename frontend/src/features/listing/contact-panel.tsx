@@ -36,9 +36,13 @@ export function ContactPanel({ listingId, options, addressShared }: { listingId:
   const reference = useRef<string>("");
   useEffect(() => {
     const controller = new AbortController();
-    currentAccount(controller.signal).then(account => {
-      if (!account.roles.includes("tenant") || account.roles.some(role => !["tenant", "landlord"].includes(role))) setReader("hidden");
-      else setReader(account.email_verified && account.phone_verified ? "ready" : "unconfirmed");
+    currentAccount(controller.signal).then(async account => {
+      if (!account.roles.includes("tenant") || account.roles.some(role => !["tenant", "landlord"].includes(role))) { setReader("hidden"); return; }
+      if (!account.email_verified) { setReader("unconfirmed"); return; }
+      if (account.phone_verified) { setReader("ready"); return; }
+      // Decision 214: a phone is needed only once real texts can be sent.
+      const phone = await fetch("/api/v1/auth/phone-verification", { cache: "no-store", credentials: "same-origin", signal: controller.signal }).then(response => response.ok ? response.json() as Promise<{ sms_available?: boolean }> : { sms_available: true });
+      if (!controller.signal.aborted) setReader(phone.sms_available ? "unconfirmed" : "ready");
     }).catch(() => { if (!controller.signal.aborted) setReader("guest"); });
     return () => controller.abort();
   }, []);

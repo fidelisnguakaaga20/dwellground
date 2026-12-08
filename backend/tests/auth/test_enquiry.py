@@ -144,6 +144,11 @@ async def test_enquiry_thread_keeps_contacts_private_and_closes(auth_env, monkey
 
 
 async def test_enquiries_need_a_confirmed_phone_and_a_published_listing(auth_env, monkeypatch):
+    # Decision 214: the phone rule applies while real texts can be sent; keep it on here.
+    from app.services import phone_rule
+
+    monkeypatch.setattr(phone_rule, "configure", lambda settings: None)
+    monkeypatch.setattr(phone_rule, "_required", True)
     with synthetic_scanner() as (port, _):
         async with (
             auth_env.client(**options(port)) as owner,

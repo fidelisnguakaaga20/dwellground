@@ -45,7 +45,8 @@ export function ListingWizard({ propertyId, step }: { propertyId: string; step: 
     return () => { controller.abort(); window.removeEventListener("focus", refresh); };
   }, [load]);
 
-  const done = (index: number) => Boolean(status) && STEPS[index].keys.every((key) => status!.checks.find((item) => item.key === key)?.status === "complete");
+  // A check the backend does not list (such as the phone before texts work) is not needed.
+  const done = (index: number) => Boolean(status) && STEPS[index].keys.every((key) => (status!.checks.find((item) => item.key === key)?.status ?? "complete") === "complete");
   const current = STEPS[step - 1];
   const href = (number: number) => `/landlord/properties/${id}/list?step=${number}`;
   return <>
