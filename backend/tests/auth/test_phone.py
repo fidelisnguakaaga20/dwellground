@@ -92,6 +92,7 @@ async def test_initial_verification_normalizes_phone_stores_keyed_code_and_expos
             "pending_phone": None,
             "expires_at": None,
             "attempts_remaining": 0,
+            "sms_available": False,
         }
         assert "no-store" in own.headers["cache-control"] and code not in own.text
         assert (await confirm(client, code)).status_code == 400
@@ -428,13 +429,40 @@ async def test_phone_request_does_not_need_a_second_simultaneous_database_connec
 async def test_a_real_number_gets_a_plain_message_without_value_error(auth_env):
     async with auth_env.client() as client:
         await account(client, auth_env)
-        result = await request_code(client, "+2348031234567")
+        status_view = (await status(client)).json()
+        result = await request_code(client, "0803 123 4567")
+        unusable = await request_code(client, "+15551234567")
+    assert status_view["sms_available"] is False
     assert result.status_code == 422
-    assert result.json()["errors"] == [
-        {
-            "field": "phone",
-            "message": "Text-message checks are not open yet. "
-            "Only test numbers from +447700900000 to +447700900999 work for now.",
-        }
+    assert result.json()["detail"] == (
+        "Text-message checks are not open yet. "
+        "Only test numbers from +447700900000 to +447700900999 work for now."
+    )
+    assert unusable.status_code == 422
+    assert unusable.json()["errors"] == [
+        {"field": "phone", "message": "Enter a Nigerian mobile number, for example 0803 123 4567."}
     ]
+    assert sms(auth_env) == []
+
+
+TERMII = {"termii_api_key": "synthetic-termii-key", "termii_sender": "DWELLGRND"}
+
+
+async def test_a_nigerian_number_is_texted_through_termii_and_verified(auth_env, monkeypatch):
+    # Decision 213: with Termii set up, a real number gets a code; nothing reaches Termii here.
+    sent = []
+
+    async def fake_send(self, phone, code, challenge_id):
+        sent.append((phone, code))
+
+    monkeypatch.setattr("app.services.termii_sms.TermiiSms.deliver_code", fake_send)
+    async with auth_env.client(**TERMII) as client:
+        await account(client, auth_env)
+        assert (await status(client)).json()["sms_available"] is True
+        assert (await request_code(client, "0803 123 4567")).status_code == 202
+        [(phone, code)] = sent
+        assert phone == "+2348031234567"
+        assert (await confirm(client, code)).status_code == 200
+        assert (await status(client)).json()["verified_phone"] == "+2348031234567"
+        assert (await client.get("/api/v1/auth/me")).json()["phone_verified"] is True
     assert sms(auth_env) == []

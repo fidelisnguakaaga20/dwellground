@@ -9,7 +9,10 @@ from app.services.local_sms import LocalSmsMailbox
 @pytest.mark.parametrize(
     "phone",
     [
-        "+2348012345678",
+        # Decision 213: Nigerian mobiles are now accepted here; the API refuses them until
+        # Termii is set up (tests/auth/test_phone.py). Other numbers stay refused.
+        "+15551234567",
+        "+2341234567890",
         "+447700899999",
         "+447700901000",
         "07700900123",
@@ -17,7 +20,7 @@ from app.services.local_sms import LocalSmsMailbox
         "+４４７７００９００１２３",
     ],
 )
-def test_only_reserved_synthetic_phone_numbers_are_accepted(phone):
+def test_only_nigerian_or_reserved_test_numbers_are_accepted(phone):
     with pytest.raises(ValidationError):
         PhoneRequestInput(phone=phone, password="Synthetic password")
 
@@ -45,5 +48,5 @@ def test_sms_mailbox_cannot_escape_ignored_workspace_paths():
 
 async def test_sms_sink_independently_refuses_real_phone_number():
     mailbox = LocalSmsMailbox(Settings(_env_file=None))
-    with pytest.raises(ValueError, match="synthetic"):
+    with pytest.raises(ValueError, match="not open yet"):
         await mailbox.deliver_code("+2348012345678", "01234567", "synthetic-id")

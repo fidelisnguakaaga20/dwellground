@@ -56,8 +56,8 @@ from app.core.config import Settings
 from app.core.database import create_database_engine, migration_heads
 from app.core.logging import configure_logging
 from app.services import public_index
-from app.services.local_sms import LocalSmsMailbox
 from app.services.smtp_mail import mailbox_for
+from app.services.termii_sms import sms_for
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.photo_intake_limiter = Semaphore(2)
         application.state.evidence_intake_limiter = Semaphore(2)
         application.state.mailbox = mailbox_for(configured)
-        application.state.sms_mailbox = LocalSmsMailbox(configured)
+        application.state.sms_mailbox = sms_for(configured)
         application.state.dummy_password_hash = await to_thread.run_sync(
             PASSWORD_HASHER.hash,
             new_session_secret(),

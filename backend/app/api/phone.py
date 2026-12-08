@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.core.phone_security import new_phone_code, phone_code_digest
+from app.core.phone_security import NOT_OPEN, is_test_phone, new_phone_code, phone_code_digest
 from app.models.auth import AuthAuditLog, PhoneChallenge, User
 from app.schemas.auth import MessageResponse
 from app.schemas.phone import PhoneConfirmInput, PhoneRequestInput, PhoneStatus
@@ -67,6 +67,7 @@ async def status(request: Request) -> PhoneStatus:
             pending_phone=challenge.phone if pending else None,
             expires_at=challenge.expires_at if pending else None,
             attempts_remaining=5 - challenge.attempts if pending else 0,
+            sms_available=request.app.state.settings.sms_enabled,
         )
 
 
@@ -74,6 +75,9 @@ async def status(request: Request) -> PhoneStatus:
 async def request_code(payload: PhoneRequestInput, request: Request) -> MessageResponse:
     key = otp_key(request)
     settings = request.app.state.settings
+    # Decision 213: real numbers only once a text provider is set up; test numbers always.
+    if not settings.sms_enabled and not is_test_phone(payload.phone):
+        raise HTTPException(422, NOT_OPEN)
     factory = session_factory(request)
     await enforce_limits(
         factory,

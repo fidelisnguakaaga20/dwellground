@@ -22,6 +22,30 @@ def normalize_test_phone(value: str) -> str:
     return normalized
 
 
+# Nigerian mobile numbers (decision 213): +234 followed by 10 digits starting 70, 71, 80, 81,
+# 90 or 91. Local forms (0803 123 4567) and 234... are accepted and stored as +234...
+NIGERIAN_MOBILE = re.compile(r"\+234[789][01][0-9]{8}\Z")
+INVALID = "Enter a Nigerian mobile number, for example 0803 123 4567."
+
+
+def is_test_phone(value: str) -> bool:
+    return SYNTHETIC_PHONE.fullmatch(value) is not None
+
+
+def normalize_phone(value: str) -> str:
+    """A Nigerian mobile or a made-up test number, in +country form."""
+    if not re.fullmatch(r"[+0-9 ()-]{8,40}", value):
+        raise ValueError(INVALID)
+    number = re.sub(r"[ ()-]", "", value)
+    if number.startswith("0") and len(number) == 11:
+        number = "+234" + number[1:]
+    elif number.startswith("234"):
+        number = "+" + number
+    if is_test_phone(number) or NIGERIAN_MOBILE.fullmatch(number):
+        return number
+    raise ValueError(INVALID)
+
+
 def new_phone_code() -> str:
     return f"{secrets.randbelow(100_000_000):08d}"
 

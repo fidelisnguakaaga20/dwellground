@@ -140,6 +140,37 @@ class Settings(BaseSettings):
     smtp_username: str | None = Field(default=None, max_length=254)
     smtp_password: SecretStr | None = None
     mail_from: str | None = Field(default=None, max_length=254)
+    # Real phone codes through Termii (decision 213). Unset: only made-up test numbers work.
+    termii_api_key: SecretStr | None = None
+    termii_sender: str | None = Field(default=None, max_length=11)
+    termii_base_url: str = "https://v3.api.termii.com"
+
+    @property
+    def sms_enabled(self) -> bool:
+        return self.termii_api_key is not None and self.termii_sender is not None
+
+    @model_validator(mode="after")
+    def validate_termii(self):
+        if (self.termii_api_key is None) != (self.termii_sender is None):
+            raise ValueError("Set both the Termii API key and sender, or neither.")
+        if self.termii_sender is not None and not re.fullmatch(
+            r"[A-Za-z0-9 -]{3,11}", self.termii_sender
+        ):
+            raise ValueError("The Termii sender is 3 to 11 letters or digits.")
+        url = urlsplit(self.termii_base_url)
+        local = self.environment == "test" and url.hostname in LOOPBACK_HOSTS
+        if not local and (
+            url.scheme != "https"
+            or url.hostname is None
+            or not (url.hostname == "termii.com" or url.hostname.endswith(".termii.com"))
+            or url.username
+            or url.password
+            or url.query
+            or url.fragment
+            or url.path not in {"", "/"}
+        ):
+            raise ValueError("The Termii address must be a plain https://….termii.com address.")
+        return self
 
     @property
     def google_enabled(self) -> bool:

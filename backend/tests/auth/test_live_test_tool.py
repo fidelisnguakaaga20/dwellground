@@ -228,3 +228,23 @@ async def test_open_areas_records_dawaki_and_gwarinpa_once_per_run(auth_env):
     assert len(decision.neighborhood_ids) == 2 and decision.include_localities
     assert set(decision.property_types) == {"self_contained", "flat", "house"}
     assert pilot.effective(decision, datetime.now(UTC)) == "approved"
+
+
+def test_real_texts_turn_on_only_with_a_key_file_and_sender(tmp_path, monkeypatch, capsys):
+    # Decision 213: the key comes from the founder's private file and is never printed.
+    script = tool()
+    env = tmp_path / "live-test.env"
+    env.write_text("DWELLGROUND_SELF_REGISTRATION=false" + chr(10), encoding="utf-8")
+    key_file = tmp_path / "termii-api-key"
+    monkeypatch.setattr(script, "problems", lambda path: [])
+    assert script.sms("on", "DWELLGRND", env, key_file) == 1  # no key yet
+    key_file.write_text("tlv_synthetic_key_0123456789abcdef" + chr(10), encoding="utf-8")
+    assert script.sms("on", None, env, key_file) == 1  # no sender
+    assert script.sms("on", "DWELLGRND", env, key_file) == 0
+    values = script.env_values(env.read_text())
+    assert values["DWELLGROUND_TERMII_API_KEY"] == "tlv_synthetic_key_0123456789abcdef"
+    assert values["DWELLGROUND_TERMII_SENDER"] == "DWELLGRND"
+    assert "tlv_synthetic" not in capsys.readouterr().out
+    assert script.sms("off", None, env, key_file) == 0
+    values = script.env_values(env.read_text())
+    assert "DWELLGROUND_TERMII_API_KEY" not in values and "DWELLGROUND_TERMII_SENDER" not in values

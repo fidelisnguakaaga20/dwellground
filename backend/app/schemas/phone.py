@@ -5,7 +5,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, SecretStr, field_validator
 
-from app.core.phone_security import normalize_test_phone
+from app.core.phone_security import normalize_phone
 from app.schemas.auth import Credentials, EmptyInput
 
 
@@ -16,8 +16,8 @@ class PhoneRequestInput(EmptyInput):
 
     @field_validator("phone")
     @classmethod
-    def synthetic_phone(cls, value: str) -> str:
-        return normalize_test_phone(value)
+    def canonical_phone(cls, value: str) -> str:
+        return normalize_phone(value)
 
     @field_validator("password")
     @classmethod
@@ -32,7 +32,7 @@ class PhoneConfirmInput(EmptyInput):
     @classmethod
     def eight_digits(cls, value: SecretStr) -> SecretStr:
         if not re.fullmatch(r"[0-9]{8}", value.get_secret_value()):
-            raise ValueError("Enter the eight-digit code from your local test message.")
+            raise ValueError("Enter the eight-digit code from the text message.")
         return value
 
 
@@ -41,3 +41,5 @@ class PhoneStatus(BaseModel):
     pending_phone: str | None
     expires_at: datetime | None
     attempts_remaining: int
+    # Decision 213: whether real Nigerian numbers can get a text now.
+    sms_available: bool = False

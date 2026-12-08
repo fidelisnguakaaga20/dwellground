@@ -24,6 +24,8 @@
   signup open|closed   Open or close public sign-up (needs real email to open).
   scanner on|off       Turn real photo checking on, only after loopback ClamAV passes an
                ordinary file and refuses the standard test virus, or turn it off.
+  sms on SENDER|off    Send real phone codes through Termii with that sender name, using
+               the key in .local/live-test/termii-api-key (never printed), or stop.
   areas EMAIL  Open Dawaki and Gwarinpa (FCT) for listing, recorded as the pilot decision
                by that privileged administrator for one year (SRS-A-003, decision 205).
 
@@ -263,6 +265,42 @@ def scanner(state, path=ENV, scan=scan_bytes):
     print(
         f"Photo checking is {state} in the settings. Rerun server_units.py and restart the "
         "API and photo worker for it to take effect."
+    )
+    return 0
+
+
+TERMII_KEY = FOLDER / "termii-api-key"
+
+
+def sms(state, sender=None, path=ENV, key_file=TERMII_KEY):
+    """Turn real phone codes through Termii on with the assigned sender name, or off.
+
+    The key is read from the private file the founder wrote and is never printed.
+    """
+    before = read_env(path)
+    if state == "on":
+        key = key_file.read_text(encoding="utf-8").strip() if key_file.exists() else ""
+        if not re.fullmatch(r"[A-Za-z0-9_.\-]{20,300}", key):
+            print(f"Real texts were not turned on: no usable key in {key_file.name}.")
+            return 1
+        if not sender or not re.fullmatch(r"[A-Za-z0-9 -]{3,11}", sender):
+            print("Real texts were not turned on: give the 3-11 character sender name.")
+            return 1
+        values = {
+            "DWELLGROUND_TERMII_API_KEY": key,
+            "DWELLGROUND_TERMII_SENDER": sender,
+        }
+    else:
+        values = {"DWELLGROUND_TERMII_API_KEY": None, "DWELLGROUND_TERMII_SENDER": None}
+    private_write(path, with_values(before, values))
+    found = problems(path)
+    if found:
+        private_write(path, before)
+        print(f"Real texts were not changed: {'; '.join(found)}")
+        return 1
+    print(
+        f"Real phone codes are {state} in the settings. Rerun server_units.py and restart "
+        "the API for it to take effect."
     )
     return 0
 
@@ -703,6 +741,9 @@ def main(argv=None):
     commands.add_parser("address").add_argument("url")
     commands.add_parser("signup").add_argument("state", choices=("open", "closed"))
     commands.add_parser("scanner").add_argument("state", choices=("on", "off"))
+    texts = commands.add_parser("sms")
+    texts.add_argument("state", choices=("on", "off"))
+    texts.add_argument("sender", nargs="?")
     commands.add_parser("areas").add_argument("email")
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
@@ -732,6 +773,8 @@ def main(argv=None):
         return signup(arguments.state)
     if arguments.command == "scanner":
         return scanner(arguments.state)
+    if arguments.command == "sms":
+        return sms(arguments.state, arguments.sender)
     if arguments.command == "areas":
         version = asyncio.run(
             with_database(lambda database: open_areas(database, arguments.email))
