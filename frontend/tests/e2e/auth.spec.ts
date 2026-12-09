@@ -1924,6 +1924,10 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   await utility.fill("0");
   await expect(utility).not.toHaveAttribute("aria-invalid", "true");
   await expect(page.getByRole("alert").filter({ hasText: "Almost there" })).not.toContainText("Rent and move-in costs");
+  // SRS-A-004 (decision 223): the optional street part saves with the same button.
+  const streetPart = page.getByRole("region", { name: "Your street (optional)" });
+  await streetPart.getByRole("group", { name: "Road to the house" }).getByText("Tarred and good", { exact: true }).click();
+  await streetPart.getByRole("group", { name: "Where the house gets water" }).getByText("Borehole", { exact: true }).click();
   await page.getByRole("button", { name: "List my house", exact: true }).click();
 
   // The real backend decides: only the photo (and the stood-in area) are left.
@@ -1942,6 +1946,8 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   expect(house.label).toBe("2-bedroom flat, Gwarinpa");
   const availability = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}/availability`)).json();
   expect(availability.fresh).toBe(true);
+  const streetSaved = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}/street`)).json();
+  expect([streetSaved.road, streetSaved.water_source, streetSaved.power, streetSaved.version]).toEqual(["tarred_good", "borehole", "unknown", 1]);
   // Decision 217: a live house shows as live in "My houses" with an Edit button (status stood in).
   await page.route(`**/api/v1/landlord/properties/${propertyId}/listing`, (route) => route.fulfill({ json: { state: "listed", published: true, reasons: [] } }));
   // Decision 220: messages and viewing requests for each house, and one red number on Account (stood in).
@@ -2076,6 +2082,67 @@ test("the house page shows photos, a plain cost breakdown, facts, the owner's wo
   await expect(bar).toBeInViewport();
   await bar.click();
   await expect(page.getByRole("heading", { name: "Contact the owner or arrange a viewing" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("the house page shows the owner's street answers, and a renter who viewed can say if they were right (SRS-A-004, decision 223)", async ({ page, context }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 375, height: 667 });
+  // The test servers have no published houses or attended viewings, so both are stood in for.
+  const id = "dddddddd-3333-4444-8555-666666666666";
+  const listing = {
+    id, neighbourhood: "Dawaki", property_type: "flat", bedrooms: 2, bathrooms: 1, furnishing: "unfurnished",
+    water_supply: "present", electricity_connection: "present", parking: "absent", fenced_compound: "present", security_presence: "absent", internet_connection: "absent",
+    rent_amount_kobo: 200_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-01-01", charges: [],
+    costs: { annual_equivalent_rent_kobo: 200_000_000, required_upfront_rent_kobo: 200_000_000, mandatory_non_rent_upfront_kobo: 0, required_refundable_deposits_kobo: 0, optional_upfront_kobo: 0, total_mandatory_move_in_kobo: 200_000_000, complete: true },
+    photo_ids: [], checks: [], availability_confirmed_on: "2026-12-01", contact_options: [], viewing_address_shared: false,
+    street: { road: "tarred_bad", water_source: "borehole", street_flooding: "sometimes" }, street_agreed: { road: 2 },
+  };
+  await page.route(`**/api/v1/listings/${id}`, (route) => route.fulfill({ json: listing }));
+  await page.goto(`/listings/${id}`);
+  const says = page.getByRole("region", { name: "The owner says" });
+  await expect(says).toContainText("DWELLGROUND has not checked these.");
+  await expect(says).toContainText("Road: Tarred but in bad shape");
+  await expect(says).toContainText("2 renters who viewed agreed");
+  await expect(says).toContainText("Water: Borehole");
+  await expect(says).toContainText("Rainy season: Water sometimes collects on the street");
+  await expect(says).toContainText("No report of flooding does not mean flood-free.");
+  await expect(says).not.toContainText("Electricity");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  const email = `browser-street-${Date.now()}@example.com`;
+  await createViaApi(context.request, email, "Synthetic Street Renter");
+  await page.goto(await testMailLink(email, "verify_email"));
+  await page.getByRole("button", { name: "Confirm email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email verified");
+  await signIn(page, email);
+  const viewing = "ffffffff-3333-4444-8555-666666666666";
+  await page.route(`**/api/v1/auth/viewings/${viewing}`, (route) => route.fulfill({ json: {
+    id: viewing, property_id: id, listing_label: null, counterpart: "The owner", role: "tenant", state: "completed", starts_at: "2026-12-05T10:00:00Z",
+    proposed_by: "tenant", version: 4, actions: [], needs_response: false, updated_at: "2026-12-05T12:00:00Z",
+    address_shared: false, address_available: false, address_views: [], events: [],
+  } }));
+  await page.route(`**/api/v1/auth/viewings/${viewing}/feedback`, (route) => route.fulfill({ json: { mine: null, can_give: false } }));
+  await page.route(`**/api/v1/auth/outcomes/viewing/${viewing}`, (route) => route.fulfill({ status: 404, json: { detail: "Not available." } }));
+  const sent: unknown[] = [];
+  await page.route(`**/api/v1/auth/viewings/${viewing}/street-check`, async (route) => {
+    if (route.request().method() === "POST") {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ json: { answers: listing.street, given: { road: true, street_flooding: false }, can_give: true } });
+    }
+    return route.fulfill({ json: { answers: listing.street, given: {}, can_give: true } });
+  });
+  await page.goto(`/account/viewings/${viewing}`);
+  const panel = page.getByRole("region", { name: "Was what the owner said right?" });
+  await panel.getByRole("group", { name: "Road: Tarred but in bad shape" }).getByText("Right", { exact: true }).click();
+  await panel.getByRole("group", { name: "Rainy season: Water sometimes collects on the street" }).getByText("Not right", { exact: true }).click();
+  await panel.getByRole("group", { name: "Water: Borehole" }).getByText("I did not check", { exact: true }).click();
+  await panel.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(panel.getByRole("status")).toContainText("Thank you. Your answers help other renters.");
+  expect(sent).toEqual([{ verdicts: [{ fact: "road", answer: "tarred_bad", right: true }, { fact: "street_flooding", answer: "sometimes", right: false }] }]);
+  // Only the unchecked answer is still offered.
+  await expect(panel.getByRole("group")).toHaveCount(1);
+  await expect(panel.getByRole("group", { name: "Water: Borehole" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

@@ -22,6 +22,7 @@ from app.models.property import Property
 from app.models.report import UserReport, ViewingFeedback
 from app.models.saved_listing import SavedListing
 from app.models.stay_demand import StayDemandAnswer
+from app.models.street_facts import FACTS, StreetFactCheck, StreetFacts
 from app.models.viewing import Viewing
 
 LIMIT = 1000
@@ -187,6 +188,36 @@ async def export(database, user: User) -> dict:
                 select(ViewingFeedback)
                 .where(ViewingFeedback.author_id == user.id)
                 .order_by(ViewingFeedback.created_at),
+            )
+        ],
+        # SRS-A-004: the owner's street answers and this renter's checks of others' answers.
+        "street_answers_you_gave": [
+            {
+                "listing_id": str(item.property_id),
+                **{name: getattr(item, name) for name in FACTS},
+                "updated_at": stamp(item.updated_at),
+            }
+            for item in await rows(
+                database,
+                select(StreetFacts)
+                .join(Property, Property.id == StreetFacts.property_id)
+                .where(Property.owner_id == user.id)
+                .order_by(StreetFacts.updated_at),
+            )
+        ],
+        "street_answers_you_checked": [
+            {
+                "listing_id": str(item.property_id),
+                "question": item.fact,
+                "owner_answer": item.answer,
+                "you_said_right": item.agrees,
+                "created_at": stamp(item.created_at),
+            }
+            for item in await rows(
+                database,
+                select(StreetFactCheck)
+                .where(StreetFactCheck.user_id == user.id)
+                .order_by(StreetFactCheck.created_at),
             )
         ],
         "sign_in_history": [

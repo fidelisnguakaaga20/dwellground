@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from app.schemas.auth import EmptyInput
 from app.schemas.listing_details import Amenity
 from app.schemas.rental import Category, CostBreakdown
+from app.schemas.street_facts import Fact
 
 Check = Literal["identity", "letting_authority", "photo_location", "property_visit"]
 
@@ -57,6 +58,10 @@ class PublicListing(EmptyInput):
     # Defaults keep index rows written before this change readable until their next check.
     description: str | None = None
     area_description: str | None = None
+    # SRS-A-004: the owner's answered street questions (unchecked) and how many renters
+    # who viewed agreed with each. Defaults keep index rows written before it readable.
+    street: dict[Fact, str] = {}
+    street_agreed: dict[Fact, int] = {}
 
 
 class PublicListingSummary(EmptyInput):
@@ -96,6 +101,13 @@ class AreaRentals(EmptyInput):
     lowest_annual_rent_kobo: int | None
     water_present: int  # houses whose owner says there is a water supply
     electricity_present: int
+    # SRS-A-004 street answers: houses whose owner answered, and those answering yes.
+    road_answered: int
+    road_tarred: int
+    water_source_answered: int
+    borehole: int
+    flooding_answered: int
+    flooding_seen: int  # water collects on the street often or sometimes
 
 
 class AreaRentalList(EmptyInput):

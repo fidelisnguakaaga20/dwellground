@@ -37,7 +37,7 @@ from app.schemas.public_listing import (
     SearchFilters,
 )
 from app.services import area_observation as areas
-from app.services import pilot, publication
+from app.services import pilot, publication, street_facts
 from app.services import verification_finding as findings
 from app.services.rental import detail as rental_detail
 
@@ -148,6 +148,7 @@ async def build(database, parent, offer, checks, deadlines):
     if declaration is None or declaration.expires_at is None:
         raise HTTPException(404, NOT_FOUND)
     deadlines = [declaration.expires_at, *deadlines]
+    street, street_agreed = await street_facts.public_view(database, parent.id)
     listing = PublicListing(
         id=parent.id,
         neighbourhood=await neighbourhood(database, parent),
@@ -171,6 +172,8 @@ async def build(database, parent, offer, checks, deadlines):
         viewing_address_shared=details.share_viewing_address is True,
         description=public_text(parent.description),
         area_description=public_text(parent.area_description),
+        street=street,
+        street_agreed=street_agreed,
     )
     return listing, min(deadlines)
 
@@ -316,6 +319,20 @@ async def search(database, filters: SearchFilters, page):
     )
 
 
+AREA_FIELDS = (
+    "houses",
+    "lowest_annual_rent_kobo",
+    "water_present",
+    "electricity_present",
+    "road_answered",
+    "road_tarred",
+    "water_source_answered",
+    "borehole",
+    "flooding_answered",
+    "flooding_seen",
+)
+
+
 async def area_rentals(database):
     """Per approved area: public houses, lowest yearly rent and owners' water/electricity
     answers (decision 222). Reads the same checked index and coverage as search."""
@@ -328,6 +345,9 @@ async def area_rentals(database):
     )
     said = row.listing["water_supply"].astext == "present"
     power = row.listing["electricity_connection"].astext == "present"
+    road = row.listing["street"]["road"].astext
+    water = row.listing["street"]["water_source"].astext
+    flooding = row.listing["street"]["street_flooding"].astext
     query = (
         select(
             area.label("area"),
@@ -335,6 +355,12 @@ async def area_rentals(database):
             func.min(row.annual_rent_kobo),
             func.count().filter(said),
             func.count().filter(power),
+            func.count(road),
+            func.count().filter(road.in_(("tarred_good", "tarred_bad"))),
+            func.count(water),
+            func.count().filter(water == "borehole"),
+            func.count(flooding),
+            func.count().filter(flooding.in_(("often", "sometimes"))),
         )
         .where(visible(publication.now()), await covered(database))
         .group_by(area)
@@ -342,16 +368,8 @@ async def area_rentals(database):
     counts = {item[0]: tuple(item[1:]) for item in (await database.execute(query)).all()}
     items = []
     for node in decision.neighborhood_ids:
-        houses, lowest, water, electricity = counts.get(node, (0, None, 0, 0))
-        items.append(
-            AreaRentals(
-                area_id=node,
-                houses=houses,
-                lowest_annual_rent_kobo=lowest,
-                water_present=water,
-                electricity_present=electricity,
-            )
-        )
+        found = counts.get(node, (0, None, *[0] * 8))
+        items.append(AreaRentals(area_id=node, **dict(zip(AREA_FIELDS, found, strict=True))))
     return AreaRentalList(items=items)
 
 

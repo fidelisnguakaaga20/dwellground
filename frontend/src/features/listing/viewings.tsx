@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { accountMutation } from "@/lib/auth-api";
 import { FeedbackPanel, OutcomePanel, ReportForm } from "@/features/moderation/reports";
+import { StreetCheckPanel } from "./street-check";
 
 type Side = "tenant" | "owner";
 type Action = "propose" | "confirm" | "decline" | "cancel" | "attended" | "not_attended";
@@ -204,6 +205,7 @@ export function ViewingPage({ viewingId }: { viewingId: string }) {
           <ol className="mt-2 space-y-1 text-stone-700">{item.events.map(event => <li key={event.sequence}>{event.actor === item.role ? "You" : item.role === "tenant" ? "The owner" : item.counterpart} {DONE[event.action] ?? event.action}{["request", "propose", "confirm"].includes(event.action) ? ` ${slotLabel(event.starts_at)}` : ""} · {slotLabel(event.created_at)}</li>)}</ol>
         </section>
         <FeedbackPanel key={item.version} viewingId={item.id} />
+        {item.role === "tenant" && <StreetCheckPanel key={`street-${item.version}`} viewingId={item.id} />}
         <OutcomePanel context="viewing" contextId={item.id} />
         <ReportForm subject="viewing" subjectId={item.id} prompt={item.role === "tenant" ? "Report a problem with this owner or viewing" : `Report a problem with ${item.counterpart} or this viewing`} />
         <button type="button" onClick={() => void reload()} disabled={busy} className={`mt-6 ${button}`}>Check for changes</button>

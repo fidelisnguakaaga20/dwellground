@@ -61,6 +61,8 @@ PUBLIC_FIELDS = {
     "viewing_address_shared",
     "description",
     "area_description",
+    "street",
+    "street_agreed",
 }
 # Decision 219: the owner's two descriptions show on the listing page, never in search.
 OWNER_TEXT = (FIELDS["area_description"], FIELDS["description"])
@@ -210,6 +212,20 @@ async def found(client, **filters):
     return [item["id"] for item in (await search(client, **filters))["items"]]
 
 
+# SRS-A-004: the standard fixture answers no street questions.
+NO_STREET = {
+    name: 0
+    for name in (
+        "road_answered",
+        "road_tarred",
+        "water_source_answered",
+        "borehole",
+        "flooding_answered",
+        "flooding_seen",
+    )
+}
+
+
 async def area_rentals(client):
     response = await client.get(f"{ROOT}/areas")
     assert response.status_code == 200, response.status_code
@@ -254,20 +270,28 @@ async def test_search_filters_use_backend_costs_and_never_substitute_areas(auth_
             [other] = [area["id"] for area in areas if area["id"] != home]
             assert await found(visitor, area=other) == []
             counts = await area_rentals(visitor)
-            assert counts[other] == {
-                "area_id": other,
-                "houses": 0,
-                "lowest_annual_rent_kobo": None,
-                "water_present": 0,
-                "electricity_present": 0,
-            }
-            assert counts[home] == {
-                "area_id": home,
-                "houses": 1,
-                "lowest_annual_rent_kobo": costs["annual_equivalent_rent_kobo"],
-                "water_present": int(listing["water_supply"] == "present"),
-                "electricity_present": int(listing["electricity_connection"] == "present"),
-            }
+            assert (
+                counts[other]
+                == {
+                    "area_id": other,
+                    "houses": 0,
+                    "lowest_annual_rent_kobo": None,
+                    "water_present": 0,
+                    "electricity_present": 0,
+                }
+                | NO_STREET
+            )
+            assert (
+                counts[home]
+                == {
+                    "area_id": home,
+                    "houses": 1,
+                    "lowest_annual_rent_kobo": costs["annual_equivalent_rent_kobo"],
+                    "water_present": int(listing["water_supply"] == "present"),
+                    "electricity_present": int(listing["electricity_connection"] == "present"),
+                }
+                | NO_STREET
+            )
             # An uncovered area is reported honestly, never replaced by a nearby one.
             unknown = await search(visitor, area=str(uuid.uuid4()))
             assert unknown["items"] == [] and unknown["area_supported"] is False

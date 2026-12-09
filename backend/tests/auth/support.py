@@ -79,6 +79,7 @@ from app.models.review import ListingReview, ReviewEvent
 from app.models.saved_listing import SavedListing
 from app.models.staff import StaffEvent
 from app.models.stay_demand import StayDemandAnswer
+from app.models.street_facts import StreetFactCheck, StreetFacts
 from app.models.triage import ReviewChangeRequest
 from app.models.verification_finding import VerificationFinding, VerificationFindingEvent
 from app.models.viewing import Viewing, ViewingAddressReveal, ViewingEvent
@@ -156,6 +157,8 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             UserReport,
             RentalOutcomeEvent,
             RentalOutcome,
+            StreetFactCheck,
+            StreetFacts,
             ViewingFeedback,
             ViewingAddressReveal,
             ViewingEvent,

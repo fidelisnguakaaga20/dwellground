@@ -422,7 +422,7 @@ async def test_nonempty_visit_grants_audits_and_retained_media_restore(auth_env,
         )
         media_recovery.seal_snapshot(destination)
         media_recovery.verify_snapshot(destination)
-        assert result["restored_tables"] == 98 and result["restored_media_files"] == 3
+        assert result["restored_tables"] == 100 and result["restored_media_files"] == 3
         assert result["preserved_orphan_files"] == 1 and result["row_fingerprints_match"]
         assert result["restored_media_references_match"]
         assert await script.fingerprint(auth_env.engine) == before

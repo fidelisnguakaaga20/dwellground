@@ -588,6 +588,8 @@ async def give_feedback(database, user: User, viewing_id, payload) -> FeedbackSt
 
 
 async def recent_feedback(database) -> StaffFeedbackList:
+    from app.services import street_facts
+
     rows = (
         await database.execute(
             select(ViewingFeedback, Viewing.property_id)
@@ -607,5 +609,6 @@ async def recent_feedback(database) -> StaffFeedbackList:
                 created_at=found.created_at,
             )
             for found, property_id in rows
-        ]
+        ],
+        disputed_answers=await street_facts.disputed_for_staff(database),
     )

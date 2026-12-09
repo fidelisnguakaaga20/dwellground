@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { currentAccount } from "@/lib/auth-api";
 import { ListingReport } from "@/features/moderation/reports";
 import { ContactPanel } from "./contact-panel";
+import { FLOOD_NOTE, NOT_CHECKED, QUESTIONS, says } from "./street";
 import {
   amenities, changeSaved, charges, checks, day, DISCLAIMER, Frame, furnishings, lagosToday, month, Photo, read, SAFETY,
   SaveHeart, shortDay, types, wholeNaira, type Listing, type SaveState,
@@ -124,6 +125,27 @@ function Facts({ listing }: { listing: Listing }) {
   );
 }
 
+// SRS-A-004: the owner's street answers, labelled as unchecked, with renters' agreements.
+function OwnerSays({ listing }: { listing: Listing }) {
+  const answered = QUESTIONS.filter(({ fact }) => listing.street?.[fact]);
+  if (answered.length === 0) return null;
+  return (
+    <section aria-labelledby="street-heading" className="rounded-2xl border border-stone-200 p-4">
+      <h2 id="street-heading" className="text-base font-semibold">The owner says</h2>
+      <p className="text-xs text-stone-600">About the house and its street. {NOT_CHECKED}</p>
+      <dl className="mt-2 space-y-1.5 text-sm">{answered.map(({ fact, topic, icon }) => {
+        const agreed = listing.street_agreed?.[fact] ?? 0;
+        return <div key={fact} className="flex gap-2">
+          <span aria-hidden="true">{icon}</span>
+          <div><dt className="inline font-medium">{topic}: </dt><dd className="inline">{says(fact, listing.street![fact]!)}</dd>
+            {agreed > 0 && <dd className="text-xs text-emerald-900">✓ {agreed === 1 ? "1 renter who viewed agreed" : `${agreed} renters who viewed agreed`}</dd>}
+            {fact === "street_flooding" && <dd className="text-xs text-stone-600">{FLOOD_NOTE}</dd>}</div>
+        </div>;
+      })}</dl>
+    </section>
+  );
+}
+
 export function ListingDetail({ listingId, initial = null }: { listingId: string; initial?: Listing | null }) {
   const [listing, setListing] = useState<Listing | null>(initial);
   const [problem, setProblem] = useState("");
@@ -158,6 +180,7 @@ export function ListingDetail({ listingId, initial = null }: { listingId: string
         </header>
         <Costs listing={listing} />
         <Facts listing={listing} />
+        <OwnerSays listing={listing} />
         {(listing.description || listing.area_description) && <section aria-labelledby="about-heading">
           <h2 id="about-heading" className="text-base font-semibold">From the owner</h2>
           {listing.description && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{listing.description}</p>}

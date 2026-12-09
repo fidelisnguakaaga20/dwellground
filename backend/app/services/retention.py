@@ -80,6 +80,7 @@ from app.models.retention import MediaErasure, PropertyRetirement
 from app.models.review import ListingReview
 from app.models.saved_listing import SavedListing
 from app.models.stay_demand import StayDemandAnswer
+from app.models.street_facts import StreetFactCheck, StreetFacts
 from app.models.viewing import Viewing
 from app.models.visit_photo import VisitPhoto, VisitPhotoConsentEvent
 from app.models.visit_photo_access import VisitPhotoAccessGrant
@@ -208,6 +209,7 @@ async def anonymise(database, user: User, closure: AccountClosureRequest, moment
         NotificationPreference,
         SavedListing,
         StayDemandAnswer,
+        StreetFactCheck,
         ExternalIdentity,
         GoogleAttempt,
         AuthSession,
@@ -272,7 +274,13 @@ async def prune_stay_answers(factory, moment=None) -> int:
 
 
 # A draft's own private rows, deleted with it (children before parents).
-OWN_PROPERTY_TABLES = {"property_events", "listing_details", "property_locations", "rental_offers"}
+OWN_PROPERTY_TABLES = {
+    "property_events",
+    "listing_details",
+    "property_locations",
+    "rental_offers",
+    "street_facts",
+}
 OWN_OFFER_TABLES = {"rental_charges", "rental_availability", "rental_events"}
 
 
@@ -308,6 +316,7 @@ def untouched(moment, period):
         exists().where(
             PropertyLocation.property_id == Property.id, PropertyLocation.updated_at > cutoff
         ),
+        exists().where(StreetFacts.property_id == Property.id, StreetFacts.updated_at > cutoff),
         exists().where(
             RentalOffer.property_id == Property.id,
             RentalAvailability.offer_id == RentalOffer.id,
@@ -332,6 +341,7 @@ async def delete_draft(database, property_id) -> None:
         ListingDetails,
         PropertyLocationEvent,
         PropertyLocation,
+        StreetFacts,
         PropertyEvent,
     ):
         await database.execute(delete(model).where(model.property_id == property_id))

@@ -151,6 +151,7 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/viewings/{viewing_id}/outcome",
         "/api/v1/auth/viewings/{viewing_id}/address",
         "/api/v1/auth/viewings/{viewing_id}/feedback",
+        "/api/v1/auth/viewings/{viewing_id}/street-check",
         "/api/v1/auth/reports",
         "/api/v1/auth/reports/{report_id}/withdraw",
         "/api/v1/auth/outcomes",
@@ -224,6 +225,7 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/landlord/properties/{property_id}/rental-offer",
         "/api/v1/landlord/properties/{property_id}/availability",
         "/api/v1/landlord/properties/{property_id}/details",
+        "/api/v1/landlord/properties/{property_id}/street",
         "/api/v1/landlord/properties/{property_id}/review",
         "/api/v1/landlord/properties/{property_id}/review/submit",
         "/api/v1/landlord/properties/{property_id}/review/withdraw",
@@ -281,6 +283,11 @@ async def test_api_exposes_only_authorized_operations() -> None:
     for action in ("confirm", "propose", "decline", "cancel", "outcome", "address"):
         assert set(schema["paths"][f"/api/v1/auth/viewings/{{viewing_id}}/{action}"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/viewings/{viewing_id}/feedback"]) == {"get", "post"}
+    for street in (
+        "/api/v1/auth/viewings/{viewing_id}/street-check",
+        "/api/v1/landlord/properties/{property_id}/street",
+    ):
+        assert set(schema["paths"][street]) == {"get", "post"}
     assert set(schema["paths"]["/api/v1/auth/reports"]) == {"get", "post"}
     assert set(schema["paths"]["/api/v1/auth/outcomes"]) == {"post"}
     assert set(schema["paths"]["/api/v1/auth/outcomes/{context}/{context_id}"]) == {"get"}

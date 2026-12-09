@@ -38,7 +38,8 @@ function CoverageList({ items }: { items: Coverage[] }) {
   );
 }
 
-type Rentals = { area_id: string; houses: number; lowest_annual_rent_kobo: number | null; water_present: number; electricity_present: number };
+type Rentals = { area_id: string; houses: number; lowest_annual_rent_kobo: number | null; water_present: number; electricity_present: number;
+  road_answered: number; road_tarred: number; water_source_answered: number; borehole: number; flooding_answered: number; flooding_seen: number };
 
 function useRentals() {
   const [rentals, setRentals] = useState<Map<string, Rentals> | "failed" | null>(null);
@@ -53,6 +54,7 @@ function useRentals() {
 }
 
 const of = (count: number, houses: number) => `${count} of ${houses} ${houses === 1 ? "house" : "houses"}`;
+const answered = (count: number, owners: number) => `${count} of ${owners} ${owners === 1 ? "owner" : "owners"} who answered`;
 
 // Decision 222: each area leads with its houses for rent and what their owners say.
 function AreaRentals({ label, areaId, rentals }: { label: string; areaId: string; rentals: Map<string, Rentals> | "failed" | null }) {
@@ -73,6 +75,10 @@ function AreaRentals({ label, areaId, rentals }: { label: string; areaId: string
       <ul className="mt-1 text-sm text-stone-700">
         <li><span aria-hidden="true">💧 </span>Water supply: {of(item.water_present, item.houses)}</li>
         <li><span aria-hidden="true">⚡ </span>Electricity: {of(item.electricity_present, item.houses)}</li>
+        {/* SRS-A-004 street answers: out of the owners who answered, not all houses. */}
+        {item.road_answered > 0 && <li><span aria-hidden="true">🛣️ </span>Tarred road: {answered(item.road_tarred, item.road_answered)}</li>}
+        {item.water_source_answered > 0 && <li><span aria-hidden="true">🚰 </span>Borehole: {answered(item.borehole, item.water_source_answered)}</li>}
+        {item.flooding_answered > 0 && <li><span aria-hidden="true">🌧️ </span>Water collects on the street in rain: {answered(item.flooding_seen, item.flooding_answered)}</li>}
       </ul>
       <Link href={`/listings?area=${encodeURIComponent(areaId)}`} className="mt-3 inline-block rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">See the {houses} in {label}</Link>
     </div>

@@ -45,6 +45,7 @@ from app.api.report import router as report_router
 from app.api.review import router as review_router
 from app.api.staff import router as staff_router
 from app.api.stay_demand import router as stay_demand_router
+from app.api.street_facts import router as street_facts_router
 from app.api.triage import router as triage_router
 from app.api.verification_finding import router as finding_router
 from app.api.viewing import router as viewing_router
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(availability_router, prefix="/api/v1")
     application.include_router(review_router, prefix="/api/v1")
     application.include_router(listing_details_router, prefix="/api/v1")
+    application.include_router(street_facts_router, prefix="/api/v1")
     application.include_router(triage_router, prefix="/api/v1")
     application.include_router(photo_router, prefix="/api/v1")
 

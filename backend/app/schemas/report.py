@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.schemas.auth import EmptyInput
+from app.schemas.street_facts import StaffDisputedAnswer
 
 Subject = Literal["listing", "enquiry", "viewing"]
 Reason = Literal[
@@ -170,3 +171,5 @@ class StaffFeedback(EmptyInput):
 
 class StaffFeedbackList(EmptyInput):
     items: list[StaffFeedback]
+    # SRS-A-004: renters who viewed said these current owner answers were wrong.
+    disputed_answers: list[StaffDisputedAnswer] = []

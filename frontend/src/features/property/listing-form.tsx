@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { FACTS, QUESTIONS, type Fact } from "@/features/listing/street";
 import { costValues, fitsShortForm, koboOrBad, offerBody, RETURNED, STANDARD, type CostValues, type Offer } from "@/features/property/listing-costs";
 import { ListingPhotos } from "@/features/property/listing-photos";
 import { AccountError, propertyMutation, propertyQuery } from "@/lib/auth-api";
@@ -16,6 +17,8 @@ type Place = { id: string; label: string };
 type Location = { node_id: string | null; path: Place[]; version: number; property_version: number; can_update: boolean };
 type Amenity = "unknown" | "present" | "absent";
 type Details = Record<(typeof AMENITIES)[number][0], Amenity> & Record<(typeof SHARING)[number][0], boolean | null> & { version: number; property_version: number; can_update: boolean };
+type Street = Record<Fact, string> & { version: number; property_version: number; can_update: boolean; agreed: Partial<Record<Fact, number>>; disputed: Fact[] };
+const streetAnswers = (street: Street) => JSON.stringify(FACTS.map((fact) => street[fact]));
 type Check = { key: string; label: string; status: string; issues: string[] };
 type Status = { version: number; state: "not_listed" | "listed" | "unlisted" | "removed"; published: boolean; reasons: string[]; checks: Check[]; can_publish: boolean; can_unpublish: boolean; declaration: string };
 type Availability = { version: number; property_version: number; offer_version: number | null; fresh: boolean; effective_state: string; can_update: boolean };
@@ -126,6 +129,7 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
   const [offer, setOffer] = useState<Offer | null>(null);
   const [costs, setCosts] = useState<CostValues | null>(null);
   const [details, setDetails] = useState<Details | null>(null);
+  const [street, setStreet] = useState<Street | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -135,7 +139,7 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
   const [showAll, setShowAll] = useState(false);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const propertyVersion = useRef(0);
-  const [saved, setSaved] = useState({ house: "", costs: "", details: "" });
+  const [saved, setSaved] = useState({ house: "", costs: "", details: "", street: "" });
   const dialog = useRef<HTMLDialogElement>(null);
   const jumpTo = useRef<string | null>(null);
 
@@ -176,15 +180,16 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
     const { signal } = controller;
     (async () => {
       try {
-        const [one, place, rent, extra] = await Promise.all([
+        const [one, place, rent, extra, road] = await Promise.all([
           propertyQuery<Draft>(`/${id}`, signal), propertyQuery<Location>(`/${id}/location`, signal),
           propertyQuery<{ offer: Offer | null }>(`/${id}/rental-offer`, signal), propertyQuery<Details>(`/${id}/details`, signal),
+          propertyQuery<Street>(`/${id}/street`, signal),
         ]);
         if (signal.aborted) return;
         propertyVersion.current = one.version;
         const values = houseValues(one); const money = costValues(rent.offer);
-        setSaved({ house: JSON.stringify(values), costs: JSON.stringify(money), details: JSON.stringify(extra) });
-        setDraft(one); setHouse(values); setLocation(place); setOffer(rent.offer); setCosts(money); setDetails(extra);
+        setSaved({ house: JSON.stringify(values), costs: JSON.stringify(money), details: JSON.stringify(extra), street: streetAnswers(road) });
+        setDraft(one); setHouse(values); setLocation(place); setOffer(rent.offer); setCosts(money); setDetails(extra); setStreet(road);
         await loadStatus(signal);
       } catch (failure) { if (!signal.aborted) failed(failure, "This house could not be loaded. Reload to try again."); }
     })();
@@ -195,7 +200,7 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
     return () => controller.abort();
   }, [id, failed, loadStatus]);
 
-  const dirty = Boolean(house && costs && details) && (JSON.stringify(house) !== saved.house || JSON.stringify(costs) !== saved.costs || JSON.stringify(details) !== saved.details);
+  const dirty = Boolean(house && costs && details && street) && (JSON.stringify(house) !== saved.house || JSON.stringify(costs) !== saved.costs || JSON.stringify(details) !== saved.details || streetAnswers(street!) !== saved.street);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -239,6 +244,11 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
       const fields = Object.fromEntries([...AMENITIES, ...SHARING].map(([name]) => [name, details[name]]));
       const result = await propertyMutation<Details>(`/${id}/details`, { ...fields, expected_version: details.version, expected_property_version: propertyVersion.current });
       propertyVersion.current = result.property_version; setDetails(result); setSaved((before) => ({ ...before, details: JSON.stringify(result) }));
+    }
+    if (street && streetAnswers(street) !== saved.street) {
+      const fields = Object.fromEntries(FACTS.map((fact) => [fact, street[fact]]));
+      const result = await propertyMutation<Street>(`/${id}/street`, { ...fields, expected_version: street.version, expected_property_version: propertyVersion.current });
+      propertyVersion.current = result.property_version; setStreet(result); setSaved((before) => ({ ...before, street: streetAnswers(result) }));
     }
   }
 
@@ -301,7 +311,7 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
     finally { setBusy(false); }
   }
 
-  if (!draft || !house || !location || !costs || !details) return <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-red-900" : ""}`}>{error || "Loading your house…"}</p>;
+  if (!draft || !house || !location || !costs || !details || !street) return <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-red-900" : ""}`}>{error || "Loading your house…"}</p>;
   if (draft.state !== "draft") return <p className="text-sm">This house was removed and cannot be listed. <Link href="/landlord/properties" className="text-emerald-900 underline">My houses</Link></p>;
 
   const check = (...keys: string[]) => (status ? keys.every((key) => (status.checks.find((item) => item.key === key)?.status ?? "complete") === "complete") : null);
@@ -420,6 +430,17 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
           <p className="pt-1 font-medium">How renters can reach you</p>
           <div className="space-y-3">{SHARING.map(([name, label]) => <Choice key={name} small name={name} legend={label} options={[["yes", "Yes"], ["no", "No"]]} value={details[name] === null ? "" : details[name] ? "yes" : "no"} onChange={(value) => setDetails({ ...details, [name]: value === "yes" })} field={`amenity-${name}`} error={shown.get(`amenity-${name}`)} />)}</div>
           <p className="text-xs text-stone-600">Renters can always message you in the app for free.</p>
+        </Section>
+
+        {/* SRS-A-004: optional; renters who viewed the house can say whether each answer was right. */}
+        <Section id="street" number={6} title="Your street (optional)" done={null} colour="bg-stone-600">
+          <p id="street-hint" className="text-xs text-stone-600">Renters see these answers marked &quot;The owner says&quot;. Renters who view the house can say if they are right.</p>
+          {QUESTIONS.map(({ fact, question, options }) => <div key={fact}>
+            <Choice name={`street-${fact}`} legend={question} options={[...options.map(([value, label]) => [value, label] as const), ["unknown", "Not sure"] as const]} value={street[fact]} onChange={(value) => setStreet({ ...street, [fact]: value })} field={`street-${fact}`} />
+            {street.disputed.includes(fact) && <p className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-950">A renter who viewed the house said this was not right. Please check it.</p>}
+            {(street.agreed[fact] ?? 0) > 0 && <p className="mt-1 text-xs text-emerald-900">{street.agreed[fact] === 1 ? "1 renter who viewed agreed." : `${street.agreed[fact]} renters who viewed agreed.`}</p>}
+          </div>)}
+          <p className="text-xs text-stone-600">Changing an answer removes the renters&apos; agreements for it.</p>
         </Section>
       </fieldset>
 

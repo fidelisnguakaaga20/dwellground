@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { says, type Fact } from "@/features/listing/street";
 import { StayDemandCounts } from "@/features/stays/stay-question";
 import { SHOW_SHORT_STAYS } from "@/lib/features";
 import { accountMutation, currentAccount } from "@/lib/auth-api";
@@ -18,6 +19,7 @@ type StaffOutcome = { id: string; property_id: string; tenant_name: string; labe
 type Feedback = { rating: number; comment: string; created_at: string };
 type FeedbackStatus = { mine: Feedback | null; can_give: boolean };
 type StaffFeedback = Feedback & { viewing_id: string; property_id: string; author: "tenant" | "owner" };
+type DisputedAnswer = { property_id: string; fact: Fact; answer: string; created_at: string };
 
 export const REASONS = {
   false_availability: "The home is not actually available",
@@ -262,6 +264,7 @@ export function ModerationView() {
   const [cases, setCases] = useState<Case[] | null>(null);
   const [outcomes, setOutcomes] = useState<StaffOutcome[] | null>(null);
   const [feedback, setFeedback] = useState<StaffFeedback[] | null>(null);
+  const [disputed, setDisputed] = useState<DisputedAnswer[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [notice, setNotice] = useState("");
@@ -271,7 +274,7 @@ export function ModerationView() {
     const fail = (failure: Error) => { if (!controller.signal.aborted) setProblem(failure.message); };
     if (tab === "outcomes") read<{ items: StaffOutcome[] }>("/api/v1/auth/moderation/outcomes", controller.signal).then(view => setOutcomes(view.items)).catch(fail);
     else if (tab === "stays") return () => controller.abort();
-    else if (tab === "feedback") read<{ items: StaffFeedback[] }>("/api/v1/auth/moderation/feedback", controller.signal).then(view => setFeedback(view.items)).catch(fail);
+    else if (tab === "feedback") read<{ items: StaffFeedback[]; disputed_answers: DisputedAnswer[] }>("/api/v1/auth/moderation/feedback", controller.signal).then(view => { setFeedback(view.items); setDisputed(view.disputed_answers); }).catch(fail);
     else read<{ items: Case[] }>(`/api/v1/auth/moderation/reports?closed=${tab === "closed"}`, controller.signal).then(view => setCases(view.items)).catch(fail);
     return () => controller.abort();
   }, [tab, round]);
@@ -316,6 +319,13 @@ export function ModerationView() {
         </article>)}
       </>}
       {tab === "feedback" && <>
+        {/* SRS-A-004: renters who viewed said an owner's current street answer was wrong. */}
+        {disputed.length > 0 && <section aria-labelledby="disputed-heading" className="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-950">
+          <h2 id="disputed-heading" className="font-semibold">Owner answers a renter said were not right</h2>
+          <ul className="mt-2 space-y-1">{disputed.map(item => <li key={`${item.property_id}-${item.fact}-${item.created_at}`}>
+            {says(item.fact, item.answer)} · listing <Link href={`/listings/${item.property_id}`} className="underline">{item.property_id.slice(0, 8)}</Link> · {when(item.created_at)}
+          </li>)}</ul>
+        </section>}
         {feedback?.length === 0 && <p className="mt-6 text-sm text-stone-600">No feedback yet.</p>}
         {feedback?.map(item => <article key={`${item.viewing_id}-${item.author}`} className="mt-4 rounded-lg border border-stone-200 p-4 text-sm">
           <p className="font-medium">{item.rating} out of 5 from the {item.author}</p>

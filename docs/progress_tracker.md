@@ -2,7 +2,7 @@
 
 Last updated: 8 December 2026 (Africa/Lagos).
 
-## Easier listing, phone codes and design (decisions 206-222, 1-9 December 2026)
+## Easier listing, phone codes and design (decisions 206-223, 1-9 December 2026)
 
 - Decisions 206-211: colourful home page and bottom menu, one-screen account, sign-in and landlord setup pages, no second sign-in to turn on listing.
 - Decision 212: guided six-step listing page, replaced by decision 215.
@@ -16,6 +16,7 @@ Last updated: 8 December 2026 (Africa/Lagos).
 - Decision 220: My houses shows messages, viewings and a To do line per house; red number on the Account menu item for new messages and viewing requests. Two full runs each had one ECONNRESET page read (fixed by decision 221); then verified by lint, types, build, secret scan and all 42 browser journeys in one run (9 December 2026).
 - Decision 221: web server keeps idle connections 120 s (above the tunnel's 90 s) on the live units, rehearsal and test runner; 21 server-script cases pass.
 - Decision 222: Areas page leads with each area's houses, lowest rent and what owners say (new `GET /api/v1/listings/areas`), one line for unchecked categories, home card text updated; no "coming soon" line (founder: renting and listing first). Verified by the quick check: 26 server cases, Ruff, lint, types, build, secret scan and all 43 browser journeys in one run (9 December 2026). SRS-A-004 (owner street questions with renter confirmation) approved the same day; build is decision 223.
+- Decision 223 (SRS-A-004): optional "Your street" part (8 questions) in the listing form, "The owner says" on the house page, renters with an attended viewing say if each answer was right (agreements public as a count, disagreements private to owner and staff), Areas page street totals; migration 0049 (`street_facts`, `street_fact_checks`), restore drills expect 100 tables. Verified by the quick check: 133 server cases, Ruff, lint, types, build, secret scan and all 44 browser journeys in one run (9 December 2026).
 
 ## Instant listing, photo checking and live areas (SRS-A-003, decisions 201-205)
 
