@@ -1,6 +1,6 @@
 "use client";
 
-// Decisions 212 and 215: "My houses" is a short list. One tap adds a house and opens the
+// Decisions 212, 215, 217 and 220: "My houses" is a short list. One tap adds a house and opens the
 // one-page listing form; its private name follows the details entered there.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,7 +9,42 @@ import { AccountError, currentAccount, propertyMutation, propertyQuery } from "@
 
 type Summary = { id: string; label: string; state: "draft" | "archived"; version: number };
 type DraftPage = { items: Summary[]; page: number; page_size: number; has_more: boolean };
-type Listing = { state: "not_listed" | "listed" | "unlisted" | "removed"; published: boolean };
+type Listing = { state: "not_listed" | "listed" | "unlisted" | "removed"; published: boolean; reasons?: string[] };
+// Decision 220: what renters have done about each house, from the owner's own lists.
+type Activity = { messages: number; unread: number; viewings: number; waiting: number };
+type Asks = { items: { property_id: string; role: string; state: string; unread: number }[] };
+type Visits = { items: { property_id: string; role: string; state: string; needs_response: boolean }[] };
+const ACTIVE_VIEWINGS = ["requested", "proposed", "confirmed"];
+
+async function own<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+  const response = await fetch(path, { credentials: "same-origin", cache: "no-store", signal }).catch(() => null);
+  return response?.ok ? (await response.json()) as T : null;
+}
+
+function activityOf(asks: Asks | null, visits: Visits | null): Record<string, Activity> {
+  const result: Record<string, Activity> = {};
+  const of = (id: string) => (result[id] ??= { messages: 0, unread: 0, viewings: 0, waiting: 0 });
+  for (const item of asks?.items ?? []) if (item.role === "owner") { const entry = of(item.property_id); entry.messages += 1; entry.unread += item.unread; }
+  for (const item of visits?.items ?? []) if (item.role === "owner" && ACTIVE_VIEWINGS.includes(item.state)) { const entry = of(item.property_id); entry.viewings += 1; if (item.needs_response) entry.waiting += 1; }
+  return result;
+}
+
+function plural(count: number, word: string) { return `${count} ${word}${count === 1 ? "" : "s"}`; }
+
+function HouseActivity({ activity, listing }: { activity?: Activity; listing?: Listing }) {
+  const todo: string[] = [];
+  if (activity?.unread) todo.push(`Reply to ${plural(activity.unread, "new message")}`);
+  if (activity?.waiting) todo.push(`Answer ${plural(activity.waiting, "viewing request")}`);
+  if (listing?.state === "listed" && !listing.published && listing.reasons?.includes("availability")) todo.push("Confirm it is still free (tap Edit)");
+  if (!activity && todo.length === 0) return null;
+  return <div className="mt-2 space-y-1">
+    {activity && <p className="flex flex-wrap gap-x-4 gap-y-1">
+      {activity.messages > 0 && <Link href="/account/enquiries" className="text-emerald-900 underline">{plural(activity.messages, "message")}{activity.unread ? ` (${activity.unread} new)` : ""}</Link>}
+      {activity.viewings > 0 && <Link href="/account/viewings" className="text-emerald-900 underline">{plural(activity.viewings, "viewing")}</Link>}
+    </p>}
+    {todo.length > 0 && <p className="rounded-lg bg-amber-50 px-2 py-1 text-amber-950"><span className="font-semibold">To do: </span>{todo.join(" · ")}</p>}
+  </div>;
+}
 
 function HouseState({ house, listing }: { house: Summary; listing?: Listing }) {
   if (house.state !== "draft") return <p className="mt-0.5 text-stone-600">Removed</p>;
@@ -29,6 +64,7 @@ export function PropertyDraftsView() {
   const [busy, setBusy] = useState(true);
   // Decision 217: each house says whether renters can see it.
   const [listings, setListings] = useState<Record<string, Listing>>({});
+  const [activity, setActivity] = useState<Record<string, Activity>>({});
   const generation = useRef(0);
   const requestId = useRef<string | null>(null);
   const clearPrivate = useCallback(() => { generation.current++; setList(null); requestId.current = null; }, []);
@@ -44,8 +80,10 @@ export function PropertyDraftsView() {
       const found = await Promise.all(data.items.filter((house) => house.state === "draft").map(async (house) => {
         try { return [house.id, await propertyQuery<Listing>(`/${encodeURIComponent(house.id)}/listing`, signal)] as const; } catch { return null; }
       }));
+      const [asks, visits] = await Promise.all([own<Asks>("/api/v1/auth/enquiries", signal), own<Visits>("/api/v1/auth/viewings", signal)]);
       if (signal?.aborted || current !== generation.current) return;
       setListings(Object.fromEntries(found.filter((entry) => entry !== null)));
+      setActivity(activityOf(asks, visits));
     } catch (failure) {
       if (signal?.aborted || current !== generation.current) return;
       clearPrivate();
@@ -103,6 +141,7 @@ export function PropertyDraftsView() {
       {list.items.length > 0 && <ul aria-label="My houses" className="mt-4 space-y-2">{list.items.map((house) => <li key={house.id} className="rounded-xl border border-stone-200 bg-white p-3 text-sm">
         <p className="break-words font-semibold">{house.label}</p>
         <HouseState house={house} listing={listings[house.id]} />
+        {house.state === "draft" && <HouseActivity activity={activity[house.id]} listing={listings[house.id]} />}
         {house.state === "draft" && <div className="mt-2 flex flex-wrap items-center gap-3">
           <Link href={`/landlord/properties/${encodeURIComponent(house.id)}/list`} className="rounded-lg bg-orange-700 px-3 py-2 font-medium text-white hover:bg-orange-800">{listings[house.id]?.state === "listed" ? "Edit" : "Finish listing"}</Link>
           {listings[house.id]?.published && <Link href={`/listings/${encodeURIComponent(house.id)}`} className="text-emerald-900 underline">See it as renters do</Link>}

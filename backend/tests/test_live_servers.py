@@ -151,3 +151,12 @@ async def test_live_test_workers_refuse_any_other_database():
     development = Settings.model_construct(environment="test", database_url=SecretStr(APP))
     with pytest.raises(RuntimeError, match="development database"):
         await assert_owned_service_database(development, None)
+
+
+def test_servers_outlast_the_idle_connections_of_whoever_calls_them():
+    """Decisions 164 and 221: each server keeps idle connections longer than its client."""
+    plan = servers().commands()
+    web, _ = plan["web"]
+    assert web[web.index("--keepAliveTimeout") + 1] == "120000"  # cloudflared keeps 90 s
+    api, _ = plan["api"]
+    assert int(api[api.index("--timeout-keep-alive") + 1]) > 5  # the web proxy keeps 5 s

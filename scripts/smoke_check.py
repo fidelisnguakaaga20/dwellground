@@ -99,6 +99,10 @@ def temporary_servers(environment_overrides=None):
                     "127.0.0.1",
                     "--port",
                     "3000",
+                    # Outlast clients' idle connections so none is reused while the web
+                    # server is closing it (decision 221, like 164 for the API).
+                    "--keepAliveTimeout",
+                    "120000",
                 ],
                 cwd=WORKSPACE / "frontend",
                 stdout=web_log,

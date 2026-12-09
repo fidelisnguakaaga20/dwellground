@@ -1943,8 +1943,19 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   const availability = await (await context.request.get(`/api/v1/landlord/properties/${propertyId}/availability`)).json();
   expect(availability.fresh).toBe(true);
   // Decision 217: a live house shows as live in "My houses" with an Edit button (status stood in).
-  await page.route(`**/api/v1/landlord/properties/${propertyId}/listing`, (route) => route.fulfill({ json: { state: "listed", published: true } }));
+  await page.route(`**/api/v1/landlord/properties/${propertyId}/listing`, (route) => route.fulfill({ json: { state: "listed", published: true, reasons: [] } }));
+  // Decision 220: messages and viewing requests for each house, and one red number on Account (stood in).
+  const asked = (unread: number) => ({ id: crypto.randomUUID(), property_id: propertyId, listing_label: null, counterpart: "Ada", role: "owner", state: "open", version: 1, message_count: 2, unread, updated_at: "2026-12-09T10:00:00Z" });
+  await page.route("**/api/v1/auth/enquiries", (route) => route.fulfill({ json: { items: [asked(1), asked(0)], unread: 1 } }));
+  await page.route("**/api/v1/auth/viewings", (route) => route.fulfill({ json: { items: [{ id: crypto.randomUUID(), property_id: propertyId, listing_label: null, counterpart: "Ada", role: "owner", state: "requested", starts_at: "2026-12-12T10:00:00Z", proposed_by: "tenant", version: 1, actions: ["confirm"], needs_response: true, updated_at: "2026-12-09T10:00:00Z" }], needs_response: 1 } }));
   await page.goto("/landlord/properties");
+  const myHouses = page.getByRole("list", { name: "My houses", exact: true });
+  await expect(myHouses.getByRole("link", { name: "2 messages (1 new)", exact: true })).toHaveAttribute("href", "/account/enquiries");
+  await expect(myHouses.getByRole("link", { name: "1 viewing", exact: true })).toHaveAttribute("href", "/account/viewings");
+  await expect(myHouses).toContainText("To do: Reply to 1 new message · Answer 1 viewing request");
+  const menu = page.getByRole("navigation", { name: "Main", exact: true });
+  await expect(menu.getByTestId("nav-waiting-count")).toHaveText("2");
+  await expect(menu.getByRole("link", { name: "Account", exact: true })).toHaveAccessibleDescription("2 new messages or viewing requests");
   await expect(page.getByRole("list", { name: "My houses", exact: true })).toContainText("Live: renters can see it");
   await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveAttribute("href", `/landlord/properties/${propertyId}/list`);
   await expect(page.getByRole("link", { name: "See it as renters do", exact: true })).toHaveAttribute("href", `/listings/${propertyId}`);

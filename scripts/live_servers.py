@@ -123,6 +123,10 @@ def commands():
                 HOST,
                 "--port",
                 str(WEB_PORT),
+                # Outlast the tunnel's idle connections (cloudflared keeps them 90 s) so it
+                # never reuses one the web server is closing (decision 221, like 164).
+                "--keepAliveTimeout",
+                "120000",
             ],
             WORKSPACE / "frontend",
         ),

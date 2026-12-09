@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 // SRS 32: M1 navigation emphasises Home | Rent | Explore Areas | Saved | Account.
-// Static links only: the bar never reads account data, so it is safe on every page.
+// The links are static. Decision 220: for a signed-in member the bar also reads two counts
+// (new messages and viewing requests waiting for an answer) to show one red number on
+// Account. Only numbers are read, never names or text, they are kept in memory only, and
+// the requests carry no referrer, so a token in a page address never travels with them.
 // Each item has its own colour (decision 206); classes are written out in full so the
 // style sheet includes them, and every colour keeps WCAG AA contrast.
 const ITEMS = [
@@ -38,8 +42,32 @@ const ITEMS = [
   },
 ];
 
+function useWaiting(path: string) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal } as const;
+    const load = async () => {
+      try {
+        const asks = await fetch("/api/v1/auth/enquiries", options);
+        if (!asks.ok) { setCount(0); return; }
+        const visits = await fetch("/api/v1/auth/viewings", options);
+        const unread = ((await asks.json()) as { unread?: number }).unread ?? 0;
+        const waiting = visits.ok ? ((await visits.json()) as { needs_response?: number }).needs_response ?? 0 : 0;
+        setCount(unread + waiting);
+      } catch { /* offline or aborted: keep the last number */ }
+    };
+    void load();
+    const again = () => { void load(); };
+    window.addEventListener("focus", again);
+    return () => { controller.abort(); window.removeEventListener("focus", again); };
+  }, [path]);
+  return count;
+}
+
 export function MainNav() {
   const path = usePathname() ?? "/";
+  const waiting = useWaiting(path);
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgba(0,0,0,0.06)] print:hidden">
       <ul className="mx-auto flex max-w-xl">
@@ -50,9 +78,11 @@ export function MainNav() {
               <Link
                 href={item.href}
                 aria-current={current ? "page" : undefined}
+                aria-describedby={item.href === "/account" && waiting > 0 ? "nav-waiting" : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs focus-visible:outline-2 focus-visible:-outline-offset-4 ${current ? "font-semibold" : "font-medium text-stone-700"}`}
               >
-                <span className={`flex h-7 w-12 items-center justify-center rounded-full ${current ? item.on : item.idle}`}>
+                <span className={`relative flex h-7 w-12 items-center justify-center rounded-full ${current ? item.on : item.idle}`}>
+                  {item.href === "/account" && waiting > 0 && <span aria-hidden="true" data-testid="nav-waiting-count" className="absolute -right-0.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-700 px-1 text-[10px] font-bold leading-none text-white">{waiting > 9 ? "9+" : waiting}</span>}
                   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d={item.icon} />
                   </svg>
@@ -63,6 +93,7 @@ export function MainNav() {
           );
         })}
       </ul>
+      {waiting > 0 && <span id="nav-waiting" className="sr-only">{waiting === 1 ? "1 new message or viewing request" : `${waiting} new messages or viewing requests`}</span>}
     </nav>
   );
 }

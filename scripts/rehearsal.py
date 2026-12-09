@@ -168,6 +168,8 @@ def web_server():
                 HOST,
                 "--port",
                 str(WEB_PORT),
+                "--keepAliveTimeout",
+                "120000",
             ],
             cwd=ROOT / "frontend",
             env=environment,
