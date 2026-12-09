@@ -59,7 +59,11 @@ PUBLIC_FIELDS = {
     "availability_confirmed_on",
     "contact_options",
     "viewing_address_shared",
+    "description",
+    "area_description",
 }
+# Decision 219: the owner's two descriptions show on the listing page, never in search.
+OWNER_TEXT = (FIELDS["area_description"], FIELDS["description"])
 
 
 def hidden(parent, response):
@@ -115,8 +119,11 @@ async def test_published_listing_shows_only_structured_reviewed_fields(auth_env,
             assert all(
                 re.fullmatch(r"\d{4}-\d{2}", check["checked_month"]) for check in listing["checks"]
             )
+            assert listing["description"] == FIELDS["description"]
+            assert listing["area_description"] == FIELDS["area_description"]
             for value in PRIVATE:
-                assert value.casefold() not in response.text.casefold(), value
+                if value not in OWNER_TEXT:
+                    assert value.casefold() not in response.text.casefold(), value
             assert await listed(visitor) == [parent]
             page = (await visitor.get(ROOT)).text
             assert all(value.casefold() not in page.casefold() for value in PRIVATE)

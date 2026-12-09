@@ -1,4 +1,5 @@
-"""Public listing fields: structured and reviewed only; never owner free text or contacts."""
+"""Public listing fields: structured facts, plus the owner's two descriptions only when they
+contain no contact details (decision 219); never the exact address or contact values."""
 
 import uuid
 from datetime import date, datetime
@@ -52,6 +53,10 @@ class PublicListing(EmptyInput):
     availability_confirmed_on: date
     contact_options: list[Literal["phone", "whatsapp"]]
     viewing_address_shared: bool  # the owner shares the exact address for confirmed viewings
+    # Decision 219: left out when the text holds a phone number, email, handle or link.
+    # Defaults keep index rows written before this change readable until their next check.
+    description: str | None = None
+    area_description: str | None = None
 
 
 class PublicListingSummary(EmptyInput):

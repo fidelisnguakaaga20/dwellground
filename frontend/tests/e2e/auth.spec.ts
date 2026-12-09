@@ -1879,7 +1879,14 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   await page.getByLabel("Bathrooms", { exact: true }).fill("2");
   await page.getByRole("group", { name: "Furnishing", exact: true }).getByText("Semi-furnished", { exact: true }).click();
   await page.getByLabel("About the house", { exact: true }).fill("Synthetic tiled flat");
-  await page.getByLabel("About the street", { exact: true }).fill("Synthetic quiet street");
+  // Decision 219: the descriptions are public, so a phone number in them turns the box red.
+  const street = page.getByLabel("About the street", { exact: true });
+  await street.fill("Call 0803 123 4567");
+  await street.blur();
+  await expect(street).toHaveAttribute("aria-invalid", "true");
+  await expect(street).toHaveAccessibleDescription(/Remove phone numbers, emails and links/);
+  await street.fill("Synthetic quiet street");
+  await expect(street).not.toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("Exact address (private)", { exact: true }).fill("12 Fictional Close");
 
   const areas = page.getByRole("group", { name: "Tap the area the house is in", exact: true });
@@ -1978,6 +1985,54 @@ test("rental cards lead with the price, show rooms, services and two labels, and
   // The first price shows on the first phone screen.
   const price = await one.getByText("₦1,500,000 a year").boundingBox();
   expect(price!.y + price!.height).toBeLessThan(667 - 56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("the house page shows photos, a plain cost breakdown, facts, the owner's words and a contact bar (decision 219)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // The test servers have no published houses, so one is stood in for (the server read finds none).
+  const id = "dddddddd-2222-4333-8444-555555555555";
+  const photos = ["eeeeeeee-2222-4333-8444-000000000001", "eeeeeeee-2222-4333-8444-000000000002", "eeeeeeee-2222-4333-8444-000000000003"];
+  const listing = {
+    id, neighbourhood: "Gwarinpa", property_type: "self_contained", bedrooms: 1, bathrooms: 1, furnishing: "furnished",
+    water_supply: "present", electricity_connection: "absent", parking: "present", fenced_compound: "present", security_presence: "absent", internet_connection: "unknown",
+    rent_amount_kobo: 150_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-01-01",
+    charges: [
+      { category: "caution_deposit", amount_kobo: 20_000_000, currency: "NGN", mandatory: true, refundability: "refundable", frequency: "once", due_before_move_in_kobo: 20_000_000 },
+      { category: "service", amount_kobo: 0, currency: "NGN", mandatory: true, refundability: "non_refundable", frequency: "once", due_before_move_in_kobo: 0 },
+    ],
+    costs: { annual_equivalent_rent_kobo: 150_000_000, required_upfront_rent_kobo: 150_000_000, mandatory_non_rent_upfront_kobo: 0, required_refundable_deposits_kobo: 20_000_000, optional_upfront_kobo: 0, total_mandatory_move_in_kobo: 170_000_000, complete: true },
+    photo_ids: photos, checks: [], availability_confirmed_on: "2026-12-01", contact_options: [], viewing_address_shared: true,
+    description: "Newly painted with tiled floors.\nPrepaid meter.", area_description: "Quiet street near the market",
+  };
+  await page.route(`**/api/v1/listings/${id}`, (route) => route.fulfill({ json: listing }));
+  await page.route(`**/api/v1/listings/${id}/photos/*`, (route) => route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64") }));
+  await page.goto(`/listings/${id}`);
+  await expect(page.getByRole("heading", { name: "Self-contained in Gwarinpa", exact: true })).toBeVisible();
+  const gallery = page.getByRole("region", { name: "Photos of the house, 3 in all" });
+  await expect(gallery).toBeVisible();
+  await expect(page.getByText("1 of 3", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Next photo", exact: true }).click();
+  await expect(page.getByText("2 of 3", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to save this house", exact: true })).toBeVisible();
+  const costs = page.getByRole("region", { name: "What you pay to move in" });
+  await expect(costs).toContainText("Rent for 1 year");
+  await expect(costs).toContainText("Caution deposit (refundable)");
+  await expect(costs).toContainText("₦200,000");
+  await expect(costs).not.toContainText("Service charge");
+  await expect(costs).toContainText("Total to move in₦1,700,000");
+  await expect(costs).toContainText("No agency fee.");
+  const facts = page.getByRole("region", { name: "What the house has" });
+  for (const fact of ["1 bedroom", "1 bathroom", "Furnished", "Water", "No electricity", "Parking", "Fenced", "No security guard", "Internet: not stated"]) await expect(facts).toContainText(fact);
+  const owner = page.getByRole("region", { name: "From the owner" });
+  await expect(owner).toContainText("Newly painted with tiled floors.");
+  await expect(owner).toContainText("Quiet street near the market");
+  await expect(page.getByText("Available now", { exact: true })).toBeVisible();
+  // The contact bar stays above the bottom menu and leads to the contact section.
+  const bar = page.getByRole("button", { name: "Contact owner", exact: true });
+  await expect(bar).toBeInViewport();
+  await bar.click();
+  await expect(page.getByRole("heading", { name: "Contact the owner or arrange a viewing" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

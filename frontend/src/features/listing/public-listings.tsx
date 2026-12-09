@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { currentAccount } from "@/lib/auth-api";
 import { formatNaira } from "@/lib/money";
-import { ListingReport } from "@/features/moderation/reports";
-import { ContactPanel } from "./contact-panel";
 import { FILTERS, type Query } from "./filters";
 
 type Amenity = "present" | "absent" | "unknown";
@@ -17,35 +15,32 @@ type Costs = { annual_equivalent_rent_kobo: number | null; required_upfront_rent
 export type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: Furnishing | null;
   water_supply: Amenity; electricity_connection: Amenity; parking: Amenity; fenced_compound: Amenity; security_presence: Amenity; internet_connection: Amenity;
   rent_amount_kobo: number | null; rent_period: "month" | "year" | null; upfront_periods: number | null; available_from: string | null;
-  charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string; contact_options: ("phone" | "whatsapp")[]; viewing_address_shared: boolean };
+  charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string; contact_options: ("phone" | "whatsapp")[]; viewing_address_shared: boolean; description?: string | null; area_description?: string | null };
 export type Summary = Pick<Listing, "id" | "neighbourhood" | "property_type" | "bedrooms" | "bathrooms" | "furnishing" | "rent_amount_kobo" | "rent_period" | "available_from" | "checks" | "availability_confirmed_on" | "water_supply" | "electricity_connection"> & {
   annual_equivalent_rent_kobo: number | null; total_mandatory_move_in_kobo: number | null; photo_id: string | null; photo_count: number };
 type Page = { items: Summary[]; page: number; has_more: boolean; complete: boolean; area_supported: boolean };
 type Area = { id: string; label: string };
 
-const types: Record<PropertyType, string> = { self_contained: "Self-contained", flat: "Flat", house: "House" };
-const furnishings = { unfurnished: "Unfurnished", semi_furnished: "Semi-furnished", furnished: "Furnished" };
-const amenities = { water_supply: "Water supply", electricity_connection: "Electricity connection", parking: "Parking", fenced_compound: "Fenced compound", security_presence: "Security presence", internet_connection: "Internet connection" } as const;
-const charges = { caution_deposit: "Caution deposit", service: "Service charge", agreement: "Agreement fee", estate: "Estate charge", utility_deposit: "Utility deposit", other: "Other charge" };
-const checks = { identity: "Identity reviewed", letting_authority: "Letting authority reviewed", photo_location: "Photos and location checked", property_visit: "Property visited" };
+export const types: Record<PropertyType, string> = { self_contained: "Self-contained", flat: "Flat", house: "House" };
+export const furnishings = { unfurnished: "Unfurnished", semi_furnished: "Semi-furnished", furnished: "Furnished" };
+export const amenities = { water_supply: "Water supply", electricity_connection: "Electricity connection", parking: "Parking", fenced_compound: "Fenced compound", security_presence: "Security presence", internet_connection: "Internet connection" } as const;
+export const charges = { caution_deposit: "Caution deposit", service: "Service charge", agreement: "Agreement fee", estate: "Estate charge", utility_deposit: "Utility deposit", other: "Other charge" };
+export const checks = { identity: "Identity reviewed", letting_authority: "Letting authority reviewed", photo_location: "Photos and location checked", property_visit: "Property visited" };
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const DISCLAIMER = "Checks describe specific reviews on the dates shown. They do not guarantee legal title, ownership, safety or freedom from fraud.";
-const SAFETY = "Never pay any money before you have seen the house and met the owner.";
+export const DISCLAIMER = "Checks describe specific reviews on the dates shown. They do not guarantee legal title, ownership, safety or freedom from fraud.";
+export const SAFETY = "Never pay any money before you have seen the house and met the owner.";
 
-function month(value: string) { const [year, number] = value.split("-"); return `${months[Number(number) - 1]} ${year}`; }
-function day(value: string) { return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
-function rooms(bedrooms: number | null) { return bedrooms === null ? "" : bedrooms === 0 ? "Studio" : `${bedrooms} bedroom${bedrooms === 1 ? "" : "s"}`; }
-function rent(kobo: number | null, period: "month" | "year" | null) { return kobo === null ? "Rent not stated" : `${formatNaira(kobo)} per ${period ?? "period"}`; }
-function title(item: Pick<Listing, "property_type" | "bedrooms" | "neighbourhood">) { return `${[types[item.property_type], rooms(item.bedrooms)].filter(Boolean).join(" · ")} in ${item.neighbourhood}`; }
-function latest(items: Check[]) { return items.map(check => check.checked_month).sort().at(-1); }
+export function month(value: string) { const [year, number] = value.split("-"); return `${months[Number(number) - 1]} ${year}`; }
+export function day(value: string) { return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); }
+export function latest(items: Check[]) { return items.map(check => check.checked_month).sort().at(-1); }
 
 // Plain <img>: the Next optimiser would cache photos that must vanish when a listing loses eligibility.
-function Photo({ src, alt, className }: { src: string; alt: string; className: string }) {
+export function Photo({ src, alt, className, lazy }: { src: string; alt: string; className: string; lazy?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} className={className} />;
+  return <img src={src} alt={alt} className={className} loading={lazy ? "lazy" : undefined} />;
 }
 
-function Frame({ children }: { children: ReactNode }) {
+export function Frame({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto min-h-svh max-w-3xl px-4 py-6 sm:px-10 sm:py-16">
       <Link href="/" className="text-sm font-semibold tracking-[0.15em] text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-4">DWELLGROUND</Link>
@@ -54,7 +49,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-async function read<T>(url: string, signal: AbortSignal): Promise<T> {
+export async function read<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { cache: "no-store", credentials: "omit", signal });
   if (!response.ok) throw new Error(String(response.status));
   return response.json() as Promise<T>;
@@ -63,14 +58,14 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
 // Decision 218: the card leads with the price, then rooms and area on one line, the move-in
 // total only when it differs from the rent, water and electricity, and two short labels.
 const HEART = "M12 20s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 5c-2.3 4.6-9.3 9-9.3 9z";
-function wholeNaira(kobo: number) { return formatNaira(kobo).replace(/\.00$/, ""); }
-function lagosToday() { return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); }
-function shortDay(value: string) { return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", timeZone: "UTC" }); }
+export function wholeNaira(kobo: number) { return formatNaira(kobo).replace(/\.00$/, ""); }
+export function lagosToday() { return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }); }
+export function shortDay(value: string) { return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", timeZone: "UTC" }); }
 
 export type SaveState = { kind: "guest" } | { kind: "member"; saved: boolean; busy: boolean; toggle: () => void };
 
-function SaveHeart({ state }: { state: SaveState }) {
-  const round = "absolute right-2 top-2 flex size-11 items-center justify-center rounded-full bg-white/95 text-rose-700 shadow focus-visible:outline-2 focus-visible:outline-offset-2";
+export function SaveHeart({ state, inline }: { state: SaveState; inline?: boolean }) {
+  const round = `${inline ? "shrink-0 border border-stone-200" : "absolute right-2 top-2"} flex size-11 items-center justify-center rounded-full bg-white/95 text-rose-700 shadow focus-visible:outline-2 focus-visible:outline-offset-2`;
   const icon = (filled: boolean) => <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="size-6" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d={HEART} /></svg>;
   if (state.kind === "guest") return <Link href="/login" aria-label="Sign in to save this house" className={round}>{icon(false)}</Link>;
   return <button type="button" onClick={state.toggle} disabled={state.busy} aria-pressed={state.saved} aria-label={state.saved ? "Saved. Tap to remove" : "Save this house"} className={`${round} disabled:opacity-60`}>{icon(state.saved)}</button>;
@@ -255,10 +250,6 @@ export function ListingList({ query }: { query: Query }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return <div className="flex flex-wrap justify-between gap-2 border-b border-stone-100 py-2"><dt className="text-stone-600">{label}</dt><dd className="font-medium">{value}</dd></div>;
-}
-
 export async function changeSaved(listingId: string, save: boolean) {
   // A fresh session-bound token per change, kept only in memory.
   const token = await fetch("/api/v1/auth/csrf", { credentials: "same-origin", cache: "no-store" });
@@ -271,106 +262,4 @@ export async function changeSaved(listingId: string, save: boolean) {
     const body = await response.json().catch(() => ({})) as { detail?: string };
     throw new Error(body.detail ?? "Please try again shortly.");
   }
-}
-
-function SaveButton({ listingId }: { listingId: string }) {
-  const [state, setState] = useState<"loading" | "guest" | "hidden" | "saved" | "unsaved">("loading");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    currentAccount(controller.signal).then(async account => {
-      if (!account.roles.includes("tenant") || account.roles.some(role => !["tenant", "landlord"].includes(role))) { setState("hidden"); return; }
-      const response = await fetch("/api/v1/listings/saved", { credentials: "same-origin", cache: "no-store", signal: controller.signal });
-      if (!response.ok) { setState("hidden"); return; }
-      const saved = await response.json() as { items: { property_id: string }[] };
-      setState(saved.items.some(item => item.property_id === listingId) ? "saved" : "unsaved");
-    }).catch(() => { if (!controller.signal.aborted) setState("guest"); });
-    return () => controller.abort();
-  }, [listingId]);
-  async function toggle() {
-    setBusy(true); setMessage("");
-    try {
-      await changeSaved(listingId, state !== "saved");
-      setState(state === "saved" ? "unsaved" : "saved");
-    } catch (failure) {
-      setMessage(failure instanceof Error ? failure.message : "Please try again shortly.");
-    } finally { setBusy(false); }
-  }
-  if (state === "loading" || state === "hidden") return null;
-  if (state === "guest") return <p className="mt-3 text-sm"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> to save this rental.</p>;
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-      <button type="button" onClick={toggle} disabled={busy} aria-pressed={state === "saved"} className="rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">{state === "saved" ? "Saved · Remove" : "Save rental"}</button>
-      <Link href="/account/saved-listings" className="text-emerald-900 underline underline-offset-4">Saved rentals</Link>
-      {message && <span role="alert" className="text-red-900">{message}</span>}
-    </div>
-  );
-}
-
-export function ListingDetail({ listingId, initial = null }: { listingId: string; initial?: Listing | null }) {
-  const [listing, setListing] = useState<Listing | null>(initial);
-  const [problem, setProblem] = useState("");
-  // Already read by the server for this page (decision 182): skip the browser read once.
-  const served = useRef(initial !== null);
-  useEffect(() => {
-    if (served.current) { served.current = false; return; }
-    const controller = new AbortController();
-    read<Listing>(`/api/v1/listings/${encodeURIComponent(listingId)}`, controller.signal).then(setListing).catch((failure: Error) => {
-      if (!controller.signal.aborted) setProblem(failure.message === "404" ? "This listing is not available." : "Listings are unavailable right now. Please try again shortly.");
-    });
-    return () => controller.abort();
-  }, [listingId]);
-  const money = (kobo: number | null) => kobo === null ? "Not stated" : formatNaira(kobo);
-  return (
-    <Frame>
-      <Link href="/listings" className="mt-8 block text-sm text-emerald-900 underline underline-offset-4">All rentals</Link>
-      {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
-      {!problem && !listing && <p role="status" className="mt-6">Loading listing…</p>}
-      {listing && <article className="mt-6 space-y-8">
-        <header>
-          <h1 className="text-3xl font-semibold tracking-tight">{title(listing)}</h1>
-          <p className="mt-2 text-lg">{rent(listing.rent_amount_kobo, listing.rent_period)}</p>
-          <p className="mt-1 text-sm text-stone-600">The exact address is never shown on this page.</p>
-          <SaveButton listingId={listing.id} />
-        </header>
-        {listing.photo_ids.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{listing.photo_ids.map((photo, index) => <Photo key={photo} src={`/api/v1/listings/${listing.id}/photos/${photo}`} alt={`Photo ${index + 1} of ${listing.photo_ids.length}`} className="aspect-[4/3] w-full rounded-xl bg-stone-100 object-cover" />)}</div>}
-        {listing.checks.length === 0 ? <section aria-labelledby="checks-heading" className="rounded-2xl bg-amber-50 p-5 text-sm text-amber-950">
-          <h2 id="checks-heading" className="text-lg font-semibold">Not checked yet</h2>
-          <p className="mt-2">The owner listed this house and confirmed it is theirs to rent. DWELLGROUND has not checked it.</p>
-          <p className="mt-2">Availability confirmed: {day(listing.availability_confirmed_on)}</p>
-          <p className="mt-3 font-medium">{SAFETY} If anything feels wrong, report this listing below.</p>
-        </section> : <section aria-labelledby="checks-heading" className="rounded-2xl bg-emerald-50 p-5 text-sm">
-          <h2 id="checks-heading" className="text-lg font-semibold">Completed checks</h2>
-          <ul className="mt-3 space-y-1">{listing.checks.map(check => <li key={check.category}>{checks[check.category]}: {month(check.checked_month)}</li>)}
-            <li>Availability confirmed: {day(listing.availability_confirmed_on)}</li></ul>
-          <p className="mt-3 text-stone-700">{DISCLAIMER}</p>
-          <p className="mt-2 font-medium">{SAFETY}</p>
-        </section>}
-        <ContactPanel listingId={listing.id} options={listing.contact_options} addressShared={listing.viewing_address_shared} />
-        <ListingReport listingId={listing.id} />
-        <section aria-labelledby="costs-heading">
-          <h2 id="costs-heading" className="text-lg font-semibold">Move-in costs</h2>
-          <dl className="mt-3 text-sm">
-            <Row label="Rent required upfront" value={money(listing.costs.required_upfront_rent_kobo)} />
-            <Row label="Other required charges" value={money(listing.costs.mandatory_non_rent_upfront_kobo)} />
-            <Row label="Refundable deposits included" value={money(listing.costs.required_refundable_deposits_kobo)} />
-            <Row label="Total required to move in" value={listing.costs.complete ? money(listing.costs.total_mandatory_move_in_kobo) : "Incomplete"} />
-            <Row label="Optional extras" value={money(listing.costs.optional_upfront_kobo)} />
-            <Row label="Agency fee" value="₦0.00" />
-          </dl>
-          {listing.charges.length > 0 && <ul className="mt-4 space-y-1 text-sm">{listing.charges.map((charge, index) => <li key={index}>{charges[charge.category]}: {money(charge.amount_kobo)}{charge.frequency ? `, ${charge.frequency}` : ""} · {charge.mandatory ? "required" : "optional"}{charge.refundability === "refundable" ? " · refundable" : ""}</li>)}</ul>}
-        </section>
-        <section aria-labelledby="details-heading">
-          <h2 id="details-heading" className="text-lg font-semibold">Details</h2>
-          <dl className="mt-3 text-sm">
-            {listing.bathrooms !== null && <Row label="Bathrooms" value={String(listing.bathrooms)} />}
-            {listing.furnishing && <Row label="Furnishing" value={furnishings[listing.furnishing]} />}
-            {listing.available_from && <Row label="Available from" value={day(listing.available_from)} />}
-            {(Object.keys(amenities) as (keyof typeof amenities)[]).map(name => <Row key={name} label={amenities[name]} value={listing[name] === "present" ? "Yes" : listing[name] === "absent" ? "No" : "Not stated"} />)}
-          </dl>
-        </section>
-      </article>}
-    </Frame>
-  );
 }

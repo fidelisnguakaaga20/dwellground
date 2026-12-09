@@ -25,7 +25,7 @@ async function revealContact(listingId: string, channel: Channel) {
   return body.phone;
 }
 
-export function ContactPanel({ listingId, options, addressShared }: { listingId: string; options: Channel[]; addressShared: boolean }) {
+export function ContactPanel({ listingId, options, addressShared, price }: { listingId: string; options: Channel[]; addressShared: boolean; price?: string }) {
   const router = useRouter();
   const [reader, setReader] = useState<Reader>("loading");
   const [question, setQuestion] = useState("");
@@ -64,9 +64,20 @@ export function ContactPanel({ listingId, options, addressShared }: { listingId:
     catch (failure) { setProblem(failure instanceof Error ? failure.message : "Please try again shortly."); }
     finally { setBusy(false); }
   }
+  // Decision 219: a bar above the bottom menu keeps the price and the contact button in reach.
+  function jump() {
+    document.getElementById("contact")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("enquiry-question")?.focus({ preventScroll: true });
+  }
   if (reader === "loading" || reader === "hidden") return null;
-  return (
-    <section aria-labelledby="contact-heading" className="rounded-2xl border border-stone-200 p-5 text-sm">
+  return (<>
+    {price && <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-stone-200 bg-white px-4 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] print:hidden">
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-base font-bold">{price}</p>
+        <button type="button" onClick={jump} className="shrink-0 rounded-xl bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-800 focus-visible:outline-2 focus-visible:outline-offset-2">Contact owner</button>
+      </div>
+    </div>}
+    <section id="contact" aria-labelledby="contact-heading" className="scroll-mt-4 rounded-2xl border border-stone-200 p-5 text-sm">
       <h2 id="contact-heading" className="text-lg font-semibold">Contact the owner or arrange a viewing</h2>
       {reader === "guest" && <p className="mt-3"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> as a tenant to ask a question or request a viewing. Both are free.</p>}
       {reader === "unconfirmed" && <p className="mt-3">Confirm your email address and <Link href="/verify-phone" className="text-emerald-900 underline underline-offset-4">phone number</Link> to ask questions, see contact details or request a viewing.</p>}
@@ -86,5 +97,5 @@ export function ContactPanel({ listingId, options, addressShared }: { listingId:
       </>}
       {problem && <p role="alert" className="mt-3 text-red-900">{problem}</p>}
     </section>
-  );
+  </>);
 }

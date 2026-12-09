@@ -7,6 +7,7 @@ when it has not been checked for ``MAX_AGE``. Pilot coverage is applied live on 
 read. Saving, contact, enquiries and viewings still run the full check every time.
 """
 
+import unicodedata
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
@@ -166,8 +167,32 @@ async def build(database, parent, offer, checks, deadlines):
         availability_confirmed_on=declaration.declared_at.date(),
         contact_options=await contact_options(database, parent),
         viewing_address_shared=details.share_viewing_address is True,
+        description=public_text(parent.description),
+        area_description=public_text(parent.area_description),
     )
     return listing, min(deadlines)
+
+
+def public_text(value: str | None) -> str | None:
+    """Owner text renters may read: normalized, and None if it holds contact details."""
+    from app.services.area_observation import CONTACT
+
+    if not value:
+        return None
+    lines = [
+        " ".join(
+            "".join(
+                character
+                for character in line
+                if unicodedata.category(character) not in {"Cc", "Cf"}
+            ).split()
+        )
+        for line in unicodedata.normalize("NFKC", value).splitlines()
+    ]
+    text = "\n".join(line for line in lines if line).strip()
+    if not text or CONTACT.search(text):
+        return None
+    return text
 
 
 def visible(timestamp):

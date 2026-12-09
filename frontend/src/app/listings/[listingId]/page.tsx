@@ -1,4 +1,5 @@
-import { ListingDetail, type Listing } from "@/features/listing/public-listings";
+import { ListingDetail } from "@/features/listing/listing-detail";
+import type { Listing } from "@/features/listing/public-listings";
 import { publicFirstRead } from "@/lib/public-first-read";
 
 export const dynamic = "force-dynamic";
