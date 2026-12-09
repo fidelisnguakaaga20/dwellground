@@ -68,6 +68,11 @@ class PublicListingSummary(EmptyInput):
     availability_confirmed_on: date
     checks: list[PublicCheck]
     photo_id: uuid.UUID | None
+    # Decision 218: card details already public on the listing page.
+    bathrooms: int | None
+    water_supply: Amenity
+    electricity_connection: Amenity
+    photo_count: int
 
 
 class PublicListingPage(EmptyInput):

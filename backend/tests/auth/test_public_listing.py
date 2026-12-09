@@ -181,6 +181,10 @@ SUMMARY_FIELDS = {
     "availability_confirmed_on",
     "checks",
     "photo_id",
+    "bathrooms",
+    "water_supply",
+    "electricity_connection",
+    "photo_count",
 }
 OTHER_FURNISHING = {
     "unfurnished": "furnished",

@@ -238,6 +238,10 @@ def summary(listing, saved_at=None):
         availability_confirmed_on=listing.availability_confirmed_on,
         checks=listing.checks,
         photo_id=listing.photo_ids[0] if listing.photo_ids else None,
+        bathrooms=listing.bathrooms,
+        water_supply=listing.water_supply,
+        electricity_connection=listing.electricity_connection,
+        photo_count=len(listing.photo_ids),
     )
 
 

@@ -1944,6 +1944,43 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
+test("rental cards lead with the price, show rooms, services and two labels, and offer a save heart (decision 218)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // The test servers have no published houses, so two are stood in for.
+  const base = { neighbourhood: "Gwarinpa", furnishing: "furnished", rent_period: "year", annual_equivalent_rent_kobo: null, availability_confirmed_on: "2026-12-01", checks: [] };
+  const first = { ...base, id: "aaaaaaaa-2222-4333-8444-555555555555", property_type: "self_contained", bedrooms: 1, bathrooms: 1, rent_amount_kobo: 150_000_000, total_mandatory_move_in_kobo: 170_000_000, available_from: "2026-01-01", photo_id: "bbbbbbbb-2222-4333-8444-555555555555", photo_count: 3, water_supply: "present", electricity_connection: "absent" };
+  const second = { ...base, id: "cccccccc-2222-4333-8444-555555555555", neighbourhood: "Dawaki", property_type: "flat", bedrooms: 3, bathrooms: 2, rent_amount_kobo: 350_000_000, total_mandatory_move_in_kobo: 350_000_000, available_from: "2099-01-15", photo_id: null, photo_count: 0, water_supply: "unknown", electricity_connection: "present" };
+  await page.route("**/api/v1/listings?**", (route) => route.fulfill({ json: { items: [first, second], page: 1, has_more: false, complete: true, area_supported: true } }));
+  await page.route("**/api/v1/listings", (route) => route.fulfill({ json: { items: [first, second], page: 1, has_more: false, complete: true, area_supported: true } }));
+  await page.route("**/api/v1/listings/*/photos/*", (route) => route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64") }));
+  await page.goto("/listings");
+  const cards = page.getByRole("listitem").filter({ has: page.locator('a[href^="/listings/"]') });
+  await expect(cards).toHaveCount(2);
+  const one = cards.nth(0);
+  await expect(one).toContainText("₦1,500,000 a year");
+  await expect(one).not.toContainText(".00");
+  await expect(one).toContainText("Self-contained · 1 bed · 1 bath · Gwarinpa");
+  await expect(one).toContainText("₦1,700,000 total to move in");
+  await expect(one).toContainText("Water");
+  await expect(one).toContainText("No electricity");
+  await expect(one).toContainText("3 photos");
+  await expect(one).toContainText("Available now");
+  await expect(one).toContainText("Not checked yet");
+  await expect(one.getByRole("link", { name: "Sign in to save this house", exact: true })).toHaveAttribute("href", "/login");
+  const two = cards.nth(1);
+  await expect(two).toContainText("Flat · 3 bed · 2 bath · Dawaki");
+  await expect(two).not.toContainText("total to move in");
+  await expect(two).not.toContainText("Water");
+  await expect(two).toContainText("Electricity");
+  await expect(two).toContainText("From 15 Jan");
+  await expect(two).toContainText("No photo yet");
+  await expect(page.getByText("2 houses", { exact: true })).toBeVisible();
+  // The first price shows on the first phone screen.
+  const price = await one.getByText("₦1,500,000 a year").boundingBox();
+  expect(price!.y + price!.height).toBeLessThan(667 - 56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("landlord setup guides unverified accounts and private draft pages reject guests and tenants", async ({ page, context }) => {
   await page.goto("/landlord/properties");
   await expect(page).toHaveURL(/\/login$/);
