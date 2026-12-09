@@ -88,6 +88,20 @@ class PublicListingPage(EmptyInput):
     area_supported: bool  # false for an area outside the current approved pilot
 
 
+class AreaRentals(EmptyInput):
+    """Counts over one area's currently public houses (decision 222); owners' answers only."""
+
+    area_id: uuid.UUID
+    houses: int
+    lowest_annual_rent_kobo: int | None
+    water_present: int  # houses whose owner says there is a water supply
+    electricity_present: int
+
+
+class AreaRentalList(EmptyInput):
+    items: list[AreaRentals]
+
+
 class SearchFilters(BaseModel):
     """Query filters; money is whole naira. Unknown parameters are ignored by FastAPI."""
 

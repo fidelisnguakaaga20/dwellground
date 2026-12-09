@@ -1999,6 +1999,38 @@ test("rental cards lead with the price, show rooms, services and two labels, and
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("the Areas page leads with each area's houses and what owners say, with one line for unchecked notes (decision 222)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // The test servers have no open areas or published houses, so both are stood in for.
+  const unchecked = ["road_access", "transport", "commuting", "amenities", "water", "electricity", "drainage"].map(category => ({ category, status: "not_assessed", observation_count: 0, source_types: [] }));
+  const gwarinpa = { id: "aaaaaaaa-3333-4444-8555-666666666666", label: "Gwarinpa", coverage: unchecked };
+  const dawaki = { id: "bbbbbbbb-3333-4444-8555-666666666666", label: "Dawaki", coverage: [{ category: "road_access", status: "present", observation_count: 2, source_types: ["reporter"] }, ...unchecked.slice(1)] };
+  await page.route("**/api/v1/areas", (route) => route.fulfill({ json: { items: [gwarinpa, dawaki] } }));
+  await page.route("**/api/v1/listings/areas", (route) => route.fulfill({ json: { items: [
+    { area_id: gwarinpa.id, houses: 3, lowest_annual_rent_kobo: 80_000_000, water_present: 3, electricity_present: 2 },
+    { area_id: dawaki.id, houses: 0, lowest_annual_rent_kobo: null, water_present: 0, electricity_present: 0 },
+  ] } }));
+  await page.goto("/areas");
+  const g = page.getByRole("region", { name: "Gwarinpa" });
+  await expect(g).toContainText("3 houses for rent · from ₦800,000 a year");
+  await expect(g).toContainText("Water supply: 3 of 3 houses");
+  await expect(g).toContainText("Electricity: 2 of 3 houses");
+  await expect(g.getByRole("link", { name: "See the 3 houses in Gwarinpa", exact: true })).toHaveAttribute("href", `/listings?area=${gwarinpa.id}`);
+  await expect(g).toContainText("Checked area notes: coming soon.");
+  await expect(page.getByText("DWELLGROUND has not checked what owners say.", { exact: false })).toBeVisible();
+  const d = page.getByRole("region", { name: "Dawaki" });
+  await expect(d).toContainText("No houses for rent here yet.");
+  await expect(d.getByRole("link", { name: "Own a house here? List it free", exact: true })).toHaveAttribute("href", "/register?for=landlord");
+  await expect(d.getByRole("link", { name: "Read 2 checked area notes", exact: true })).toHaveAttribute("href", `/areas/${dawaki.id}`);
+  await expect(page.locator("main")).not.toContainText("Not assessed");
+  // The first area's houses button shows on the first phone screen.
+  const button = await g.getByRole("link", { name: "See the 3 houses in Gwarinpa", exact: true }).boundingBox();
+  expect(button!.y + button!.height).toBeLessThan(667 - 56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await g.getByRole("link", { name: "See the 3 houses in Gwarinpa", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/listings\\?area=${gwarinpa.id}$`));
+});
+
 test("the house page shows photos, a plain cost breakdown, facts, the owner's words and a contact bar (decision 219)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   // The test servers have no published houses, so one is stood in for (the server read finds none).

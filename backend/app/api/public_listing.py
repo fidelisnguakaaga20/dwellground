@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.schemas.public_listing import (
+    AreaRentalList,
     PublicListing,
     PublicListingPage,
     SavedListingList,
@@ -52,6 +53,15 @@ async def public_listings(
     await index.catch_up(session_factory(request), index.SEARCH_CATCH_UP)
     async with session_factory(request)() as database, database.begin():
         return await listings.search(database, filters, page)
+
+
+@router.get("/areas", response_model=AreaRentalList)
+async def area_rentals(request: Request):
+    """House counts per approved area for the Areas page (decision 222)."""
+    await public_quota(request)
+    await index.catch_up(session_factory(request), index.SEARCH_CATCH_UP)
+    async with session_factory(request)() as database, database.begin():
+        return await listings.area_rentals(database)
 
 
 async def save_quota(request):

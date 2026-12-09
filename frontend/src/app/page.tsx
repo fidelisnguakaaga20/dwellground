@@ -16,7 +16,7 @@ const choices = [
     card: "border-orange-200 bg-orange-50", badge: "bg-orange-600", button: "bg-orange-700 hover:bg-orange-800",
   },
   {
-    title: "Learn about an area", text: "Reviewed notes on Abuja neighborhoods.", href: "/areas", action: "Explore areas",
+    title: "Learn about an area", text: "Houses in each area, and what owners say.", href: "/areas", action: "Explore areas",
     icon: "M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zm0-14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
     card: "border-violet-200 bg-violet-50", badge: "bg-violet-600", button: "bg-violet-700 hover:bg-violet-800",
   },

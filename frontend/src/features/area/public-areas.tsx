@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { wholeNaira } from "@/features/listing/public-listings";
 import { categories, corroborations, disputes, formatDate, methods, scopes, sources, type Category, type Method, type Scope, type Source } from "./labels";
 
 type Coverage = { category: Category; status: "present" | "outdated" | "not_assessed"; observation_count: number; source_types: Source[] };
@@ -12,24 +13,74 @@ const statusLabels = { present: "Reviewed", outdated: "Outdated", not_assessed: 
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto min-h-svh max-w-3xl px-4 py-10 sm:px-10 sm:py-16">
+    <main className="mx-auto min-h-svh max-w-3xl px-4 py-6 sm:px-10 sm:py-16">
       <Link href="/" className="text-sm font-semibold tracking-[0.15em] text-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-4">DWELLGROUND</Link>
       {children}
     </main>
   );
 }
 
+// Decision 222: only checked categories get a row; the unchecked ones share one line,
+// so the page is not a wall of "Not assessed" while no area notes exist yet.
 function CoverageList({ items }: { items: Coverage[] }) {
+  const checked = items.filter(item => item.status !== "not_assessed");
+  const waiting = items.filter(item => item.status === "not_assessed").map(item => categories[item.category]);
   return (
-    <ul className="mt-4 space-y-2 text-sm">
-      {items.map(item => (
+    <ul className="mt-3 space-y-2 text-sm">
+      {checked.map(item => (
         <li key={item.category} className="flex flex-wrap justify-between gap-2 rounded-lg bg-stone-50 px-3 py-2">
           <span>{categories[item.category]}</span>
           <span className={item.status === "present" ? "font-medium text-emerald-900" : "font-medium text-stone-600"}>{statusLabels[item.status]}{item.observation_count > 0 ? ` · ${item.observation_count} ${item.observation_count === 1 ? "note" : "notes"} · ${item.source_types.map(source => sources[source]).join(", ")}` : ""}</span>
         </li>
       ))}
+      {waiting.length > 0 && <li className="rounded-lg bg-stone-50 px-3 py-2 text-stone-600">Not assessed yet: {waiting.join(", ")}.</li>}
     </ul>
   );
+}
+
+type Rentals = { area_id: string; houses: number; lowest_annual_rent_kobo: number | null; water_present: number; electricity_present: number };
+
+function useRentals() {
+  const [rentals, setRentals] = useState<Map<string, Rentals> | "failed" | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    read<{ items: Rentals[] }>("/api/v1/listings/areas", controller.signal)
+      .then(view => setRentals(new Map(view.items.map(item => [item.area_id, item]))))
+      .catch(() => { if (!controller.signal.aborted) setRentals("failed"); });
+    return () => controller.abort();
+  }, []);
+  return rentals;
+}
+
+const of = (count: number, houses: number) => `${count} of ${houses} ${houses === 1 ? "house" : "houses"}`;
+
+// Decision 222: each area leads with its houses for rent and what their owners say.
+function AreaRentals({ label, areaId, rentals }: { label: string; areaId: string; rentals: Map<string, Rentals> | "failed" | null }) {
+  if (rentals === null) return <p role="status" className="mt-3 text-sm text-stone-600">Counting houses…</p>;
+  if (rentals === "failed") return <Link href={`/listings?area=${encodeURIComponent(areaId)}`} className="mt-3 inline-block text-sm font-medium text-emerald-900 underline underline-offset-4">See houses for rent in {label}</Link>;
+  const item = rentals.get(areaId);
+  if (!item || item.houses === 0) return (
+    <div className="mt-3 text-sm">
+      <p className="text-stone-600">No houses for rent here yet.</p>
+      <Link href="/register?for=landlord" className="mt-1 inline-block font-medium text-emerald-900 underline underline-offset-4">Own a house here? List it free</Link>
+    </div>
+  );
+  const houses = item.houses === 1 ? "1 house" : `${item.houses} houses`;
+  return (
+    <div className="mt-3">
+      <p className="font-medium">{houses} for rent{item.lowest_annual_rent_kobo !== null ? ` · from ${wholeNaira(item.lowest_annual_rent_kobo)} a year` : ""}</p>
+      <p className="mt-2 text-sm font-medium text-stone-700">What owners say</p>
+      <ul className="mt-1 text-sm text-stone-700">
+        <li><span aria-hidden="true">💧 </span>Water supply: {of(item.water_present, item.houses)}</li>
+        <li><span aria-hidden="true">⚡ </span>Electricity: {of(item.electricity_present, item.houses)}</li>
+      </ul>
+      <Link href={`/listings?area=${encodeURIComponent(areaId)}`} className="mt-3 inline-block rounded-lg bg-emerald-900 px-4 py-2.5 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-4">See the {houses} in {label}</Link>
+    </div>
+  );
+}
+
+function checkedNotes(items: Coverage[]) {
+  return items.filter(item => item.status !== "not_assessed").reduce((total, item) => total + item.observation_count, 0);
 }
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -41,6 +92,7 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
 export function AreaList() {
   const [areas, setAreas] = useState<Area[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const rentals = useRentals();
   useEffect(() => {
     const controller = new AbortController();
     read<{ items: Area[] }>("/api/v1/areas", controller.signal).then(view => setAreas(view.items)).catch(() => { if (!controller.signal.aborted) setFailed(true); });
@@ -48,17 +100,23 @@ export function AreaList() {
   }, []);
   return (
     <Frame>
-      <h1 className="mt-8 text-3xl font-semibold tracking-tight">Explore areas</h1>
-      <p className="mt-3 text-stone-600">Reviewed written notes about supported neighborhoods. Coverage is not a safety or quality score.</p>
-      {failed && <p role="alert" className="mt-6 text-sm text-red-900">Area guides are unavailable right now. Please try again shortly.</p>}
+      <h1 className="mt-4 text-3xl font-semibold tracking-tight">Explore areas</h1>
+      <p className="mt-2 text-stone-600">Houses for rent in each area, and what their owners say. DWELLGROUND has not checked what owners say.</p>
+      {failed && <p role="alert" className="mt-6 text-sm text-red-900">Areas are unavailable right now. Please try again shortly.</p>}
       {!failed && areas === null && <p role="status" className="mt-6">Loading areas…</p>}
       {areas?.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm leading-relaxed text-stone-600">No area guides are available yet. Guides appear here only for approved areas, after review.</p>}
-      {areas?.map(area => (
-        <section key={area.id} className="mt-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-          <h2 className="text-xl font-semibold"><Link href={`/areas/${area.id}`} className="text-emerald-900 underline underline-offset-4">{area.label}</Link></h2>
-          <CoverageList items={area.coverage} />
-        </section>
-      ))}
+      {areas?.map(area => {
+        const notes = checkedNotes(area.coverage);
+        return (
+          <section key={area.id} aria-labelledby={`area-${area.id}`} className="mt-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+            <h2 id={`area-${area.id}`} className="text-xl font-semibold"><Link href={`/areas/${area.id}`} className="text-emerald-900 underline underline-offset-4">{area.label}</Link></h2>
+            <AreaRentals label={area.label} areaId={area.id} rentals={rentals} />
+            <p className="mt-3 border-t border-stone-100 pt-2 text-sm text-stone-600">{notes > 0
+              ? <Link href={`/areas/${area.id}`} className="font-medium text-emerald-900 underline underline-offset-4">Read {notes} checked area {notes === 1 ? "note" : "notes"}</Link>
+              : "Checked area notes: coming soon."}</p>
+          </section>
+        );
+      })}
     </Frame>
   );
 }
@@ -77,18 +135,22 @@ export function AreaGuide({ areaId, initial = null }: { areaId: string; initial?
     });
     return () => controller.abort();
   }, [areaId, page]);
+  const rentals = useRentals();
   return (
     <Frame>
-      <Link href="/areas" className="mt-8 block text-sm text-emerald-900 underline underline-offset-4">All areas</Link>
+      <Link href="/areas" className="mt-4 block w-fit text-sm text-emerald-900 underline underline-offset-4">All areas</Link>
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
       {!problem && !guide && <p role="status" className="mt-6">Loading area guide…</p>}
       {guide && <>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">{guide.label}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-stone-600">Each note records what was observed on its date, not conditions at other times or seasons. No report of flooding does not mean flood-free, and no recorded incident does not mean guaranteed safety.</p>
-        <h2 className="mt-8 text-lg font-semibold">Information coverage</h2>
+        <section aria-label={`Houses for rent in ${guide.label}`} className="mt-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+          <AreaRentals label={guide.label} areaId={areaId} rentals={rentals} />
+          <p className="mt-2 text-xs text-stone-600">DWELLGROUND has not checked what owners say.</p>
+        </section>
+        <h2 className="mt-8 text-lg font-semibold">Checked area notes</h2>
+        <p className="mt-2 text-sm leading-relaxed text-stone-600">Each note records what was observed on its date, not conditions at other times or seasons. No report of flooding does not mean flood-free, and no recorded incident does not mean guaranteed safety.</p>
         <CoverageList items={guide.coverage} />
-        <h2 className="mt-8 text-lg font-semibold">Reviewed notes</h2>
-        {guide.observations.length === 0 && <p role="status" className="mt-3 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">No reviewed notes are available for this area yet.</p>}
+        {guide.observations.length === 0 && <p role="status" className="mt-3 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">No reviewed notes are available for this area yet. Checked area notes are coming soon.</p>}
         {guide.observations.map(note => (
           <article key={note.id} className="mt-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">

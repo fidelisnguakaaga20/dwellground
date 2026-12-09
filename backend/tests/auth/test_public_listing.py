@@ -210,6 +210,13 @@ async def found(client, **filters):
     return [item["id"] for item in (await search(client, **filters))["items"]]
 
 
+async def area_rentals(client):
+    response = await client.get(f"{ROOT}/areas")
+    assert response.status_code == 200, response.status_code
+    assert "no-store" in response.headers["cache-control"]
+    return {item["area_id"]: item for item in response.json()["items"]}
+
+
 async def test_search_filters_use_backend_costs_and_never_substitute_areas(auth_env, monkeypatch):
     monkeypatch.setattr(publication_service, "supports", passed_without_outcome)
     with synthetic_scanner() as (port, _):
@@ -226,6 +233,10 @@ async def test_search_filters_use_backend_costs_and_never_substitute_areas(auth_
             for area in areas:
                 page = await search(visitor, area=area["id"])
                 assert page["items"] == [] and page["area_supported"] is True
+            # Decision 222: every approved area is counted, and nothing before approval.
+            counts = await area_rentals(visitor)
+            assert set(counts) == {area["id"] for area in areas}
+            assert all(item["houses"] == 0 for item in counts.values())
             assert (await decide(admin, parent)).status_code == 200
             listing = (await visitor.get(f"{ROOT}/{parent}")).json()
             page = await search(visitor)
@@ -242,6 +253,21 @@ async def test_search_filters_use_backend_costs_and_never_substitute_areas(auth_
             [home] = [area["id"] for area in areas if await found(visitor, area=area["id"])]
             [other] = [area["id"] for area in areas if area["id"] != home]
             assert await found(visitor, area=other) == []
+            counts = await area_rentals(visitor)
+            assert counts[other] == {
+                "area_id": other,
+                "houses": 0,
+                "lowest_annual_rent_kobo": None,
+                "water_present": 0,
+                "electricity_present": 0,
+            }
+            assert counts[home] == {
+                "area_id": home,
+                "houses": 1,
+                "lowest_annual_rent_kobo": costs["annual_equivalent_rent_kobo"],
+                "water_present": int(listing["water_supply"] == "present"),
+                "electricity_present": int(listing["electricity_connection"] == "present"),
+            }
             # An uncovered area is reported honestly, never replaced by a nearby one.
             unknown = await search(visitor, area=str(uuid.uuid4()))
             assert unknown["items"] == [] and unknown["area_supported"] is False
@@ -273,6 +299,7 @@ async def test_search_filters_use_backend_costs_and_never_substitute_areas(auth_
             # Filters never reveal a listing that stopped being eligible.
             assert (await availability(owner, parent, "rented")).status_code == 200
             assert await found(visitor, **matching) == []
+            assert (await area_rentals(visitor))[home]["houses"] == 0
 
 
 async def test_search_pages_report_further_results(auth_env, monkeypatch):

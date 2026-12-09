@@ -11,7 +11,7 @@ import unicodedata
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import and_, delete, exists, false, func, or_, select
+from sqlalchemy import and_, case, delete, exists, false, func, or_, select
 
 from app.models.auth import User
 from app.models.availability import RentalAvailability
@@ -25,6 +25,8 @@ from app.models.rental import RentalOffer
 from app.models.saved_listing import SavedListing
 from app.models.verification_finding import VerificationFinding
 from app.schemas.public_listing import (
+    AreaRentalList,
+    AreaRentals,
     PublicCharge,
     PublicCheck,
     PublicListing,
@@ -312,6 +314,45 @@ async def search(database, filters: SearchFilters, page):
         complete=True,
         area_supported=True,
     )
+
+
+async def area_rentals(database):
+    """Per approved area: public houses, lowest yearly rent and owners' water/electricity
+    answers (decision 222). Reads the same checked index and coverage as search."""
+    decision = await areas.public_decision(database)
+    if decision is None:
+        return AreaRentalList(items=[])
+    row = PublicListingRow
+    area = case(
+        (row.location_kind == "neighborhood", row.location_node_id), else_=row.location_parent_id
+    )
+    said = row.listing["water_supply"].astext == "present"
+    power = row.listing["electricity_connection"].astext == "present"
+    query = (
+        select(
+            area.label("area"),
+            func.count(),
+            func.min(row.annual_rent_kobo),
+            func.count().filter(said),
+            func.count().filter(power),
+        )
+        .where(visible(publication.now()), await covered(database))
+        .group_by(area)
+    )
+    counts = {item[0]: tuple(item[1:]) for item in (await database.execute(query)).all()}
+    items = []
+    for node in decision.neighborhood_ids:
+        houses, lowest, water, electricity = counts.get(node, (0, None, 0, 0))
+        items.append(
+            AreaRentals(
+                area_id=node,
+                houses=houses,
+                lowest_annual_rent_kobo=lowest,
+                water_present=water,
+                electricity_present=electricity,
+            )
+        )
+    return AreaRentalList(items=items)
 
 
 async def save(database, user, property_id):
