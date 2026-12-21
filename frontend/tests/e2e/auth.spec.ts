@@ -2077,11 +2077,44 @@ test("the house page shows photos, a plain cost breakdown, facts, the owner's wo
   await expect(owner).toContainText("Newly painted with tiled floors.");
   await expect(owner).toContainText("Quiet street near the market");
   await expect(page.getByText("Available now", { exact: true })).toBeVisible();
+  // Decision 226: one tap shares the house on WhatsApp with only its public facts.
+  const share = page.getByRole("link", { name: "Share on WhatsApp", exact: true });
+  await expect(share).toHaveAttribute("target", "_blank");
+  const shared = new URL((await share.getAttribute("href"))!);
+  expect(shared.origin + shared.pathname).toBe("https://wa.me/");
+  expect(shared.searchParams.get("text")).toBe(`Self-contained in Gwarinpa, ₦1,500,000 a year, on DWELLGROUND: https://dwellground.com/listings/${id}`);
   // The contact bar stays above the bottom menu and leads to the contact section.
   const bar = page.getByRole("button", { name: "Contact owner", exact: true });
   await expect(bar).toBeInViewport();
   await bar.click();
   await expect(page.getByRole("heading", { name: "Contact the owner or arrange a viewing" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("a shown owner number opens a call or WhatsApp in one tap (decision 226)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: a published house sharing both numbers and a signed-in renter.
+  const id = "dddddddd-4444-4555-8666-777777777777";
+  const listing = {
+    id, neighbourhood: "Dawaki", property_type: "house", bedrooms: 3, bathrooms: 2, furnishing: "unfurnished",
+    water_supply: "present", electricity_connection: "present", parking: "present", fenced_compound: "present", security_presence: "present", internet_connection: "absent",
+    rent_amount_kobo: 400_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-01-01", charges: [],
+    costs: { annual_equivalent_rent_kobo: 400_000_000, required_upfront_rent_kobo: 400_000_000, mandatory_non_rent_upfront_kobo: 0, required_refundable_deposits_kobo: 0, optional_upfront_kobo: 0, total_mandatory_move_in_kobo: 400_000_000, complete: true },
+    photo_ids: [], checks: [], availability_confirmed_on: "2026-12-01", contact_options: ["phone", "whatsapp"], viewing_address_shared: false,
+  };
+  await page.route(`**/api/v1/listings/${id}`, (route) => route.fulfill({ json: listing }));
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: { id: "aaaaaaaa-4444-4555-8666-777777777777", full_name: "Synthetic Renter", email: "renter@example.com", roles: ["tenant"], email_verified: true, phone_verified: true } }));
+  await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ json: { csrf_token: "synthetic-token" } }));
+  await page.route(`**/api/v1/listings/${id}/contact`, (route) => route.fulfill({ json: { channel: route.request().postDataJSON().channel, phone: "+2348031234567" } }));
+  await page.goto(`/listings/${id}`);
+  const contact = page.getByRole("region", { name: "Contact the owner or arrange a viewing" });
+  await contact.getByRole("button", { name: "Show phone number", exact: true }).click();
+  await expect(contact.getByRole("link", { name: "Call the owner", exact: true })).toHaveAttribute("href", "tel:+2348031234567");
+  await contact.getByRole("button", { name: "Show WhatsApp number", exact: true }).click();
+  const chat = contact.getByRole("link", { name: "Open in WhatsApp", exact: true });
+  const opened = new URL((await chat.getAttribute("href"))!);
+  expect(opened.origin + opened.pathname).toBe("https://wa.me/2348031234567");
+  expect(opened.searchParams.get("text")).toBe(`Hello, I saw your house on DWELLGROUND and I am interested: ${page.url()}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

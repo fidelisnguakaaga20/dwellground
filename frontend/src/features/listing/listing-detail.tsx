@@ -126,6 +126,22 @@ function Facts({ listing }: { listing: Listing }) {
 }
 
 // SRS-A-004: the owner's street answers, labelled as unchecked, with renters' agreements.
+// Decision 226: send the house to family or friends on WhatsApp in one tap. The message
+// holds only what the public page already shows: type, area, price and the page address.
+function shareText(listing: Listing, origin: string) {
+  return `${types[listing.property_type]} in ${listing.neighbourhood}, ${priceText(listing)}, on DWELLGROUND: ${origin}/listings/${listing.id}`;
+}
+
+function ShareOnWhatsApp({ listing }: { listing: Listing }) {
+  const link = (origin: string) => `https://wa.me/?text=${encodeURIComponent(shareText(listing, origin))}`;
+  return (
+    <a href={link("https://dwellground.com")} onClick={event => { event.currentTarget.href = link(window.location.origin); }} target="_blank" rel="noopener noreferrer"
+      className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-900 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 print:hidden">
+      Share on WhatsApp
+    </a>
+  );
+}
+
 function OwnerSays({ listing }: { listing: Listing }) {
   const answered = QUESTIONS.filter(({ fact }) => listing.street?.[fact]);
   if (answered.length === 0) return null;
@@ -177,6 +193,7 @@ export function ListingDetail({ listingId, initial = null }: { listingId: string
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-900">{now ? "Available now" : `From ${shortDay(listing.available_from!)}`}</span>
             <span className={`rounded-full px-2.5 py-1 ${listing.checks.length === 0 ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>{listing.checks.length === 0 ? "Not checked yet" : `${listing.checks.length} of 4 checks`}</span>
           </p>
+          <ShareOnWhatsApp listing={listing} />
         </header>
         <Costs listing={listing} />
         <Facts listing={listing} />

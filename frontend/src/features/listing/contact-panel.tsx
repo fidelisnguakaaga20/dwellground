@@ -10,6 +10,13 @@ type Channel = "phone" | "whatsapp";
 type Reader = "loading" | "guest" | "hidden" | "unconfirmed" | "ready";
 
 const labels: Record<Channel, string> = { phone: "Show phone number", whatsapp: "Show WhatsApp number" };
+const action = "inline-flex items-center rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white hover:bg-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-2";
+
+// Decision 226: one tap to call, or to open WhatsApp with a short greeting that names the house.
+export function whatsappChat(phone: string, pageUrl: string) {
+  const greeting = `Hello, I saw your house on DWELLGROUND and I am interested: ${pageUrl}`;
+  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(greeting)}`;
+}
 
 async function revealContact(listingId: string, channel: Channel) {
   // A fresh session-bound token per reveal, kept only in memory.
@@ -91,7 +98,12 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
         {options.length > 0 && <div className="mt-5 space-y-2">
           <p>The owner has chosen to share a phone number. Each time you view it, the owner can see your first name and when.</p>
           <div className="flex flex-wrap gap-3">{options.map(channel => <button key={channel} type="button" onClick={() => reveal(channel)} disabled={busy} className="rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">{labels[channel]}</button>)}</div>
-          {shown && <p role="status" className="rounded-lg bg-emerald-50 p-3"><span className="font-semibold">{shown.phone}</span>{shown.channel === "whatsapp" ? " (WhatsApp)" : ""}. Once seen, a number cannot be taken back; the owner can only stop future views.</p>}
+          {shown && <div role="status" className="space-y-3 rounded-lg bg-emerald-50 p-3">
+            <p><span className="font-semibold">{shown.phone}</span>{shown.channel === "whatsapp" ? " (WhatsApp)" : ""}. Once seen, a number cannot be taken back; the owner can only stop future views.</p>
+            {shown.channel === "phone"
+              ? <a href={`tel:${shown.phone}`} className={action}>Call the owner</a>
+              : <a href={whatsappChat(shown.phone, window.location.href)} target="_blank" rel="noopener noreferrer" className={action}>Open in WhatsApp</a>}
+          </div>}
         </div>}
         <ViewingRequest listingId={listingId} addressShared={addressShared} />
       </>}

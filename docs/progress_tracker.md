@@ -19,6 +19,7 @@ Last updated: 8 December 2026 (Africa/Lagos).
 - Decision 223 (SRS-A-004): optional "Your street" part (8 questions) in the listing form, "The owner says" on the house page, renters with an attended viewing say if each answer was right (agreements public as a count, disagreements private to owner and staff), Areas page street totals; migration 0049 (`street_facts`, `street_fact_checks`), restore drills expect 100 tables. Verified by the quick check: 133 server cases, Ruff, lint, types, build, secret scan and all 44 browser journeys in one run (9 December 2026).
 - Decision 224: company name corrected to "NGU Top Products and Services" (privacy page, email footer); test houses unlisted on the live site (14 December 2026); Termii temporary Default DND sender requested (21 December 2026).
 - Decision 225: "Renter activity" tab on the staff Reports page (contacts, owner replied, viewing stage, rental agreed; never message text, names or contact details), `GET /api/v1/auth/moderation/activity`. Verified: activity and route cases, Ruff, secret scan, lint/types/build; 42 of 44 browser journeys in one run, the 2 unrelated others (document quarantine, D12) passed on rerun (22 December 2026).
+- Decision 226: "Share on WhatsApp" on every house page; "Call the owner" and "Open in WhatsApp" after a number is shown (owner's chosen channel only).
 
 ## Instant listing, photo checking and live areas (SRS-A-003, decisions 201-205)
 
