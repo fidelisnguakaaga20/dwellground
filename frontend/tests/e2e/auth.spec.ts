@@ -1681,7 +1681,7 @@ test("closure requires password confirmation, closes access on every device and 
     await page.getByRole("link", { name: "how long we keep data", exact: true }).click();
     await expect(page.getByRole("list", { name: "Retention schedule" })).toContainText("Closed accounts");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy notice");
-    await expect(page.locator("main")).toContainText("NGU Top Product and Services");
+    await expect(page.locator("main")).toContainText("NGU Top Products and Services");
     await page.getByRole("link", { name: "terms of use", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terms of use");
     await page.goto("/account");

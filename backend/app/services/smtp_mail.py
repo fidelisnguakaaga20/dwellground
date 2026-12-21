@@ -24,7 +24,7 @@ SUBJECTS = {
     "staff_mfa_reset": "Your DWELLGROUND authenticator was reset",
 }
 FOOTER = (
-    "\n--\nDWELLGROUND, run by NGU Top Product and Services.\n"
+    "\n--\nDWELLGROUND, run by NGU Top Products and Services.\n"
     "You get this email because of your DWELLGROUND account. If you did not ask for it, "
     "you can ignore it.\n"
 )

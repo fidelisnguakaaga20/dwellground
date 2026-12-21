@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 // Privacy notice (NDPA 2023, sections 27 and 34-38; decision 193). Plain words; the facts come
 // from docs/PRIVACY_REVIEW_PACK.md and must change with it.
-export const CONTROLLER = "NGU Top Product and Services";
+export const CONTROLLER = "NGU Top Products and Services";
 export const CONTROLLER_NUMBER = "3628239";
 export const CONTROLLER_ADDRESS = "13 Isty Albara Street, Harmony Estate, Dawaki, Abuja";
 export const PRIVACY_EMAIL = "ngutopproductsandservices@gmail.com";

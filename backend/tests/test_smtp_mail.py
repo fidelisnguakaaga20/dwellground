@@ -89,7 +89,7 @@ async def test_real_addresses_get_a_plain_email_over_starttls(tmp_path, relay):
     assert message["Subject"] == "Confirm your email for DWELLGROUND"
     assert "secret-token-1" not in message["Subject"]
     body = message.get_content()
-    assert "/verify-email#token=secret-token-1" in body and "NGU Top Product" in body
+    assert "/verify-email#token=secret-token-1" in body and "NGU Top Products and Services" in body
     assert not message.is_multipart()
 
 
