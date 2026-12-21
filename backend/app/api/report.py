@@ -5,6 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 
+from app.schemas.activity import ActivityList
 from app.schemas.report import (
     CaseList,
     CaseView,
@@ -22,7 +23,7 @@ from app.schemas.report import (
     StaffFeedbackList,
     StaffOutcomeList,
 )
-from app.services import enquiry, report
+from app.services import activity, enquiry, report
 from app.services.auth import enforce_limits, lookup_session, require_csrf, session_factory
 from app.services.mfa import require_permission
 
@@ -156,6 +157,12 @@ async def review_outcome(outcome_id: uuid.UUID, payload: OutcomeReview, request:
         request,
         lambda database, user: report.review_outcome(database, user, outcome_id, payload),
     )
+
+
+@router.get(MODERATION + "/activity", response_model=ActivityList)
+async def recent_activity(request: Request):
+    """Decision 225: contacts and how far they went, without names or message text."""
+    return await staff_read(request, lambda database, user: activity.recent(database))
 
 
 @router.get(MODERATION + "/feedback", response_model=StaffFeedbackList)

@@ -28,7 +28,7 @@ const STAFF = (id: string) => [
 
 // Tabs that replace part of a page without changing its address; the first
 // tab is checked when the page itself is opened.
-const MODERATION_TABS = ["Closed reports", "Rental outcomes", "Viewing feedback"];
+const MODERATION_TABS = ["Open reports", "Closed reports", "Rental outcomes", "Viewing feedback"];
 
 type Problem = string;
 const visited = new Set<string>();
@@ -201,7 +201,7 @@ test("every page fits 360px and passes automated WCAG 2.2 AA checks for visitors
   }
   expect(problems, problems.join("\n")).toEqual([]);
   // Every listed page was actually opened, settled and checked: 16 public,
-  // 13 tenant, 11 landlord, 24 for each of the 4 staff roles, and the 3 other
-  // moderation tabs for the administrator (139).
+  // 13 tenant, 11 landlord, 24 for each of the 4 staff roles, and the 4 other
+  // moderation tabs for the administrator (140).
   expect(visited.size).toBe(PUBLIC.length + PERSONAL.length + TENANT.length + 1 + LANDLORD("x").length + 4 * (2 + STAFF("x").length) + MODERATION_TABS.length);
 });

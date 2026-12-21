@@ -2476,6 +2476,10 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     const moderationShell = await moderation.goto("/account/moderation");
     expect(moderationShell?.headers()["cache-control"]).toContain("no-store");
     await expect(moderation.getByRole("heading", { name: "Reports and moderation", exact: true })).toBeVisible();
+    // Decision 225: the page opens on renter activity, with stages only.
+    await expect(moderation.getByRole("heading", { name: "Renter activity", exact: true })).toBeVisible();
+    await expect(moderation.getByText("Messages, names and phone numbers stay private.", { exact: false })).toBeVisible();
+    await moderation.getByRole("tab", { name: "Open reports", exact: true }).click();
     await expect(moderation.getByText("No reports here.", { exact: true })).toBeVisible();
     await moderation.getByRole("tab", { name: "Rental outcomes", exact: true }).click();
     await expect(moderation.getByText("No rental outcomes are waiting for review.", { exact: true })).toBeVisible();

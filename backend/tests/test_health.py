@@ -162,6 +162,7 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/moderation/reports/{report_id}/resolve",
         "/api/v1/auth/moderation/outcomes",
         "/api/v1/auth/moderation/outcomes/{outcome_id}/review",
+        "/api/v1/auth/moderation/activity",
         "/api/v1/auth/moderation/feedback",
         "/api/v1/auth/moderation/stay-demand",
         "/api/v1/auth/stay-demand",
