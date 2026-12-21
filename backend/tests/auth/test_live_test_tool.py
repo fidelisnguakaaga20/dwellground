@@ -248,3 +248,28 @@ def test_real_texts_turn_on_only_with_a_key_file_and_sender(tmp_path, monkeypatc
     assert script.sms("off", None, env, key_file) == 0
     values = script.env_values(env.read_text())
     assert "DWELLGROUND_TERMII_API_KEY" not in values and "DWELLGROUND_TERMII_SENDER" not in values
+
+
+def test_google_sign_in_turns_on_only_with_a_secret_file_and_client_id(
+    tmp_path, monkeypatch, capsys
+):
+    # Decision 227: the secret comes from the founder's private file and is never printed.
+    script = tool()
+    env = tmp_path / "live-test.env"
+    env.write_text("DWELLGROUND_SELF_REGISTRATION=false" + chr(10), encoding="utf-8")
+    secret_file = tmp_path / "google-client-secret"
+    client = "123456789012-abcdefghij0123456789klmnopqrstuv.apps.googleusercontent.com"
+    monkeypatch.setattr(script, "problems", lambda path: [])
+    assert script.google("on", client, env, secret_file) == 1  # no secret yet
+    secret_file.write_text("GOCSPX-synthetic_secret_0123456789" + chr(10), encoding="utf-8")
+    assert script.google("on", None, env, secret_file) == 1  # no client ID
+    assert script.google("on", "not-a-client-id", env, secret_file) == 1
+    assert script.google("on", client, env, secret_file) == 0
+    values = script.env_values(env.read_text())
+    assert values["DWELLGROUND_GOOGLE_CLIENT_ID"] == client
+    assert values["DWELLGROUND_GOOGLE_CLIENT_SECRET"] == "GOCSPX-synthetic_secret_0123456789"
+    assert "GOCSPX" not in capsys.readouterr().out
+    assert script.google("off", None, env, secret_file) == 0
+    values = script.env_values(env.read_text())
+    assert "DWELLGROUND_GOOGLE_CLIENT_ID" not in values
+    assert "DWELLGROUND_GOOGLE_CLIENT_SECRET" not in values

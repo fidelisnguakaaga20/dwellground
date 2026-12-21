@@ -305,6 +305,55 @@ def sms(state, sender=None, path=ENV, key_file=TERMII_KEY):
     return 0
 
 
+GOOGLE_SECRET = FOLDER / "google-client-secret"
+GOOGLE_CLIENT = re.compile(r"[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com")
+
+
+def google(state, client_id=None, path=ENV, secret_file=GOOGLE_SECRET):
+    """Turn Google sign-in on with the founder's client, or off (SRS-A-002, decision 227).
+
+    The client secret is read from the private file the founder wrote and is never printed.
+    """
+    before = read_env(path)
+    if state == "on":
+        secret = (
+            secret_file.read_text(encoding="utf-8").strip()
+            if secret_file.exists()
+            else ""
+        )
+        if not re.fullmatch(r"[A-Za-z0-9_\-]{20,100}", secret):
+            print(
+                f"Google sign-in was not turned on: no usable secret in {secret_file.name}."
+            )
+            return 1
+        if not client_id or not GOOGLE_CLIENT.fullmatch(client_id):
+            print(
+                "Google sign-in was not turned on: give the client ID ending in "
+                ".apps.googleusercontent.com."
+            )
+            return 1
+        values = {
+            "DWELLGROUND_GOOGLE_CLIENT_ID": client_id,
+            "DWELLGROUND_GOOGLE_CLIENT_SECRET": secret,
+        }
+    else:
+        values = {
+            "DWELLGROUND_GOOGLE_CLIENT_ID": None,
+            "DWELLGROUND_GOOGLE_CLIENT_SECRET": None,
+        }
+    private_write(path, with_values(before, values))
+    found = problems(path)
+    if found:
+        private_write(path, before)
+        print(f"Google sign-in was not changed: {'; '.join(found)}")
+        return 1
+    print(
+        f"Google sign-in is {state} in the settings. Rerun server_units.py and restart "
+        "the API for it to take effect."
+    )
+    return 0
+
+
 def stored_app_password(content):
     stored = env_values(content).get("DWELLGROUND_DATABASE_URL")
     if not stored:
@@ -744,6 +793,9 @@ def main(argv=None):
     texts = commands.add_parser("sms")
     texts.add_argument("state", choices=("on", "off"))
     texts.add_argument("sender", nargs="?")
+    sign_in = commands.add_parser("google")
+    sign_in.add_argument("state", choices=("on", "off"))
+    sign_in.add_argument("client_id", nargs="?")
     commands.add_parser("areas").add_argument("email")
     commands.add_parser("testers").add_argument("count", type=int)
     commands.add_parser("reset").add_argument("email")
@@ -775,6 +827,8 @@ def main(argv=None):
         return scanner(arguments.state)
     if arguments.command == "sms":
         return sms(arguments.state, arguments.sender)
+    if arguments.command == "google":
+        return google(arguments.state, arguments.client_id)
     if arguments.command == "areas":
         version = asyncio.run(
             with_database(lambda database: open_areas(database, arguments.email))

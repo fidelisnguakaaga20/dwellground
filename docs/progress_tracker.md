@@ -20,6 +20,7 @@ Last updated: 8 December 2026 (Africa/Lagos).
 - Decision 224: company name corrected to "NGU Top Products and Services" (privacy page, email footer); test houses unlisted on the live site (14 December 2026); Termii temporary Default DND sender requested (21 December 2026).
 - Decision 225: "Renter activity" tab on the staff Reports page (contacts, owner replied, viewing stage, rental agreed; never message text, names or contact details), `GET /api/v1/auth/moderation/activity`. Verified: activity and route cases, Ruff, secret scan, lint/types/build; 42 of 44 browser journeys in one run, the 2 unrelated others (document quarantine, D12) passed on rerun (22 December 2026).
 - Decision 226: "Share on WhatsApp" on every house page; "Call the owner" and "Open in WhatsApp" after a number is shown (owner's chosen channel only). Verified: lint/types/build, secret scan, 40 of 45 journeys in one run plus the 5 others on a clean rerun (the run's failures came from editing code mid-run) (21 December 2026).
+- Decision 227: `live_test.py google on CLIENT_ID|off` switches Google sign-in on the server (secret from a private file, never printed). Waits for the founder's free Google client. Verified: 15 live-test tool cases, Ruff (21 December 2026).
 
 ## Instant listing, photo checking and live areas (SRS-A-003, decisions 201-205)
 
