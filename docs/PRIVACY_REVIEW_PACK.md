@@ -42,10 +42,10 @@ Not collected: date of birth, NIN, BVN, bank or card details, location tracking,
 |---|---|---|---|
 | DigitalOcean | The server: database, photos, documents, nightly snapshots | London, United Kingdom | In use |
 | Cloudflare | Carries all web traffic (sees IP addresses and requests) | Global network, United States company | In use |
-| Google | Sign-in only, if the person chooses it | United States company | Built, switched off |
+| Google | Sign-in only, if the person chooses it | United States company | In use (since 1 December 2026) |
 | Brevo | Sign-in and notice emails (sees email addresses and messages) | France (EU) | Chosen, free plan (decision 196) |
-| SMS provider | Phone verification codes | Not chosen | **[Founder]** |
-| Virus scanner for uploads | Checks uploaded files | Not chosen | **[Founder]** |
+| Termii | Phone verification codes (sees phone numbers and the code text) | Nigeria | In use from 22 December 2026, Termii-managed sender "OE Alert" (decision 230) |
+| ClamAV | Checks uploaded photos, on our own server | Our server, no outside company | In use (decision 202) |
 
 - **[Reviewer]** Data is stored outside Nigeria (United Kingdom; Cloudflare and Google are US companies). What does the NDPA (sections 41-43) and the GAID require for this transfer: adequacy, contract terms, or consent?
 - **[Reviewer]** Which provider contracts (data processing agreements) must be in place before real data?

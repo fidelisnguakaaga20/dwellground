@@ -66,8 +66,9 @@ export function PrivacyNoticeIntro() {
         "Cloudflare carries all traffic between your device and our servers, so it sees your internet address.",
         "Google handles sign-in only if you choose Google sign-in.",
         "Brevo, in France, sends our emails, so it sees your email address and the message.",
+        "Termii, in Nigeria, sends our text messages, such as phone codes, so it sees your phone number and the message.",
       ]} />
-      <p>These companies are outside Nigeria. They may use your data only to provide their service to us, and we choose providers that protect it. Before we use any new provider, such as for text messages, we will update this notice.</p>
+      <p>Apart from Termii, these companies are outside Nigeria. They may use your data only to provide their service to us, and we choose providers that protect it. Before we use any new provider, we will update this notice.</p>
     </Section>
   </>;
 }
