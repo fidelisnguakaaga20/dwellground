@@ -56,6 +56,7 @@ from app.models.evidence_render import (
 from app.models.evidence_scan import EvidenceScanAttempt, EvidenceScanJob
 from app.models.field_visit import FieldVisitEvent, FieldVisitSchedule
 from app.models.geography import GeographyNode, PropertyLocation, PropertyLocationEvent
+from app.models.house_alert import HouseAlert
 from app.models.listing_details import ListingDetails, ListingDetailsEvent
 from app.models.media import MediaJob
 from app.models.notice import Notice, NoticeDelivery, NotificationPreference
@@ -167,6 +168,7 @@ async def clear_auth_records(engine: AsyncEngine) -> None:
             EnquiryMessage,
             ListingEnquiry,
             SavedListing,
+            HouseAlert,
             StayDemandAnswer,
             GoogleAttempt,
             ExternalIdentity,

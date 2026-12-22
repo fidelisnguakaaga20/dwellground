@@ -25,6 +25,7 @@ KINDS = (
     "viewing_reminder",
     "report_closed",
     "listing_suspended",
+    "house_alert",
 )
 DELIVERY_STATES = ("pending", "sending", "sent", "failed", "cancelled")
 ERRORS = (
@@ -41,8 +42,13 @@ class Notice(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "dedupe_key", name="uq_notices_dedupe"),
         CheckConstraint("kind IN " + str(KINDS), name="kind"),
-        # Only a relative in-app path: never an origin, query or fragment.
-        CheckConstraint("link ~ '^/(account|landlord)/[a-z0-9/-]{1,72}$'", name="link"),
+        # Only a relative in-app path: never an origin, query or fragment. House alerts
+        # (decision 228) link to one public house page.
+        CheckConstraint(
+            "link ~ '^/(account|landlord)/[a-z0-9/-]{1,72}$' OR "
+            "link ~ '^/listings/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'",
+            name="link",
+        ),
         Index("ix_notices_user_time", "user_id", "created_at"),
         Index(
             "ix_notices_unread",

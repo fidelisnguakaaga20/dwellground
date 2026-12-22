@@ -166,6 +166,8 @@ async def test_api_exposes_only_authorized_operations() -> None:
         "/api/v1/auth/moderation/feedback",
         "/api/v1/auth/moderation/stay-demand",
         "/api/v1/auth/stay-demand",
+        "/api/v1/auth/house-alerts",
+        "/api/v1/auth/house-alerts/{alert_id}/remove",
         "/api/v1/auth/stay-demand/remove",
         "/api/v1/auth/google",
         "/api/v1/auth/google/start",

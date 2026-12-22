@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { currentAccount } from "@/lib/auth-api";
 import { formatNaira } from "@/lib/money";
 import { FILTERS, type Query } from "./filters";
+import { HouseAlerts } from "./house-alerts";
 import type { Fact } from "./street";
 
 type Amenity = "present" | "absent" | "unknown";
@@ -247,6 +248,7 @@ export function ListingList({ query }: { query: Query }) {
         {page > 1 && <Link href={`/listings${address(query, page - 1)}`} className="text-emerald-900 underline underline-offset-4">Previous page</Link>}
         {result.has_more && <Link href={`/listings${address(query, page + 1)}`} className="text-emerald-900 underline underline-offset-4">Next page</Link>}
       </nav>}
+      {member !== "hidden" && result?.area_supported && <HouseAlerts query={query} areas={areas} member={member === "guest" ? "guest" : "member"} />}
     </Frame>
   );
 }

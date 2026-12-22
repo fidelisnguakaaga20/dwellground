@@ -38,7 +38,7 @@ export function PrivacyNoticeIntro() {
         "If you choose Google sign-in: your Google account ID and the email Google gives us.",
         "If you list a home: its address, description, rooms, features, prices and charges, availability and photos.",
         "If a staff member visits the home with your permission: the visit details and photos taken that day.",
-        "What you do on DWELLGROUND: saved listings, enquiry messages, viewing requests, feedback, rental outcomes and reports you make.",
+        "What you do on DWELLGROUND: saved listings, house alerts (area, type and top rent, kept 90 days), enquiry messages, viewing requests, feedback, rental outcomes and reports you make.",
         "Security records: when you sign in or out, reset your password or change security settings. Your internet address is used only in a scrambled form to stop password guessing; it is not stored with your account.",
       ]} />
       <p>We do not collect your date of birth, NIN, BVN, bank or card details, or your location. No advertising or tracking code runs on our pages.</p>

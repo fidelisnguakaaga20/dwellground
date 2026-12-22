@@ -43,6 +43,7 @@ _spec.loader.exec_module(MIGRATION)
 # Pilot tables are here because every read applies pilot coverage live.
 NOT_FEEDING = {
     "contact_reveals",
+    "house_alerts",
     "listing_enquiries",
     "saved_listings",
     "stay_demand_answers",

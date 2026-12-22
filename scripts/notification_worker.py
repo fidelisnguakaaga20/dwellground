@@ -14,7 +14,7 @@ sys.path.insert(0, str(WORKSPACE / "backend"))
 
 from app.core.config import Settings
 from app.core.database import migration_heads
-from app.services import notice
+from app.services import house_alert, notice
 from app.services.local_staff import assert_owned_service_database
 from app.services.smtp_mail import mailbox_for
 from app.services.termii_sms import sms_for
@@ -62,6 +62,7 @@ async def run(arguments):
         while True:
             try:
                 queued = await notice.queue_reminders(factory)
+                queued += await house_alert.queue_matches(factory)
                 sent = await notice.deliver_due(factory, mailbox, sms_mailbox)
                 if arguments.once:
                     print(

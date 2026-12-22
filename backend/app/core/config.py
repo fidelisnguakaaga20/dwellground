@@ -115,6 +115,7 @@ class Settings(BaseSettings):
     viewing_write_limit: int = Field(default=30, ge=1, le=1000)
     report_write_limit: int = Field(default=20, ge=1, le=1000)
     stay_demand_write_limit: int = Field(default=30, ge=1, le=1000)
+    house_alert_write_limit: int = Field(default=30, ge=1, le=1000)
     notice_write_limit: int = Field(default=60, ge=1, le=1000)
     area_correction_limit: int = Field(default=10, ge=1, le=1000)
     local_evidence_quarantine: str = ".local/evidence-quarantine"

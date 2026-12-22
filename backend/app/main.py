@@ -26,6 +26,7 @@ from app.api.finding_review import router as finding_review_router
 from app.api.geography import router as geography_router
 from app.api.google import router as google_router
 from app.api.health import router as health_router
+from app.api.house_alert import router as house_alert_router
 from app.api.lifecycle import router as lifecycle_router
 from app.api.listing_details import router as listing_details_router
 from app.api.mfa import router as mfa_router
@@ -156,6 +157,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(review_router, prefix="/api/v1")
     application.include_router(listing_details_router, prefix="/api/v1")
     application.include_router(street_facts_router, prefix="/api/v1")
+    application.include_router(house_alert_router, prefix="/api/v1")
     application.include_router(triage_router, prefix="/api/v1")
     application.include_router(photo_router, prefix="/api/v1")
 

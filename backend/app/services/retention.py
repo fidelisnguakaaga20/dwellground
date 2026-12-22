@@ -67,6 +67,7 @@ from app.models.evidence_render import (
 )
 from app.models.evidence_scan import EvidenceScanJob
 from app.models.geography import PropertyLocation, PropertyLocationEvent
+from app.models.house_alert import HouseAlert
 from app.models.listing_details import ListingDetails, ListingDetailsEvent
 from app.models.media import MediaJob
 from app.models.notice import Notice, NoticeDelivery, NotificationPreference
@@ -208,6 +209,7 @@ async def anonymise(database, user: User, closure: AccountClosureRequest, moment
         Notice,
         NotificationPreference,
         SavedListing,
+        HouseAlert,
         StayDemandAnswer,
         StreetFactCheck,
         ExternalIdentity,

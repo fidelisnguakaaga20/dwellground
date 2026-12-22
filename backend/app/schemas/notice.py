@@ -15,6 +15,7 @@ Kind = Literal[
     "viewing_reminder",
     "report_closed",
     "listing_suspended",
+    "house_alert",
 ]
 
 

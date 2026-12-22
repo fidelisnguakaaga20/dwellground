@@ -17,6 +17,7 @@ from app.models.auth import (
     UserRole,
 )
 from app.models.enquiry import EnquiryMessage, ListingEnquiry
+from app.models.house_alert import HouseAlert
 from app.models.notice import Notice, NotificationPreference
 from app.models.property import Property
 from app.models.report import UserReport, ViewingFeedback
@@ -121,6 +122,21 @@ async def export(database, user: User) -> dict:
                 select(SavedListing)
                 .where(SavedListing.user_id == user.id)
                 .order_by(SavedListing.created_at),
+            )
+        ],
+        "house_alerts": [
+            {
+                "area_id": str(item.area_id) if item.area_id else None,
+                "property_type": item.property_type,
+                "max_annual_rent_kobo": item.max_annual_rent_kobo,
+                "created_at": stamp(item.created_at),
+                "expires_at": stamp(item.expires_at),
+            }
+            for item in await rows(
+                database,
+                select(HouseAlert)
+                .where(HouseAlert.user_id == user.id)
+                .order_by(HouseAlert.created_at),
             )
         ],
         "short_stay_question": short_stay(await database.get(StayDemandAnswer, user.id)),

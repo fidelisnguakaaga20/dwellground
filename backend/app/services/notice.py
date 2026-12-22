@@ -31,6 +31,7 @@ TEXT = {
     "viewing_reminder": "Reminder: you have a confirmed viewing within the next day.",
     "report_closed": "We have finished reviewing a report you made.",
     "listing_suspended": "One of your listings has been paused while we review it.",
+    "house_alert": "A new house that matches your alert is listed on DWELLGROUND.",
 }
 # Account-safety notices go by email even when the person switched email notices off.
 REQUIRED = {"listing_suspended"}
@@ -55,8 +56,8 @@ async def preferences(database, user_id) -> tuple[bool, bool, int]:
     return (row.email, row.sms, row.version) if row else (True, False, 0)
 
 
-async def notify(database, user_id, kind, link, dedupe_key=None, collapse=False) -> None:
-    """Adds a notice and its deliveries inside the caller's transaction."""
+async def notify(database, user_id, kind, link, dedupe_key=None, collapse=False) -> bool:
+    """Adds a notice and its deliveries inside the caller's transaction; False if skipped."""
     if collapse:
         # Repeat messages wait behind an unread notice for the same thread.
         waiting = await database.scalar(
@@ -70,7 +71,7 @@ async def notify(database, user_id, kind, link, dedupe_key=None, collapse=False)
             .limit(1)
         )
         if waiting is not None:
-            return
+            return False
     moment = utc_now()
     notice_id = await database.scalar(
         insert(Notice)
@@ -86,7 +87,7 @@ async def notify(database, user_id, kind, link, dedupe_key=None, collapse=False)
         .returning(Notice.id)
     )
     if notice_id is None:
-        return  # already queued under this dedupe key
+        return False  # already queued under this dedupe key
     user = await database.get(User, user_id)
     email, sms, _ = await preferences(database, user_id)
     channels = []
@@ -108,6 +109,7 @@ async def notify(database, user_id, kind, link, dedupe_key=None, collapse=False)
             )
         )
     await database.flush()
+    return True
 
 
 # ---------------------------------------------------------------- the account's own view

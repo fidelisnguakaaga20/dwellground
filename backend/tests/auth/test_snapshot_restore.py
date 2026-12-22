@@ -107,7 +107,7 @@ async def test_sealed_snapshot_restores_into_a_fresh_database_and_is_timed(seale
     before = await recovery_databases(auth_env)
     result = await restore(sealed)
     assert result["database_restore_exercised"] and result["snapshot_artifacts_verified"]
-    assert result["restored_tables"] == sealed.drill["restored_tables"] == 100
+    assert result["restored_tables"] == sealed.drill["restored_tables"] == 101
     assert result["restored_rows"] == sealed.drill["restored_rows"]
     assert result["counts_match_snapshot_record"] is True
     assert result["history_integrity_checks"] == "passed"
@@ -199,7 +199,7 @@ async def test_missing_audit_record_still_restores_but_says_counts_were_not_comp
     (sealed.directory / "audit.json").unlink()
     result = await restore(sealed)
     assert result["counts_match_snapshot_record"] is None
-    assert result["restored_tables"] == 100
+    assert result["restored_tables"] == 101
 
 
 @pytest.mark.parametrize("phase", ["restore", "media"])

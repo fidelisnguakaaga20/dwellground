@@ -2118,6 +2118,37 @@ test("a shown owner number opens a call or WhatsApp in one tap (decision 226)", 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("a signed-in renter asks for an email about new houses like their search and can remove it (decision 228)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: an open area, a signed-in renter and the alert endpoints.
+  const gwarinpa = { id: "aaaaaaaa-5555-4666-8777-888888888888", label: "Gwarinpa", coverage: [] };
+  const empty = { items: [], page: 1, has_more: false, complete: true, area_supported: true };
+  await page.route("**/api/v1/areas", (route) => route.fulfill({ json: { items: [gwarinpa] } }));
+  await page.route("**/api/v1/listings?**", (route) => route.fulfill({ json: empty }));
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: { id: "aaaaaaaa-6666-4777-8888-999999999999", full_name: "Synthetic Renter", email: "renter@example.com", roles: ["tenant"], email_verified: true, phone_verified: true } }));
+  await page.route("**/api/v1/listings/saved", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ json: { csrf_token: "synthetic-token" } }));
+  const alert = { id: "bbbbbbbb-6666-4777-8888-999999999999", area_id: gwarinpa.id, area: "Gwarinpa", property_type: "flat", max_annual_rent_kobo: 200_000_000, created_at: "2026-12-22T10:00:00Z", expires_at: "2027-03-22T10:00:00Z" };
+  let sent: unknown = null;
+  await page.route("**/api/v1/auth/house-alerts", (route) => {
+    if (route.request().method() === "POST") { sent = route.request().postDataJSON(); return route.fulfill({ json: { items: [alert], limit: 3 } }); }
+    return route.fulfill({ json: { items: [], limit: 3 } });
+  });
+  await page.route(`**/api/v1/auth/house-alerts/${alert.id}/remove`, (route) => route.fulfill({ json: { items: [], limit: 3 } }));
+  await page.goto(`/listings?area=${gwarinpa.id}&property_type=flat&max_annual_rent=2000000`);
+  const box = page.getByRole("region", { name: "Get an email when a new house is listed" });
+  await expect(box).toContainText("For this search: Flat in Gwarinpa, up to ₦2,000,000 a year.");
+  await box.getByRole("button", { name: "Email me", exact: true }).click();
+  await expect(box.getByRole("status")).toHaveText("Alert saved. We will email you when a matching house is listed.");
+  expect(sent).toEqual({ area_id: gwarinpa.id, property_type: "flat", max_annual_rent: 2000000 });
+  await expect(box.getByRole("listitem")).toContainText("Flat in Gwarinpa, up to ₦2,000,000 a year");
+  await box.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(box.getByRole("status")).toHaveText("Alert removed.");
+  await expect(box.getByRole("listitem")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+});
+
 test("the house page shows the owner's street answers, and a renter who viewed can say if they were right (SRS-A-004, decision 223)", async ({ page, context }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 375, height: 667 });
