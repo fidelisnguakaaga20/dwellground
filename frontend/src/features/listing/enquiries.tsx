@@ -16,7 +16,7 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal });
   if (response.status === 401) throw new Error("Sign in to see your enquiries.");
   if (response.status === 404) throw new Error("This enquiry is not available.");
-  if (!response.ok) throw new Error("Enquiries are unavailable right now. Please try again shortly.");
+  if (!response.ok) throw new Error("Messages are unavailable right now. Please try again shortly.");
   return response.json() as Promise<T>;
 }
 
@@ -41,11 +41,11 @@ export function EnquiryList() {
   }, []);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Enquiries</h1>
-      <p className="mt-3 text-sm leading-relaxed text-stone-600">Questions between tenants and owners. Only the two people in an enquiry can read it. We also email you when a new message arrives, unless you turn that off under Notifications.</p>
+      <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
+      <p className="mt-3 text-sm leading-relaxed text-stone-600">Your conversations with renters and owners. Only the two people in a conversation can read it. We also email you when a new message arrives, unless you turn that off under Notifications.</p>
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
       {!problem && items === null && <p role="status" className="mt-6">Loading enquiries…</p>}
-      {items?.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">You have no enquiries yet. <Link href="/listings" className="text-emerald-900 underline underline-offset-4">Browse rentals</Link></p>}
+      {items?.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">You have no messages yet. <Link href="/listings" className="text-emerald-900 underline underline-offset-4">Browse rentals</Link></p>}
       <ul className="mt-6 space-y-3">
         {items?.map(item => (
           <li key={item.id}>
@@ -137,7 +137,7 @@ export function EnquiryThread({ enquiryId }: { enquiryId: string }) {
   }
   return (
     <>
-      <Link href="/account/enquiries" className="text-sm text-emerald-900 underline underline-offset-4">All enquiries</Link>
+      <Link href="/account/enquiries" className="text-sm text-emerald-900 underline underline-offset-4">All messages</Link>
       {!problem && !item && <p role="status" className="mt-6">Loading enquiry…</p>}
       {item && <>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title(item)}</h1>
@@ -165,7 +165,7 @@ export function EnquiryThread({ enquiryId }: { enquiryId: string }) {
             </div>
             <p id="enquiry-reply-hint" className="mt-1 text-xs text-stone-600">New messages appear here by themselves. Do not include phone numbers, emails or links.</p>
           </form>
-          <button type="button" onClick={close} disabled={busy} className="mt-4 rounded-lg border border-stone-300 px-4 py-2 text-sm">Close enquiry</button>
+          <button type="button" onClick={close} disabled={busy} className="mt-4 rounded-lg border border-stone-300 px-4 py-2 text-sm">Close conversation</button>
         </> : <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">This enquiry is closed. {item.role === "tenant" ? "You can start a new one from the rental page." : ""}</p>}
         <OutcomePanel context="enquiry" contextId={item.id} />
         <ReportForm subject="enquiry" subjectId={item.id} prompt={item.role === "tenant" ? "Report a problem with this owner" : `Report a problem with ${item.counterpart}`} />

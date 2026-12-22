@@ -13,6 +13,11 @@ body {
   padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
 }
 
+/* Decision 232: extra room while the new-message bar sits above the bottom menu. */
+body.has-message-bar {
+  padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
 * {
   box-sizing: border-box;
 }

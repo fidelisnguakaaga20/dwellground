@@ -113,7 +113,7 @@ export function AccountView() {
           </div>}
           <nav aria-label="Quick actions" className="mt-3 grid grid-cols-2 gap-2">
             <Link href={landlord ? "/landlord/properties" : "/account/landlord"} className={`${TILE} border-orange-200 bg-orange-50`}><Badge colour="bg-orange-600" path={HOUSE} /><span>{landlord ? "My houses" : "List a house for rent"}</span></Link>
-            <Link href="/account/enquiries" className={`${TILE} border-sky-200 bg-sky-50`}><Badge colour="bg-sky-600" path={CHAT} /><span>Enquiries</span></Link>
+            <Link href="/account/enquiries" className={`${TILE} border-sky-200 bg-sky-50`}><Badge colour="bg-sky-600" path={CHAT} /><span>Messages</span></Link>
             <Link href="/account/viewings" className={`${TILE} border-violet-200 bg-violet-50`}><Badge colour="bg-violet-600" path={CALENDAR} /><span>Viewings</span></Link>
             <NoticeLink className={`${TILE} border-rose-200 bg-rose-50`}><Badge colour="bg-rose-600" path={BELL} /></NoticeLink>
           </nav>

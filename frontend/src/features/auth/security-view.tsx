@@ -59,7 +59,7 @@ export function SecurityView() {
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area observation review</Link>}
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-assignments" className="mt-5 block text-sm text-emerald-900 underline">Reporter assignments</Link>}
       {security.permissions.includes("area_observations:review") && <Link href="/account/area-correction-reviews" className="mt-5 block text-sm text-emerald-900 underline">Area correction requests</Link>}
-      {(security.permissions.includes("enquiries:ask") || security.permissions.includes("properties:own")) && <Link href="/account/enquiries" className="mt-5 block text-sm text-emerald-900 underline">Enquiries</Link>}
+      {(security.permissions.includes("enquiries:ask") || security.permissions.includes("properties:own")) && <Link href="/account/enquiries" className="mt-5 block text-sm text-emerald-900 underline">Messages</Link>}
       {(security.permissions.includes("viewings:request") || security.permissions.includes("properties:own")) && <Link href="/account/viewings" className="mt-5 block text-sm text-emerald-900 underline">Viewings</Link>}
       {security.permissions.includes("account:own") && security.roles.length > 0 && security.roles.every(role => role === "tenant" || role === "landlord") && <Link href="/account/reports" className="mt-5 block text-sm text-emerald-900 underline">Your reports</Link>}
       {security.permissions.includes("notifications:operate") && <Link href="/account/notice-deliveries" className="mt-5 block text-sm text-emerald-900 underline">Notice deliveries</Link>}

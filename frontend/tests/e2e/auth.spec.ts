@@ -2196,6 +2196,34 @@ test("an open conversation shows new messages by itself and sends without reload
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
+test("a new message shows a bar on every page that opens the conversation in one tap (decision 232)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: an owner with one unread message from Ada.
+  const id = "abababab-5555-4666-8777-888888888888";
+  const item = { id, property_id: "cdcdcdcd-5555-4666-8777-888888888888", listing_label: "Flat in Dawaki", counterpart: "Ada", role: "owner", state: "open", version: 2, message_count: 2, unread: 1, updated_at: "2026-12-22T10:00:00Z" };
+  let list = { items: [item], unread: 1 };
+  await page.route("**/api/v1/auth/enquiries", (route) => route.fulfill({ json: list }));
+  await page.route("**/api/v1/auth/viewings", (route) => route.fulfill({ json: { items: [], needs_response: 0 } }));
+  await page.goto("/areas");
+  const menu = page.getByRole("navigation", { name: "Main", exact: true });
+  const bar = menu.getByRole("status").filter({ hasText: "New message from Ada" });
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Open", exact: true })).toHaveAttribute("href", `/account/enquiries/${id}`);
+  // "Later" hides it until a newer message arrives.
+  await bar.getByRole("button", { name: "Later", exact: true }).click();
+  await expect(menu.getByRole("status")).toHaveCount(0);
+  list = { items: [{ ...item, message_count: 3, unread: 2, updated_at: "2026-12-22T10:05:00Z" }], unread: 2 };
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(menu.getByRole("status").filter({ hasText: "New message from Ada" })).toBeVisible();
+  // Two conversations with new messages lead to the list.
+  list = { items: [{ ...item, updated_at: "2026-12-22T10:06:00Z" }, { ...item, id: "efefefef-5555-4666-8777-888888888888", counterpart: "Bayo" }], unread: 2 };
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const many = menu.getByRole("status").filter({ hasText: "You have 2 new messages" });
+  await expect(many.getByRole("link", { name: "Open", exact: true })).toHaveAttribute("href", "/account/enquiries");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+});
+
 test("the house page shows the owner's street answers, and a renter who viewed can say if they were right (SRS-A-004, decision 223)", async ({ page, context }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 375, height: 667 });
@@ -2560,8 +2588,8 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     await expect(visitor.getByText("You have not saved any rentals.", { exact: false })).toBeVisible();
     const enquiriesShell = await visitor.goto("/account/enquiries");
     expect(enquiriesShell?.headers()["cache-control"]).toContain("no-store");
-    await expect(visitor.getByRole("heading", { name: "Enquiries", exact: true })).toBeVisible();
-    await expect(visitor.getByText("You have no enquiries yet.", { exact: false })).toBeVisible();
+    await expect(visitor.getByRole("heading", { name: "Messages", exact: true })).toBeVisible();
+    await expect(visitor.getByText("You have no messages yet.", { exact: false })).toBeVisible();
     await visitor.goto(`/account/enquiries/${parent.id}`);
     await expect(visitor.locator("main").getByRole("alert")).toHaveText("This enquiry is not available.");
     const viewingsShell = await visitor.goto("/account/viewings");
@@ -2573,7 +2601,7 @@ test("separate visit-photo permission and synthetic quarantine survive lost rece
     // The account page shows renting pages as big buttons; rare items sit under More (decision 207).
     await visitor.goto("/account");
     const renting = visitor.getByRole("navigation", { name: "Quick actions", exact: true });
-    await expect(renting.getByRole("link", { name: "Enquiries", exact: true })).toBeVisible();
+    await expect(renting.getByRole("link", { name: "Messages", exact: true })).toBeVisible();
     await expect(renting.getByRole("link", { name: "Viewings", exact: true })).toBeVisible();
     await expect(visitor.getByText("Property listings are not available yet", { exact: false })).toHaveCount(0);
     await expect(menu.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("aria-current", "page");

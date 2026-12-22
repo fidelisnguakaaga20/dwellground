@@ -114,7 +114,7 @@ export function NoticesPage() {
           <Link href={item.link} className={`block rounded-xl border p-3 text-sm ${item.read ? "border-stone-200" : "border-emerald-900 bg-emerald-50"}`}>
             <span className="font-medium">{KINDS[item.kind] ?? "Update"}{!item.read && <span className="sr-only"> (new)</span>}</span>
             <span className="mt-1 block">{item.text}</span>
-            <span className="mt-1 block text-xs text-stone-600">{when(item.created_at)}</span>
+            <span className="mt-1 flex items-center justify-between gap-2 text-xs text-stone-600">{when(item.created_at)}<span aria-hidden="true" className="text-sm font-semibold text-emerald-900">Open ›</span></span>
           </Link>
         </li>
       ))}</ul>
