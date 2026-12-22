@@ -5,12 +5,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 
 from app.core.permissions import permissions_for
 from app.models.auth import User
 from app.models.enquiry import ContactReveal, EnquiryMessage, ListingEnquiry
 from app.models.listing_details import ListingDetails
+from app.models.notice import Notice
 from app.models.property import Property
 from app.schemas.enquiry import (
     ContactDetail,
@@ -32,6 +33,10 @@ DAILY_REVEALS = 10
 DAY = timedelta(hours=24)
 NOT_FOUND = "Enquiry not found."
 ASK = "enquiries:ask"
+# Decision 229: remind an owner once a renter's latest message has waited a day, but
+# not for messages older than a week, so a long-ignored thread is not chased for ever.
+WAIT_AFTER = timedelta(hours=24)
+WAIT_UNTIL = timedelta(days=7)
 
 
 def utc_now():
@@ -378,3 +383,42 @@ async def reveals(database, user: User) -> RevealList:
             for row, label, name in rows
         ]
     )
+
+
+async def queue_waiting(factory, limit=500) -> int:
+    """One reminder per unanswered renter message, sent to the owner a day later."""
+    moment = utc_now()
+    key = func.concat("enquiry_waiting:", ListingEnquiry.id, ":", ListingEnquiry.message_count)
+    count = 0
+    async with factory() as database, database.begin():
+        rows = (
+            await database.execute(
+                select(ListingEnquiry.id, ListingEnquiry.owner_id, ListingEnquiry.message_count)
+                .join(
+                    EnquiryMessage,
+                    (EnquiryMessage.enquiry_id == ListingEnquiry.id)
+                    & (EnquiryMessage.sequence == ListingEnquiry.message_count),
+                )
+                .where(
+                    ListingEnquiry.state == "open",
+                    EnquiryMessage.author == "tenant",
+                    EnquiryMessage.created_at <= moment - WAIT_AFTER,
+                    EnquiryMessage.created_at > moment - WAIT_UNTIL,
+                    ~exists().where(
+                        Notice.user_id == ListingEnquiry.owner_id, Notice.dedupe_key == key
+                    ),
+                )
+                .order_by(EnquiryMessage.created_at, ListingEnquiry.id)
+                .limit(limit)
+            )
+        ).all()
+        for enquiry_id, owner_id, number in rows:
+            if await notice.notify(
+                database,
+                owner_id,
+                "enquiry_waiting",
+                f"/account/enquiries/{enquiry_id}",
+                f"enquiry_waiting:{enquiry_id}:{number}",
+            ):
+                count += 1
+    return count

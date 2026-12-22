@@ -16,6 +16,7 @@ Kind = Literal[
     "report_closed",
     "listing_suspended",
     "house_alert",
+    "enquiry_waiting",
 ]
 
 
