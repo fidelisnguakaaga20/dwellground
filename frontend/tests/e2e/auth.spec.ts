@@ -2149,6 +2149,53 @@ test("a signed-in renter asks for an email about new houses like their search an
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 });
 
+test("an open conversation shows new messages by itself and sends without reloading, like a chat app (decision 231)", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: a renter's open conversation; the owner answers while the page is open.
+  const id = "eeeeeeee-5555-4666-8777-888888888888";
+  const base = { id, property_id: "ffffffff-5555-4666-8777-888888888888", listing_label: null, counterpart: "Ada", role: "tenant", state: "open" };
+  const asked = { sequence: 1, author: "tenant", body: "Is the flat still free?", created_at: "2026-12-22T10:00:00Z" };
+  const answered = { sequence: 2, author: "owner", body: "Yes, it is free.", created_at: "2026-12-22T10:01:00Z" };
+  const sent = { sequence: 3, author: "tenant", body: "Can I see it on Friday?", created_at: "2026-12-22T10:02:00Z" };
+  let detail = { ...base, version: 1, message_count: 1, unread: 0, updated_at: asked.created_at, messages: [asked] };
+  let reads = 0;
+  await page.route(`**/api/v1/auth/enquiries/${id}`, (route) => { reads += 1; return route.fulfill({ json: detail }); });
+  await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ json: { csrf_token: "synthetic-token" } }));
+  await page.route(`**/api/v1/auth/enquiries/${id}/read`, (route) => route.fulfill({ json: { ...detail, unread: 0 } }));
+  let body: unknown = null;
+  await page.route(`**/api/v1/auth/enquiries/${id}/messages`, (route) => {
+    body = route.request().postDataJSON();
+    detail = { ...base, version: 3, message_count: 3, unread: 0, updated_at: sent.created_at, messages: [asked, answered, sent] };
+    return route.fulfill({ json: detail });
+  });
+  await page.goto(`/account/enquiries/${id}`);
+  const messages = page.getByRole("list", { name: "Messages" });
+  await expect(messages.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Check for new messages" })).toHaveCount(0);
+  // The owner answers; it appears without any tap.
+  detail = { ...base, version: 2, message_count: 2, unread: 1, updated_at: answered.created_at, messages: [asked, answered] };
+  await expect(messages.getByRole("listitem")).toHaveCount(2, { timeout: 12_000 });
+  await expect(messages.getByRole("listitem").nth(1)).toContainText("Ada:");
+  await expect(messages.getByRole("listitem").nth(1)).toContainText("Yes, it is free.");
+  await expect(page.getByRole("status").filter({ hasText: "New message from Ada." })).toHaveCount(1);
+  // Own messages sit on the right, the other person's on the left.
+  const mine = await messages.getByRole("listitem").nth(0).boundingBox();
+  const theirs = await messages.getByRole("listitem").nth(1).boundingBox();
+  expect(mine!.x).toBeGreaterThan(theirs!.x);
+  // The message box stays in view above the bottom menu, and sending clears it.
+  const box = page.getByRole("textbox", { name: "Your message" });
+  await expect(box).toBeInViewport();
+  await box.fill(sent.body);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(messages.getByRole("listitem")).toHaveCount(3);
+  await expect(box).toHaveValue("");
+  expect(body).toMatchObject({ expected_message_count: 2, body: sent.body });
+  expect(reads).toBeGreaterThan(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
+});
+
 test("the house page shows the owner's street answers, and a renter who viewed can say if they were right (SRS-A-004, decision 223)", async ({ page, context }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 375, height: 667 });

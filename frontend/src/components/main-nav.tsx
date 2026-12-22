@@ -47,10 +47,14 @@ function useWaiting(path: string) {
   useEffect(() => {
     const controller = new AbortController();
     const options = { credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: controller.signal } as const;
+    let member = true;
     const load = async () => {
+      // Decision 231: the number refreshes by itself while the page is visible; visitors
+      // who are not signed in are asked once only.
+      if (!member || document.visibilityState !== "visible") return;
       try {
         const asks = await fetch("/api/v1/auth/enquiries", options);
-        if (!asks.ok) { setCount(0); return; }
+        if (!asks.ok) { setCount(0); member = asks.status !== 401 && asks.status !== 403; return; }
         const visits = await fetch("/api/v1/auth/viewings", options);
         const unread = ((await asks.json()) as { unread?: number }).unread ?? 0;
         const waiting = visits.ok ? ((await visits.json()) as { needs_response?: number }).needs_response ?? 0 : 0;
@@ -59,8 +63,10 @@ function useWaiting(path: string) {
     };
     void load();
     const again = () => { void load(); };
+    const timer = window.setInterval(again, 30_000);
     window.addEventListener("focus", again);
-    return () => { controller.abort(); window.removeEventListener("focus", again); };
+    document.addEventListener("visibilitychange", again);
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
   }, [path]);
   return count;
 }

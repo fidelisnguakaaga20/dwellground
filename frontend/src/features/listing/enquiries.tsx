@@ -32,12 +32,17 @@ export function EnquiryList() {
     const controller = new AbortController();
     read<{ items: Summary[] }>("/api/v1/auth/enquiries", controller.signal).then(view => setItems(view.items)).catch((failure: Error) => { if (!controller.signal.aborted) setProblem(failure.message); });
     read<{ items: Reveal[] }>("/api/v1/auth/contact-reveals", controller.signal).then(view => setReveals(view.items)).catch(() => undefined);
-    return () => controller.abort();
+    // Decision 231: "new" markers refresh by themselves while the list is visible.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      read<{ items: Summary[] }>("/api/v1/auth/enquiries", controller.signal).then(view => setItems(view.items)).catch(() => undefined);
+    }, 15_000);
+    return () => { controller.abort(); window.clearInterval(timer); };
   }, []);
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Enquiries</h1>
-      <p className="mt-3 text-sm leading-relaxed text-stone-600">Questions between tenants and owners. Only the two people in an enquiry can read it. Notices appear here only; no email or text message is sent.</p>
+      <p className="mt-3 text-sm leading-relaxed text-stone-600">Questions between tenants and owners. Only the two people in an enquiry can read it. We also email you when a new message arrives, unless you turn that off under Notifications.</p>
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
       {!problem && items === null && <p role="status" className="mt-6">Loading enquiries…</p>}
       {items?.length === 0 && <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">You have no enquiries yet. <Link href="/listings" className="text-emerald-900 underline underline-offset-4">Browse rentals</Link></p>}
@@ -60,21 +65,56 @@ export function EnquiryList() {
   );
 }
 
+// Decision 231: an open conversation updates by itself, like a chat app. While the page is
+// visible it asks every few seconds whether anything changed; a hidden tab asks nothing.
+const LIVE_EVERY_MS = 5000;
+
 export function EnquiryThread({ enquiryId }: { enquiryId: string }) {
   const [item, setItem] = useState<Detail | null>(null);
   const [problem, setProblem] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [heard, setHeard] = useState("");
   const reference = useRef("");
+  const latest = useRef<Detail | null>(null);
+  const end = useRef<HTMLDivElement | null>(null);
   const show = useCallback(async (next: Detail) => {
+    // A slower answer that started before a newer one must not bring old messages back.
+    if (latest.current && next.version < latest.current.version) return;
+    const before = latest.current?.message_count ?? 0;
+    latest.current = next;
     setItem(next);
+    if (before > 0 && next.message_count > before && next.messages.at(-1)?.author !== next.role) setHeard(`New message from ${next.counterpart}.`);
     // Mark everything shown as read; a failure here only leaves the "new" marker.
-    if (next.unread > 0) setItem(await accountMutation<Detail>(`enquiries/${next.id}/read`, { seen: next.message_count }).catch(() => next));
+    if (next.unread > 0) {
+      const read = await accountMutation<Detail>(`enquiries/${next.id}/read`, { seen: next.message_count }).catch(() => next);
+      if (read.version >= (latest.current?.version ?? 0)) { latest.current = read; setItem(read); }
+    }
   }, []);
+  const count = item?.message_count ?? 0;
+  useEffect(() => { if (count > 0) end.current?.scrollIntoView({ block: "nearest" }); }, [count]);
   useEffect(() => {
-    const controller = new AbortController();
-    read<Detail>(`/api/v1/auth/enquiries/${encodeURIComponent(enquiryId)}`, controller.signal).then(show).catch((failure: Error) => { if (!controller.signal.aborted) setProblem(failure.message); });
-    return () => controller.abort();
+    let stopped = false;
+    let controller = new AbortController();
+    const url = `/api/v1/auth/enquiries/${encodeURIComponent(enquiryId)}`;
+    const load = async (first: boolean) => {
+      if (!first && (document.visibilityState !== "visible" || latest.current?.state === "closed")) return;
+      controller.abort();
+      controller = new AbortController();
+      try {
+        const next = await read<Detail>(url, controller.signal);
+        if (stopped || (!first && latest.current && next.version <= latest.current.version)) return;
+        await show(next);
+      } catch (failure) {
+        // A missed live check is retried on the next tick; only the first load reports.
+        if (first && !stopped && !controller.signal.aborted) setProblem(failure instanceof Error ? failure.message : "Please try again shortly.");
+      }
+    };
+    void load(true);
+    const timer = window.setInterval(() => { void load(false); }, LIVE_EVERY_MS);
+    const wake = () => { if (document.visibilityState === "visible") void load(false); };
+    document.addEventListener("visibilitychange", wake);
+    return () => { stopped = true; controller.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", wake); };
   }, [enquiryId, show]);
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -95,11 +135,6 @@ export function EnquiryThread({ enquiryId }: { enquiryId: string }) {
     catch (failure) { setProblem(failure instanceof Error ? failure.message : "Please try again shortly."); }
     finally { setBusy(false); }
   }
-  async function reload() {
-    setProblem("");
-    try { await show(await read<Detail>(`/api/v1/auth/enquiries/${encodeURIComponent(enquiryId)}`, new AbortController().signal)); }
-    catch (failure) { setProblem(failure instanceof Error ? failure.message : "Please try again shortly."); }
-  }
   return (
     <>
       <Link href="/account/enquiries" className="text-sm text-emerald-900 underline underline-offset-4">All enquiries</Link>
@@ -107,26 +142,30 @@ export function EnquiryThread({ enquiryId }: { enquiryId: string }) {
       {item && <>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">{title(item)}</h1>
         <p className="mt-2 text-sm text-stone-600">{item.state === "open" ? "Open" : "Closed"}{item.role === "tenant" && <> · <Link href={`/listings/${item.property_id}`} className="text-emerald-900 underline underline-offset-4">View rental</Link></>}</p>
-        <ol className="mt-6 space-y-3" aria-label="Messages">
-          {item.messages.map(message => (
-            <li key={message.sequence} className={`rounded-xl p-3 text-sm ${message.author === item.role ? "ml-8 bg-emerald-50" : "mr-8 bg-stone-100"}`}>
-              <p className="font-medium">{message.author === item.role ? "You" : item.counterpart}</p>
-              <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
-              <p className="mt-1 text-xs text-stone-600">{when(message.created_at)}</p>
-            </li>
-          ))}
+        <ol className="mt-6 flex flex-col gap-2" aria-label="Messages">
+          {item.messages.map(message => {
+            const mine = message.author === item.role;
+            return (
+              <li key={message.sequence} className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${mine ? "self-end rounded-br-sm bg-emerald-100" : "self-start rounded-bl-sm bg-stone-100"}`}>
+                <p className="sr-only">{mine ? "You" : item.counterpart}:</p>
+                <p className="whitespace-pre-wrap break-words">{message.body}</p>
+                <p className={`mt-1 text-xs text-stone-600 ${mine ? "text-right" : ""}`}>{when(message.created_at)}</p>
+              </li>
+            );
+          })}
         </ol>
+        <div ref={end} className="scroll-mb-40" />
+        <p role="status" className="sr-only">{heard}</p>
         {item.state === "open" ? <>
-          <form onSubmit={send} className="mt-6 space-y-2">
-            <label htmlFor="enquiry-reply" className="block text-sm font-medium">Reply</label>
-            <textarea id="enquiry-reply" value={text} onChange={event => { setText(event.target.value); reference.current = ""; }} maxLength={1000} rows={3} required className="block w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-            <p className="text-sm text-stone-600">Do not include phone numbers, emails or links.</p>
-            <div className="flex flex-wrap gap-3">
-              <button type="submit" disabled={busy || text.trim().length < 2} className="rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Send reply</button>
-              <button type="button" onClick={reload} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-2 text-sm">Check for new messages</button>
-              <button type="button" onClick={close} disabled={busy} className="rounded-lg border border-stone-300 px-4 py-2 text-sm">Close enquiry</button>
+          <form onSubmit={send} className="sticky bottom-[calc(3.5rem_+_1px_+_env(safe-area-inset-bottom))] z-10 -mx-5 mt-4 border-t border-stone-200 bg-white px-5 py-3 sm:-mx-8 sm:px-8">
+            <label htmlFor="enquiry-reply" className="sr-only">Your message</label>
+            <div className="flex items-end gap-2">
+              <textarea id="enquiry-reply" value={text} onChange={event => { setText(event.target.value); reference.current = ""; }} maxLength={1000} rows={2} required placeholder="Write a message" aria-describedby="enquiry-reply-hint" className="block min-w-0 flex-1 resize-none rounded-2xl border border-stone-300 px-3 py-2 text-sm" />
+              <button type="submit" disabled={busy || text.trim().length < 2} className="rounded-full bg-emerald-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Send</button>
             </div>
+            <p id="enquiry-reply-hint" className="mt-1 text-xs text-stone-600">New messages appear here by themselves. Do not include phone numbers, emails or links.</p>
           </form>
+          <button type="button" onClick={close} disabled={busy} className="mt-4 rounded-lg border border-stone-300 px-4 py-2 text-sm">Close enquiry</button>
         </> : <p role="status" className="mt-6 rounded-lg bg-stone-50 p-4 text-sm text-stone-600">This enquiry is closed. {item.role === "tenant" ? "You can start a new one from the rental page." : ""}</p>}
         <OutcomePanel context="enquiry" contextId={item.id} />
         <ReportForm subject="enquiry" subjectId={item.id} prompt={item.role === "tenant" ? "Report a problem with this owner" : `Report a problem with ${item.counterpart}`} />
