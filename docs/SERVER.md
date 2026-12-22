@@ -47,7 +47,7 @@ scp -i ~/.ssh/dwellground /tmp/dg.bundle ops@178.62.31.93:/tmp/dwellground.bundl
 ssh -i ~/.ssh/dwellground ops@178.62.31.93 'sudo install -m 644 -o dwellground -g dwellground /tmp/dwellground.bundle /srv/dwellground/dwellground.bundle && rm /tmp/dwellground.bundle'
 ```
 
-Then on the server as `dwellground`: `git pull --ff-only`; if Python or Node packages changed, reinstall them; if the website changed, `npx next build` in `frontend/`; if a migration was added, run `live_test.py setup` (it migrates and keeps keys); rerun `server_units.py --user dwellground`, copy the units into `/etc/systemd/system` as root and restart the services.
+Then on the server as `dwellground`: `git pull --ff-only`; if Python or Node packages changed, reinstall them; if the website changed, `npx next build` in `frontend/`; if a migration was added, run `live_test.py backup` **before pulling** (the backup locks every table the code knows, so new code fails on a table that does not exist yet; 22 December 2026), then pull, stop the API and run `live_test.py setup` (it migrates and keeps keys); rerun `server_units.py --user dwellground`, copy the units into `/etc/systemd/system` as root and restart the services.
 
 ## Stopping the public site at once
 
