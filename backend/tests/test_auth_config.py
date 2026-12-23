@@ -28,6 +28,6 @@ def test_secure_cookies_require_https_origins():
 def test_password_validation_does_not_echo_input():
     with pytest.raises(ValidationError) as failure:
         RegistrationInput(
-            full_name="Synthetic Person", email="person@example.com", password="hiddenmarker"
+            full_name="Synthetic Person", email="person@example.com", password="hidmark"
         )
-    assert "hiddenmarker" not in str(failure.value)
+    assert "hidmark" not in str(failure.value)
