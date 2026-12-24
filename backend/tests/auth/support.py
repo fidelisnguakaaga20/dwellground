@@ -333,8 +333,9 @@ class AuthEnvironment:
             auth_phone_confirm_ip_limit=1000,
             # This laptop's PostgreSQL sometimes needs several seconds to start a new
             # backend (checkpoint sync stalls, Windows error 487 retries; decision 172).
-            # The application default stays 3 seconds; tests may set their own.
-            database_timeout_seconds=15,
+            # The application default stays 3 seconds; tests may set their own. Stalls
+            # past 15 seconds stopped full release checks three times (decision 233).
+            database_timeout_seconds=30,
             # Tests rely on reads re-checking what they show; a background task would
             # race with the per-test cleanup (decision 177).
             public_index_refresh_seconds=0,
@@ -347,7 +348,7 @@ class AuthEnvironment:
         settings = self.settings(**overrides)
         application = create_app(settings)
         origin = settings.auth_allowed_origins[0]
-        async with LifespanManager(application, startup_timeout=30):
+        async with LifespanManager(application, startup_timeout=30, shutdown_timeout=30):
             async with AsyncClient(
                 transport=ASGITransport(app=application, client=("127.0.0.1", 43210)),
                 base_url=origin,
