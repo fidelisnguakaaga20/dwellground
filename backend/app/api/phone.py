@@ -24,7 +24,8 @@ from app.services.google_sign_in import confirm_identity
 router = APIRouter(prefix="/auth/phone-verification", tags=["phone verification"])
 INVALID_CODE = "This code is invalid or unavailable. Request a new code if needed."
 # Same words whether or not a code went out, so the page never reveals who owns a number.
-REQUEST_MESSAGE = "If this number can be used, we have texted it a code. It can take a minute."
+REQUEST_MESSAGE = "If eligible, a code has been placed in the local SMS test mailbox."
+SENT_MESSAGE = "If this number can be used, we have texted it a code. It can take a minute."
 
 
 def require_account(context):
@@ -149,7 +150,9 @@ async def request_code(payload: PhoneRequestInput, request: Request) -> MessageR
             )
             await database.flush()
             await request.app.state.sms_mailbox.deliver_code(payload.phone, code, str(identity))
-    return MessageResponse(message=REQUEST_MESSAGE)
+    # Real texts go to real numbers only; made-up test numbers still use the local mailbox.
+    texted = settings.sms_enabled and not is_test_phone(payload.phone)
+    return MessageResponse(message=SENT_MESSAGE if texted else REQUEST_MESSAGE)
 
 
 @router.post("/confirm", response_model=MessageResponse)

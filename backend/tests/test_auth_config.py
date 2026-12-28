@@ -31,3 +31,12 @@ def test_password_validation_does_not_echo_input():
             full_name="Synthetic Person", email="person@example.com", password="hidmark"
         )
     assert "hidmark" not in str(failure.value)
+
+
+def test_reset_message_says_emailed_only_when_real_email_is_on():
+    from types import SimpleNamespace
+
+    from app.api.recovery import request_message
+
+    assert "we have emailed a link" in request_message(SimpleNamespace(smtp_enabled=True))
+    assert "local test mailbox" in request_message(SimpleNamespace(smtp_enabled=False))

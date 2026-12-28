@@ -21,9 +21,13 @@ from app.services.challenges import consume_candidate, eligible_user, issue_chal
 
 router = APIRouter(prefix="/auth", tags=["account recovery"])
 # Same words whether or not the account exists, so the page never reveals who has one.
-REQUEST_MESSAGE = (
-    "If this account can be recovered, we have emailed a link. Check your spam folder too."
-)
+REQUEST_MESSAGE = "If this account is eligible, a link has been placed in the local test mailbox."
+SENT_MESSAGE = "If this account is eligible, we have emailed a link. Check your spam folder too."
+
+
+def request_message(settings) -> str:
+    """Real email in use: say it was emailed; local testing: point to the test mailbox."""
+    return SENT_MESSAGE if settings.smtp_enabled else REQUEST_MESSAGE
 
 
 async def request_challenge(payload: EmailInput, request: Request, purpose: str) -> MessageResponse:
@@ -51,7 +55,7 @@ async def request_challenge(payload: EmailInput, request: Request, purpose: str)
     # Equal minimum duration for ordinary eligible/unknown/inactive request paths.
     # No claim of perfect timing indistinguishability under resource contention.
     await sleep(max(0, 0.3 - (monotonic() - started)))
-    return MessageResponse(message=REQUEST_MESSAGE)
+    return MessageResponse(message=request_message(request.app.state.settings))
 
 
 @router.post("/email-verification/request", response_model=MessageResponse, status_code=202)

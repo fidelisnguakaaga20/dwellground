@@ -473,7 +473,8 @@ async def test_a_nigerian_number_is_texted_through_termii_and_verified(auth_env,
     async with auth_env.client(**TERMII) as client:
         await account(client, auth_env)
         assert (await status(client)).json()["sms_available"] is True
-        assert (await request_code(client, "0803 123 4567")).status_code == 202
+        requested = await request_code(client, "0803 123 4567")
+        assert requested.status_code == 202 and "texted it a code" in requested.text
         [(phone, code)] = sent
         assert phone == "+2348031234567"
         assert (await confirm(client, code)).status_code == 200
