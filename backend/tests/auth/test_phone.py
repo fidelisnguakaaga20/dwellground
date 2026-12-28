@@ -93,6 +93,7 @@ async def test_initial_verification_normalizes_phone_stores_keyed_code_and_expos
             "expires_at": None,
             "attempts_remaining": 0,
             "sms_available": False,
+            "confirm_needed": False,
         }
         assert "no-store" in own.headers["cache-control"] and code not in own.text
         assert (await confirm(client, code)).status_code == 400
