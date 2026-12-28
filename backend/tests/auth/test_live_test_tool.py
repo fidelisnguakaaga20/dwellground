@@ -238,6 +238,9 @@ def test_real_texts_turn_on_only_with_a_key_file_and_sender(tmp_path, monkeypatc
     key_file = tmp_path / "termii-api-key"
     monkeypatch.setattr(script, "problems", lambda path: [])
     assert script.sms("on", "DWELLGRND", env, key_file) == 1  # no key yet
+    key_file.write_text("tlv_synthetic_key_0123456789abcdef" * 2, encoding="utf-8")
+    assert script.sms("on", "DWELLGRND", env, key_file) == 1  # pasted twice
+    assert "DWELLGROUND_TERMII_API_KEY" not in script.env_values(env.read_text())
     key_file.write_text("tlv_synthetic_key_0123456789abcdef" + chr(10), encoding="utf-8")
     assert script.sms("on", None, env, key_file) == 1  # no sender
     assert script.sms("on", "DWELLGRND", env, key_file) == 0

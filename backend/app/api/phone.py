@@ -19,11 +19,14 @@ from app.services.auth import (
     session_factory,
     source_address,
 )
-from app.services.google_sign_in import confirm_identity
+from app.services.google_sign_in import CONFIRMATION_LIFETIME, confirm_identity
 
 router = APIRouter(prefix="/auth/phone-verification", tags=["phone verification"])
 INVALID_CODE = "This code is invalid or unavailable. Request a new code if needed."
 REQUEST_MESSAGE = "If eligible, a code has been placed in the local SMS test mailbox."
+# Decision 234: a sign-in this recent already proved it is the person, so adding a first
+# phone number does not ask again. Older sessions confirm with the password or Google.
+FRESH_SIGN_IN = timedelta(minutes=15)
 
 
 def require_account(context):
@@ -41,6 +44,17 @@ def otp_key(request: Request) -> str:
     if key is None:
         raise HTTPException(503, "The phone verification service is temporarily unavailable.")
     return key.get_secret_value()
+
+
+def signed_in_recently(context) -> bool:
+    return context.record.created_at > datetime.now(UTC) - FRESH_SIGN_IN
+
+
+def confirm_needed(context) -> bool:
+    """Whether a request now would ask for the password or a Google confirmation."""
+    confirmed = context.record.google_confirmed_at
+    fresh_google = confirmed is not None and confirmed > datetime.now(UTC) - CONFIRMATION_LIFETIME
+    return not signed_in_recently(context) and not fresh_google
 
 
 def live_challenge(challenge, context) -> bool:
@@ -68,6 +82,7 @@ async def status(request: Request) -> PhoneStatus:
             expires_at=challenge.expires_at if pending else None,
             attempts_remaining=5 - challenge.attempts if pending else 0,
             sms_available=request.app.state.settings.sms_enabled,
+            confirm_needed=confirm_needed(context),
         )
 
 
@@ -105,7 +120,9 @@ async def request_code(payload: PhoneRequestInput, request: Request) -> MessageR
         user = require_account(context)
         if user.id != user_id or user.email_verified_at is None:
             raise HTTPException(403, "Verify your email before verifying a phone number.")
-        await confirm_identity(request, context, payload.password, status=401)
+        # A typed password is always checked; without one, a recent sign-in is enough.
+        if payload.password is not None or not signed_in_recently(context):
+            await confirm_identity(request, context, payload.password, status=401)
         if user.verified_phone is not None:
             raise HTTPException(
                 409, "Your phone is already verified. Replacement is not available yet."

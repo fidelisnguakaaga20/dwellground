@@ -283,6 +283,13 @@ def sms(state, sender=None, path=ENV, key_file=TERMII_KEY):
         if not re.fullmatch(r"[A-Za-z0-9_.\-]{20,300}", key):
             print(f"Real texts were not turned on: no usable key in {key_file.name}.")
             return 1
+        half = len(key) // 2
+        if len(key) % 2 == 0 and key[:half] == key[half:]:
+            # 28 December 2026: a key pasted twice looked right at both ends but Termii refused it.
+            print(
+                f"Real texts were not turned on: the key in {key_file.name} was pasted twice."
+            )
+            return 1
         if not sender or not re.fullmatch(r"[A-Za-z0-9 -]{3,11}", sender):
             print("Real texts were not turned on: give the 3-11 character sender name.")
             return 1

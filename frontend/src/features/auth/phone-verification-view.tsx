@@ -13,6 +13,7 @@ type PhoneStatus = {
   expires_at: string | null;
   attempts_remaining: number;
   sms_available?: boolean;
+  confirm_needed?: boolean;
 };
 
 const inputStyle = "mt-2 w-full rounded-lg border border-stone-300 px-3 py-3 text-base focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
@@ -101,8 +102,15 @@ export function PhoneVerificationView() {
             </form>
           )}
           <form onSubmit={(event) => void submit(event, false)} className="mt-6 space-y-4 border-t border-stone-200 pt-6" aria-busy={busy}>
+            {status.confirm_needed !== false && (
+              // Decision 234: asked only when the sign-in is not recent, and before anything else.
+              <div className="space-y-3 rounded-lg bg-amber-50 p-4">
+                <p className="font-medium">First, confirm it’s you</p>
+                <p className="text-sm text-stone-700">You signed in a while ago. For your safety, confirm it’s you, then request your code.</p>
+                <PasswordOrGoogle id="phone-password" goal="phone" name="password" disabled={busy} className={inputStyle} />
+              </div>
+            )}
             <label className="block text-sm font-medium">Phone number<input name="phone" type="tel" autoComplete="off" placeholder={status.sms_available ? "0803 123 4567" : "+447700900123"} defaultValue={status.pending_phone ?? ""} required maxLength={40} aria-describedby="phone-help" disabled={busy} className={inputStyle} /></label>
-            <PasswordOrGoogle id="phone-password" goal="phone" name="password" disabled={busy} className={inputStyle} />
             <p className="text-xs text-stone-600">Requesting another code replaces the earlier code. Wait at least 60 seconds between requests.</p>
             <button type="submit" disabled={busy} className={buttonStyle}>{busy ? "Please wait…" : status.pending_phone ? "Request another code" : "Request code"}</button>
           </form>

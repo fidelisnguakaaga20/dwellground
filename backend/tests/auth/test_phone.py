@@ -4,11 +4,11 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.phone_security import phone_code_digest
-from app.models.auth import AuthAuditLog, PhoneChallenge, User
+from app.models.auth import AuthAuditLog, AuthSession, PhoneChallenge, User
 from tests.auth.support import PASSWORD, csrf, login, migrate, post, register
 from tests.auth.test_recovery import latest_token
 
@@ -248,6 +248,28 @@ async def test_anonymous_requests_and_unverified_email_are_denied(auth_env, path
         assert (await login(client, registration)).status_code == 200
         assert (await post(client, f"phone-verification/{path}", payload)).status_code == 403
         assert sms(auth_env) == []
+
+
+async def test_recent_sign_in_needs_no_password_but_an_older_one_does(auth_env):
+    # Decision 234: a sign-in within 15 minutes already proved it is the person.
+    async with auth_env.client() as client:
+        await account(client, auth_env)
+        assert (await status(client)).json()["confirm_needed"] is False
+        async with auth_env.engine.begin() as connection:
+            await connection.execute(
+                update(AuthSession).values(created_at=datetime.now(UTC) - timedelta(minutes=16))
+            )
+        assert (await status(client)).json()["confirm_needed"] is True
+        refused = await post(client, "phone-verification/request", {"phone": PHONE})
+        assert refused.status_code == 401 and "confirm it's you" in refused.text
+        assert sms(auth_env) == []
+        assert (await request_code(client)).status_code == 202
+        assert len(sms(auth_env)) == 1
+        async with auth_env.engine.begin() as connection:
+            await connection.execute(update(AuthSession).values(created_at=datetime.now(UTC)))
+            await connection.execute(delete(PhoneChallenge))
+        fresh = await post(client, "phone-verification/request", {"phone": PHONE})
+        assert fresh.status_code == 202 and len(sms(auth_env)) == 2
 
 
 async def test_request_requires_current_password_and_does_not_change_existing_flags(auth_env):

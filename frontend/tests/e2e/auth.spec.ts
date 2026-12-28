@@ -1535,7 +1535,7 @@ async function localPhoneCode(phone: string) {
   return matches[matches.length - 1].code;
 }
 
-test("phone verification requires password, persists failed attempts, and updates only the own account", async ({ page, context }) => {
+test("phone verification asks nothing extra right after sign-in, persists failed attempts, and updates only the own account (decision 234)", async ({ page, context }) => {
   const email = `browser-phone-${Date.now()}@example.com`;
   const phone = "+447700900789";
   await createViaApi(context.request, email, "Synthetic Phone Resident");
@@ -1544,16 +1544,14 @@ test("phone verification requires password, persists failed attempts, and update
   await expect(page.getByRole("status")).toContainText("Email verified");
   await signIn(page, email);
   await page.getByRole("link", { name: "Verify your phone", exact: true }).click();
+  // Signed in just now: no password, Google button or "confirm it's you" step.
+  await expect(page.getByLabel("Phone number", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Current password")).toHaveCount(0);
+  await expect(page.getByText("First, confirm it’s you")).toHaveCount(0);
   await page.getByLabel("Phone number", { exact: true }).fill("+2348012345678");
-  await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Request code", exact: true }).click();
   await expect(page.locator("main").getByRole("alert")).toContainText("Text-message checks are not open yet");
   await page.getByLabel("Phone number", { exact: true }).fill(phone);
-  await page.getByLabel("Current password").fill("Incorrect synthetic passphrase");
-  await page.getByRole("button", { name: "Request code", exact: true }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("current password is incorrect");
-  await page.getByLabel("Phone number", { exact: true }).fill(phone);
-  await page.getByLabel("Current password").fill(password);
   await page.getByRole("button", { name: "Request code", exact: true }).click();
   await expect(page.getByLabel("Verification code")).toBeVisible();
   const code = await localPhoneCode(phone);

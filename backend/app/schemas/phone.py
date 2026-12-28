@@ -43,3 +43,5 @@ class PhoneStatus(BaseModel):
     attempts_remaining: int
     # Decision 213: whether real Nigerian numbers can get a text now.
     sms_available: bool = False
+    # Decision 234: whether requesting a code will ask the person to confirm it is them.
+    confirm_needed: bool = True
