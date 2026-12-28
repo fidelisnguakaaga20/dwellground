@@ -233,11 +233,12 @@ async def finish(request: Request, attempt, claims) -> RedirectResponse:
             )
             database.add(AuthAuditLog(user_id=context.user.id, action="google_linked"))
             return leave(page, "linked")
-        # Confirmation: the same linked Google account, signed in again just now.
+        # Confirmation: this browser just completed a Google sign-in (state cookie, PKCE and
+        # nonce) for the same linked account. Decision 235: an older Google sign-in time is
+        # accepted, because Google rarely asks a signed-in browser again and refusing it made
+        # the button unusable.
         if owner is None or owner.user_id != context.user.id:
             return leave(page, "different")
-        if claims.auth_time is None or claims.auth_time < attempt.created_at - google.CLOCK_SKEW:
-            return leave(page, "stale")
         context.record.google_confirmed_at = datetime.now(UTC)
         return leave(page, "confirmed")
 

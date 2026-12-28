@@ -1,7 +1,5 @@
 "use client";
 
-import { passwordField, PasswordOrGoogle, useGoogleStatus } from "@/features/auth/google";
-
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -13,7 +11,6 @@ type PhoneStatus = {
   expires_at: string | null;
   attempts_remaining: number;
   sms_available?: boolean;
-  confirm_needed?: boolean;
 };
 
 const inputStyle = "mt-2 w-full rounded-lg border border-stone-300 px-3 py-3 text-base focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20 disabled:opacity-60";
@@ -31,7 +28,6 @@ export function PhoneVerificationView() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const google = useGoogleStatus();
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -62,8 +58,6 @@ export function PhoneVerificationView() {
     };
   }, [load]);
 
-  const googleOnly = google?.has_password === false;
-
   async function submit(event: FormEvent<HTMLFormElement>, confirm: boolean) {
     event.preventDefault();
     if (busy) return;
@@ -73,7 +67,7 @@ export function PhoneVerificationView() {
     setError("");
     setMessage("");
     try {
-      const payload = confirm ? { code: String(data.get("code") ?? "") } : { phone: String(data.get("phone") ?? ""), ...passwordField(String(data.get("password") ?? "")) };
+      const payload = confirm ? { code: String(data.get("code") ?? "") } : { phone: String(data.get("phone") ?? "") };
       const result = await accountMutation<{ message: string }>(`phone-verification/${confirm ? "confirm" : "request"}`, payload);
       setMessage(result.message);
     } catch (failure) {
@@ -105,20 +99,9 @@ export function PhoneVerificationView() {
             </form>
           )}
           <form onSubmit={(event) => void submit(event, false)} className="mt-6 space-y-4 border-t border-stone-200 pt-6" aria-busy={busy}>
-            {status.confirm_needed !== false && (
-              // Decision 234: asked only when the sign-in is not recent, and before anything else.
-              <div className="space-y-3 rounded-lg bg-amber-50 p-4">
-                <p className="font-medium">First, confirm it’s you</p>
-                <p className="text-sm text-stone-700">{googleOnly ? "You signed in a while ago. For your safety, tap the button to confirm it’s you. Then you can type your number." : "You signed in a while ago. For your safety, confirm it’s you, then request your code."}</p>
-                <PasswordOrGoogle id="phone-password" goal="phone" name="password" disabled={busy} className={inputStyle} />
-              </div>
-            )}
-            {/* A Google-only account has nothing to type until Google confirms it (decision 234). */}
-            {!(googleOnly && status.confirm_needed !== false) && <>
             <label className="block text-sm font-medium">Phone number<input name="phone" type="tel" autoComplete="off" placeholder={status.sms_available ? "0803 123 4567" : "+447700900123"} defaultValue={status.pending_phone ?? ""} required maxLength={40} aria-describedby="phone-help" disabled={busy} className={inputStyle} /></label>
             <p className="text-xs text-stone-600">Requesting another code replaces the earlier code. Wait at least 60 seconds between requests.</p>
             <button type="submit" disabled={busy} className={buttonStyle}>{busy ? "Please wait…" : status.pending_phone ? "Request another code" : "Request code"}</button>
-            </>}
           </form>
         </>
       )}

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.core.phone_security import phone_code_digest
@@ -93,7 +93,6 @@ async def test_initial_verification_normalizes_phone_stores_keyed_code_and_expos
             "expires_at": None,
             "attempts_remaining": 0,
             "sms_available": False,
-            "confirm_needed": False,
         }
         assert "no-store" in own.headers["cache-control"] and code not in own.text
         assert (await confirm(client, code)).status_code == 400
@@ -251,26 +250,18 @@ async def test_anonymous_requests_and_unverified_email_are_denied(auth_env, path
         assert sms(auth_env) == []
 
 
-async def test_recent_sign_in_needs_no_password_but_an_older_one_does(auth_env):
-    # Decision 234: a sign-in within 15 minutes already proved it is the person.
+async def test_a_code_needs_no_password_even_hours_after_sign_in(auth_env):
+    # Decision 235: the signed-in session plus the texted code is enough.
     async with auth_env.client() as client:
         await account(client, auth_env)
-        assert (await status(client)).json()["confirm_needed"] is False
         async with auth_env.engine.begin() as connection:
             await connection.execute(
-                update(AuthSession).values(created_at=datetime.now(UTC) - timedelta(minutes=16))
+                update(AuthSession).values(created_at=datetime.now(UTC) - timedelta(hours=3))
             )
-        assert (await status(client)).json()["confirm_needed"] is True
-        refused = await post(client, "phone-verification/request", {"phone": PHONE})
-        assert refused.status_code == 401 and "confirm it's you" in refused.text
-        assert sms(auth_env) == []
-        assert (await request_code(client)).status_code == 202
-        assert len(sms(auth_env)) == 1
-        async with auth_env.engine.begin() as connection:
-            await connection.execute(update(AuthSession).values(created_at=datetime.now(UTC)))
-            await connection.execute(delete(PhoneChallenge))
-        fresh = await post(client, "phone-verification/request", {"phone": PHONE})
-        assert fresh.status_code == 202 and len(sms(auth_env)) == 2
+        response = await post(client, "phone-verification/request", {"phone": PHONE})
+        assert response.status_code == 202 and len(sms(auth_env)) == 1
+        assert (await confirm(client, sms(auth_env)[-1]["code"])).status_code == 200
+        assert (await client.get("/api/v1/auth/me")).json()["phone_verified"] is True
 
 
 async def test_request_requires_current_password_and_does_not_change_existing_flags(auth_env):

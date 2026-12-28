@@ -86,11 +86,11 @@ def authorization_url(
         "code_challenge": challenge(verifier),
         "code_challenge_method": "S256",
     }
+    # Decision 235: Google shows its account chooser. For "confirm", max_age asks Google to
+    # sign the person in again, but Google often skips that for a browser already signed in.
+    query["prompt"] = "select_account"
     if purpose == "confirm":
-        # Ask Google to sign the person in again now; auth_time proves it happened.
         query["max_age"] = "0"
-    else:
-        query["prompt"] = "select_account"
     return settings.google_authorization_endpoint + "?" + urlencode(query)
 
 

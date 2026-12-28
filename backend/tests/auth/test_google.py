@@ -297,14 +297,12 @@ async def test_fresh_google_confirmation_allows_one_protected_action(auth_env, f
         assert refused.status_code == 400
         assert "confirm it's you with Google" in refused.json()["detail"]
         started = await begin(client, "confirm", "landlord")
-        assert google_query(started)["max_age"] == "0"
-        # An old Google sign-in does not count as confirming now.
-        stale = await come_back(
-            client, fake, started, code="code-2", auth_time=int(time.time()) - 3600
-        )
-        assert landed(stale) == (303, "/account/landlord?google=stale")
+        query = google_query(started)
+        assert query["max_age"] == "0" and query["prompt"] == "select_account"
+        # Decision 235: Google rarely asks a signed-in browser again, so an older Google
+        # sign-in time still confirms once this browser completes the round trip.
         confirmed = await come_back(
-            client, fake, await begin(client, "confirm", "landlord"), code="code-3"
+            client, fake, started, code="code-2", auth_time=int(time.time()) - 3600
         )
         assert landed(confirmed) == (303, "/account/landlord?google=confirmed")
         exported = await post(client, "privacy/export", {})

@@ -1535,7 +1535,7 @@ async function localPhoneCode(phone: string) {
   return matches[matches.length - 1].code;
 }
 
-test("phone verification asks nothing extra right after sign-in, persists failed attempts, and updates only the own account (decision 234)", async ({ page, context }) => {
+test("phone verification needs only the number and the texted code, persists failed attempts, and updates only the own account (decision 235)", async ({ page, context }) => {
   const email = `browser-phone-${Date.now()}@example.com`;
   const phone = "+447700900789";
   await createViaApi(context.request, email, "Synthetic Phone Resident");
@@ -1544,7 +1544,7 @@ test("phone verification asks nothing extra right after sign-in, persists failed
   await expect(page.getByRole("status")).toContainText("Email verified");
   await signIn(page, email);
   await page.getByRole("link", { name: "Verify your phone", exact: true }).click();
-  // Signed in just now: no password, Google button or "confirm it's you" step.
+  // No password, Google button or "confirm it's you" step (decision 235).
   await expect(page.getByLabel("Phone number", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Current password")).toHaveCount(0);
   await expect(page.getByText("First, confirm it’s you")).toHaveCount(0);
