@@ -23,7 +23,8 @@ from app.services.google_sign_in import confirm_identity
 
 router = APIRouter(prefix="/auth/phone-verification", tags=["phone verification"])
 INVALID_CODE = "This code is invalid or unavailable. Request a new code if needed."
-REQUEST_MESSAGE = "If eligible, a code has been placed in the local SMS test mailbox."
+# Same words whether or not a code went out, so the page never reveals who owns a number.
+REQUEST_MESSAGE = "If this number can be used, we have texted it a code. It can take a minute."
 
 
 def require_account(context):

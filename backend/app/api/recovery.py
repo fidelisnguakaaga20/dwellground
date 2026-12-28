@@ -20,7 +20,10 @@ from app.services.auth import (
 from app.services.challenges import consume_candidate, eligible_user, issue_challenge
 
 router = APIRouter(prefix="/auth", tags=["account recovery"])
-REQUEST_MESSAGE = "If this account is eligible, a link has been placed in the local test mailbox."
+# Same words whether or not the account exists, so the page never reveals who has one.
+REQUEST_MESSAGE = (
+    "If this account can be recovered, we have emailed a link. Check your spam folder too."
+)
 
 
 async def request_challenge(payload: EmailInput, request: Request, purpose: str) -> MessageResponse:
