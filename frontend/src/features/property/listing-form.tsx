@@ -342,6 +342,10 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
     return sectionsWithProblems.has(section);
   });
   const photosBad = showAll && check("photos") === false;
+  // Decision 240: one line at the top says how far along the owner is and jumps to the next part.
+  const parts: [string, string, boolean | null][] = [["house", "The house", check("property_details")], ["area", "Area", check("area", "coverage")], ["rent", "Rent and charges", check("costs")], ["photos", "Photos", check("photos")], ["amenities", "What the house has", check("amenities")]];
+  const partsDone = parts.filter((part) => part[2] === true).length;
+  const nextPart = parts.find((part) => part[2] !== true);
 
   return <>
     <header className="rounded-xl bg-gradient-to-br from-orange-800 via-orange-700 to-amber-700 px-4 py-3 text-white">
@@ -356,6 +360,10 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
         <button type="button" disabled={busy} onClick={() => void manage("unpublish")} className="rounded-lg border border-stone-300 bg-white px-3 py-2 font-medium disabled:opacity-50">Take it off DWELLGROUND</button>
       </div>
       {status.published && <Link href={`/listings/${id}`} className="mt-2 inline-block text-emerald-900 underline">See it as renters do</Link>}
+    </section>}
+    {status && !removed && !(listed && status.published) && <section aria-label="Your progress" data-testid="listing-progress" className="mt-3 rounded-xl border border-stone-200 bg-white p-3 text-sm">
+      <p><span className="font-semibold">{partsDone} of {parts.length} parts done</span>{nextPart ? <> · Next: <a href={`#${nextPart[0]}`} className="font-medium text-orange-800 underline">{nextPart[1]}</a></> : " · Tap the button at the bottom to list it."}</p>
+      <progress value={partsDone} max={parts.length} aria-label="Parts done" className="mt-2 block h-2 w-full accent-orange-700" />
     </section>}
     {removed && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-950">DWELLGROUND removed this listing. Contact support if you think this is a mistake.</p>}
 

@@ -1877,6 +1877,10 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   await page.getByRole("button", { name: "Start listing my house", exact: true }).click();
   await expect(page).toHaveURL(/\/list$/);
   const propertyId = new URL(page.url()).pathname.split("/").at(-2)!;
+  // Decision 240: progress at the top, with a jump to the next unfinished part.
+  const progress = page.getByRole("region", { name: "Your progress" });
+  await expect(progress).toContainText("0 of 5 parts done");
+  await expect(progress.getByRole("link", { name: "The house", exact: true })).toHaveAttribute("href", "#house");
 
   await page.getByRole("group", { name: "Type", exact: true }).getByText("Flat", { exact: true }).click();
   await page.getByLabel("Bedrooms", { exact: true }).fill("2");
@@ -2197,9 +2201,13 @@ test("an open conversation shows new messages by itself and sends without reload
     detail = { ...base, version: 3, message_count: 3, unread: 0, updated_at: sent.created_at, messages: [asked, answered, sent] };
     return route.fulfill({ json: detail });
   });
+  await page.route(`**/api/v1/auth/outcomes/enquiry/${id}`, (route) => route.fulfill({ json: { id: null, property_id: base.property_id, role: "tenant", label: "not_reported", i_reported: false, locked: false, version: 0 } }));
   await page.goto(`/account/enquiries/${id}`);
   const messages = page.getByRole("list", { name: "Messages" });
   await expect(messages.getByRole("listitem")).toHaveCount(1);
+  // Decision 240: "Did you agree a rental?" waits until the owner has replied.
+  const rental = page.getByRole("heading", { name: "Did you agree a rental?" });
+  await expect(rental).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Check for new messages" })).toHaveCount(0);
   // The owner answers; it appears without any tap.
   detail = { ...base, version: 2, message_count: 2, unread: 1, updated_at: answered.created_at, messages: [asked, answered] };
@@ -2207,6 +2215,7 @@ test("an open conversation shows new messages by itself and sends without reload
   await expect(messages.getByRole("listitem").nth(1)).toContainText("Ada:");
   await expect(messages.getByRole("listitem").nth(1)).toContainText("Yes, it is free.");
   await expect(page.getByRole("status").filter({ hasText: "New message from Ada." })).toHaveCount(1);
+  await expect(rental).toBeVisible();
   // Own messages sit on the right, the other person's on the left.
   const mine = await messages.getByRole("listitem").nth(0).boundingBox();
   const theirs = await messages.getByRole("listitem").nth(1).boundingBox();

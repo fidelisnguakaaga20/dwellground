@@ -125,7 +125,9 @@ export function ListingReport({ listingId }: { listingId: string }) {
   return allowed ? <ReportForm subject="listing" subjectId={listingId} prompt="Report a problem with this listing" /> : null;
 }
 
-export function OutcomePanel({ context, contextId }: { context: "enquiry" | "viewing"; contextId: string }) {
+// Decision 240: the question waits until it makes sense (the owner replied, or the viewing is
+// confirmed), unless a rental has already been reported in this conversation.
+export function OutcomePanel({ context, contextId, ready = true }: { context: "enquiry" | "viewing"; contextId: string; ready?: boolean }) {
   const [item, setItem] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -141,7 +143,7 @@ export function OutcomePanel({ context, contextId }: { context: "enquiry" | "vie
     catch (failure) { setProblem(message(failure)); }
     finally { setBusy(false); }
   }
-  if (!item) return null;
+  if (!item || (!ready && item.label === "not_reported")) return null;
   return (
     <section aria-labelledby="outcome-heading" className="mt-6 rounded-xl border border-stone-200 p-4 text-sm">
       <h2 id="outcome-heading" className="font-semibold">Did you agree a rental?</h2>

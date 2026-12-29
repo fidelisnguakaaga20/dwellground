@@ -206,7 +206,7 @@ export function ViewingPage({ viewingId }: { viewingId: string }) {
         </section>
         <FeedbackPanel key={item.version} viewingId={item.id} />
         {item.role === "tenant" && <StreetCheckPanel key={`street-${item.version}`} viewingId={item.id} />}
-        <OutcomePanel context="viewing" contextId={item.id} />
+        <OutcomePanel context="viewing" contextId={item.id} ready={item.events.some(event => event.action === "confirm")} />
         <ReportForm subject="viewing" subjectId={item.id} prompt={item.role === "tenant" ? "Report a problem with this owner or viewing" : `Report a problem with ${item.counterpart} or this viewing`} />
         <button type="button" onClick={() => void reload()} disabled={busy} className={`mt-6 ${button}`}>Check for changes</button>
       </>}
