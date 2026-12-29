@@ -23,6 +23,7 @@ Last updated: 8 December 2026 (Africa/Lagos).
 - Decision 227: `live_test.py google on CLIENT_ID|off` switches Google sign-in on the server (secret from a private file, never printed). Google sign-in was already live since 1 December (suggested in error); the switch is for changes or turning it off. Verified: 15 live-test tool cases, Ruff (21 December 2026).
 - Decision 242: one-tap rent and bedroom buttons on Rentals, quick questions on a house, and a WhatsApp share button for owners.
 - Decision 243: "Usually replies within a day" label on a house page, and notices to renters when a saved house is rented, taken off or changes rent (migration 0052, notice kinds only).
+- Decision 244: "About the house" optional on the listing form; the required street box now asks for a street name or nearby landmark.
 - Decision 241 (SRS-A-006): "Remember me" ticked by default, with "Untick on a shared phone or computer." below it.
 - Decision 240: "Did you agree a rental?" waits for the owner's reply or a confirmed viewing; the listing form shows "N of 5 parts done · Next" at the top.
 - Decision 239: phone walk-through fixes: "Not fenced" wording, the price bar no longer covers the viewing button, "message" instead of "enquiry".

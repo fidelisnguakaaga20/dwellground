@@ -67,9 +67,9 @@ function findProblems(house: HouseValues, costs: CostValues, details: Details, a
   count("house-bathrooms", house.bathrooms, "bathrooms");
   if (!house.furnishing) add("house-furnishing", "house", "Choose one.");
   const noContacts = "Remove phone numbers, emails and links. Renters reach you in the app.";
-  if (!house.description.trim()) add("house-description", "house", "Say a little about the house.");
-  else if (CONTACT.test(house.description)) add("house-description", "house", noContacts);
-  if (!house.area_description.trim()) add("house-area", "house", "Say a little about the street.");
+  // Decision 244: the house description is optional; the street stays required.
+  if (CONTACT.test(house.description)) add("house-description", "house", noContacts);
+  if (!house.area_description.trim()) add("house-area", "house", "Enter the street name or a nearby landmark.");
   else if (CONTACT.test(house.area_description)) add("house-area", "house", noContacts);
   if (!house.private_address.trim()) add("house-address", "house", "Enter the exact address.");
   if (!areaOk) add("area-choice", "area", "Tap the area the house is in.");
@@ -384,9 +384,9 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
             <div><label htmlFor="house-bathrooms" className="block font-medium">Bathrooms</label><input id="house-bathrooms" type="number" inputMode="numeric" min={0} max={50} value={house.bathrooms} onChange={(event) => setH("bathrooms")(event.target.value)} className={box("house-bathrooms")} {...described("house-bathrooms")} />{note("house-bathrooms")}</div>
           </div>
           <Choice name="furnishing" legend="Furnishing" options={FURNISHING} value={house.furnishing} onChange={setH("furnishing")} field="house-furnishing" error={shown.get("house-furnishing")} />
-          <div><label htmlFor="house-description" className="block font-medium">About the house</label><textarea id="house-description" rows={3} maxLength={2000} value={house.description} onChange={(event) => setH("description")(event.target.value)} placeholder="For example: newly painted, tiled floors, prepaid meter" className={box("house-description")} {...described("house-description", "house-about-hint")} />{note("house-description")}</div>
-          <div><label htmlFor="house-area" className="block font-medium">About the street</label><input id="house-area" maxLength={200} value={house.area_description} onChange={(event) => setH("area_description")(event.target.value)} placeholder="For example: quiet street near the market" className={box("house-area")} {...described("house-area", "house-about-hint")} />{note("house-area")}
-            <p id="house-about-hint" className="mt-1 text-xs text-stone-600">Renters see these two answers. Do not write your phone number or exact address.</p></div>
+          <div><label htmlFor="house-description" className="block font-medium">About the house <span className="font-normal text-stone-600">(optional)</span></label><textarea id="house-description" rows={3} maxLength={2000} value={house.description} onChange={(event) => setH("description")(event.target.value)} placeholder="For example: newly painted, tiled floors, prepaid meter" className={box("house-description")} {...described("house-description", "house-about-hint")} />{note("house-description")}</div>
+          <div><label htmlFor="house-area" className="block font-medium">Street name or nearby landmark</label><input id="house-area" maxLength={200} value={house.area_description} onChange={(event) => setH("area_description")(event.target.value)} placeholder="For example: 3rd Avenue, near the market" className={box("house-area")} {...described("house-area", "house-about-hint")} />{note("house-area")}
+            <p id="house-about-hint" className="mt-1 text-xs text-stone-600">Renters see these two answers. Do not write your phone number or house number.</p></div>
           <div><label htmlFor="house-address" className="block font-medium">Exact address (private)</label><textarea id="house-address" rows={2} maxLength={500} autoComplete="off" value={house.private_address} onChange={(event) => setH("private_address")(event.target.value)} className={box("house-address")} {...described("house-address", "house-address-hint")} />{note("house-address")}
             <p id="house-address-hint" className="mt-1 text-xs text-stone-600">Only shown to a renter after you agree a viewing.</p></div>
         </Section>

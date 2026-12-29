@@ -44,7 +44,6 @@ def property_issues(parent: Property) -> list[str]:
         ("bathrooms", "Record the number of bathrooms."),
         ("furnishing", "Choose the furnishing."),
         ("area_description", "Enter the public area description."),
-        ("description", "Enter the property description."),
         ("private_address", "Enter the private exact address."),
     )
     return [message for name, message in fields if getattr(parent, name) is None]

@@ -1808,8 +1808,8 @@ test("landlord onboarding rotates sessions and private drafts support edit, owne
     await page.getByRole("group", { name: "Furnishing", exact: true }).getByText("Unfurnished", { exact: true }).click();
     await page.getByLabel("Bedrooms", { exact: true }).fill("2");
     await page.getByLabel("Bathrooms", { exact: true }).fill("1");
-    await page.getByLabel("About the street", { exact: true }).fill("Synthetic quiet street");
-    await page.getByLabel("About the house", { exact: true }).fill("Synthetic flat");
+    await page.getByLabel("Street name or nearby landmark", { exact: true }).fill("Synthetic quiet street");
+    await page.getByLabel("About the house (optional)", { exact: true }).fill("Synthetic flat");
     await page.getByLabel("Exact address (private)", { exact: true }).fill(address);
     await page.getByRole("button", { name: "Save and finish later", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Saved. Come back any time" })).toBeVisible();
@@ -1890,9 +1890,9 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   await page.getByLabel("Bedrooms", { exact: true }).fill("2");
   await page.getByLabel("Bathrooms", { exact: true }).fill("2");
   await page.getByRole("group", { name: "Furnishing", exact: true }).getByText("Semi-furnished", { exact: true }).click();
-  await page.getByLabel("About the house", { exact: true }).fill("Synthetic tiled flat");
+  // Decision 244: "About the house" is optional, so it is left empty here.
   // Decision 219: the descriptions are public, so a phone number in them turns the box red.
-  const street = page.getByLabel("About the street", { exact: true });
+  const street = page.getByLabel("Street name or nearby landmark", { exact: true });
   await street.fill("Call 0803 123 4567");
   await street.blur();
   await expect(street).toHaveAttribute("aria-invalid", "true");
