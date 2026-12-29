@@ -111,6 +111,10 @@ function Choice({ name, legend, options, value, onChange, disabled, small, field
   </div>;
 }
 
+function ownerShare(id: string, origin: string) {
+  return `https://wa.me/?text=${encodeURIComponent(`My house is for rent on DWELLGROUND. No agent, no agency fee: ${origin}/listings/${id}`)}`;
+}
+
 function Section({ id, number, title, done, colour, children }: { id: string; number: number; title: string; done: boolean | null; colour: string; children: ReactNode }) {
   return <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-4 rounded-xl border border-stone-200 bg-white p-3">
     <h2 id={`${id}-title`} className="flex items-center gap-2 text-base font-semibold">
@@ -359,7 +363,11 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
         <button type="button" disabled={busy} onClick={() => void manage("rented")} className="rounded-lg border border-stone-300 bg-white px-3 py-2 font-medium disabled:opacity-50">It is rented now</button>
         <button type="button" disabled={busy} onClick={() => void manage("unpublish")} className="rounded-lg border border-stone-300 bg-white px-3 py-2 font-medium disabled:opacity-50">Take it off DWELLGROUND</button>
       </div>
-      {status.published && <Link href={`/listings/${id}`} className="mt-2 inline-block text-emerald-900 underline">See it as renters do</Link>}
+      {status.published && <div className="mt-3 flex flex-wrap items-center gap-3">
+        {/* Decision 242: owners bring renters in by sharing the public page on WhatsApp. */}
+        <a href={ownerShare(id, "https://dwellground.com")} onClick={(event) => { event.currentTarget.href = ownerShare(id, window.location.origin); }} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-800 px-3 py-2 font-medium text-white">Share on WhatsApp</a>
+        <Link href={`/listings/${id}`} className="text-emerald-900 underline">See it as renters do</Link>
+      </div>}
     </section>}
     {status && !removed && !(listed && status.published) && <section aria-label="Your progress" data-testid="listing-progress" className="mt-3 rounded-xl border border-stone-200 bg-white p-3 text-sm">
       <p><span className="font-semibold">{partsDone} of {parts.length} parts done</span>{nextPart ? <> · Next: <a href={`#${nextPart[0]}`} className="font-medium text-orange-800 underline">{nextPart[1]}</a></> : " · Tap the button at the bottom to list it."}</p>

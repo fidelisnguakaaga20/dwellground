@@ -130,11 +130,30 @@ function AreaButtons({ query, areas }: { query: Query; areas: Area[] | null }) {
   );
 }
 
+// Decision 242: budget and bedrooms are one tap away, like the areas; no typing numbers.
+const BUDGETS = [["", "Any price"], ["500000", "Up to ₦500k"], ["1000000", "Up to ₦1m"], ["2000000", "Up to ₦2m"], ["3000000", "Up to ₦3m"]] as const;
+const ROOMS = [["", "Any"], ["1", "1+ bed"], ["2", "2+ bed"], ["3", "3+ bed"]] as const;
+
+function QuickChoices({ query }: { query: Query }) {
+  // One swipeable row keeps the first house's price on the first screen (decision 218).
+  const chip = "block whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
+  const group = (title: string, name: "max_annual_rent" | "min_bedrooms", choices: readonly (readonly [string, string])[]) => (
+    <nav aria-label={title}>
+      <ul className="flex gap-2">{choices.map(([value, label]) => {
+        const current = (query[name] ?? "") === value;
+        return <li key={value || "any"}><Link href={`/listings${address({ ...query, [name]: value || undefined, page: undefined })}`} aria-current={current ? "page" : undefined}
+          className={`${chip} ${current ? "border-emerald-900 bg-emerald-900 text-white" : "border-stone-300 bg-white text-stone-900"}`}>{label}</Link></li>;
+      })}</ul>
+    </nav>
+  );
+  return <div className="-mx-1 mt-2 flex gap-4 overflow-x-auto px-1 pb-1">{group("Yearly rent", "max_annual_rent", BUDGETS)}{group("Bedrooms", "min_bedrooms", ROOMS)}</div>;
+}
+
 function Filters({ query }: { query: Query }) {
-  const open = FILTERS.some(name => !["area", "sort"].includes(name) && query[name]) || (query.sort ?? "newest") !== "newest";
+  const open = FILTERS.some(name => !["area", "sort", "max_annual_rent", "min_bedrooms"].includes(name) && query[name]) || (query.sort ?? "newest") !== "newest";
   return (
-    <details open={open} className="mt-3 rounded-2xl border border-stone-200 bg-white">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-emerald-900">More filters</summary>
+    <details open={open} className="mt-2 rounded-2xl border border-stone-200 bg-white">
+      <summary className="cursor-pointer px-4 py-2 text-sm font-semibold text-emerald-900">More filters</summary>
       <form method="get" action="/listings" aria-label="Search rentals" className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
         {query.area && <input type="hidden" name="area" value={query.area} />}
         <Field label="Property type">
@@ -233,6 +252,7 @@ export function ListingList({ query }: { query: Query }) {
       <h1 className="mt-4 text-3xl font-semibold tracking-tight">Rentals</h1>
       <p className="mt-2 text-sm text-stone-600">{SAFETY}</p>
       <AreaButtons query={query} areas={areas} />
+      <QuickChoices query={query} />
       <Filters key={search} query={query} />
       {problem && <p role="alert" className="mt-6 text-sm text-red-900">{problem}</p>}
       {!problem && result === null && <p role="status" className="mt-6">Loading listings…</p>}

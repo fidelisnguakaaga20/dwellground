@@ -78,3 +78,14 @@
 | Change | Previously: a tenant needed a confirmed phone before sending any enquiry. Now: a signed-in tenant with a confirmed email MAY send enquiries and replies without a confirmed phone. Phone verification is still REQUIRED before contact disclosure (an owner's phone or WhatsApp number) and before requesting or arranging a viewing. Owners still need a confirmed phone before their listing is public (SRS-A-003 unchanged). Message text still blocks contact details, and all enquiry caps and rate limits stay |
 | Reason | Most renters only ask questions; letting them do that without a text makes DWELLGROUND easier to use and costs nothing per question, while the phone check stays at the moments a real meeting or a phone number is involved |
 | Effect | One small M1 change (decision 238), no migration. Section 19's contact-disclosure conditions are unchanged |
+
+### SRS-A-006: "Remember me" ticked by default
+
+| Field | Content |
+| --- | --- |
+| Number | SRS-A-006 |
+| Approved | 29 December 2026. I suggested keeping people signed in by default because signing in again and again is annoying on a phone. I explained that the SRS requires "Remember me" off by default to protect people on shared phones or cyber-café computers, and recommended ticking it by default with a visible "Untick on a shared phone or computer" hint. The founder replied "Yes, do all the recommendations" |
+| SRS sections | Section 11 (Authentication and account security), the sentence "'Remember me' MUST be off by default" |
+| Change | Previously: "Remember me" off by default. Now: on the ordinary sign-in page "Remember me" MAY be ticked by default, with a visible hint to untick it on a shared phone or computer. Session lifetimes are unchanged (remembered: 30 days absolute, 7 days idle; standard: 24 hours, 12 hours idle), server-side expiry stays authoritative, "Sign out" and "sign out of all devices" are unchanged, and staff sign-in never offers it |
+| Reason | Fewer repeated sign-ins on personal phones (user-friendliness), with the choice still visible for shared devices |
+| Effect | One small M1 change (decision 241), no migration and no server change |

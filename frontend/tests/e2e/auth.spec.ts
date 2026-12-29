@@ -1229,7 +1229,9 @@ async function signIn(page: Page, email: string, remember = false) {
   await page.goto("/login");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
+  // SRS-A-006: ticked by default, so tests that want a short session untick it.
   if (remember) await page.getByLabel("Remember me").check();
+  else await page.getByLabel("Remember me").uncheck();
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
@@ -1375,7 +1377,8 @@ test("mobile registration, generic failure, private account, logout, and anonymo
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Registration received" })).toBeVisible();
   await page.getByRole("link", { name: "Continue to sign in" }).click();
-  await expect(page.getByLabel("Remember me")).not.toBeChecked();
+  await expect(page.getByLabel("Remember me")).toBeChecked();
+  await expect(page.getByText("Untick on a shared phone or computer.")).toBeVisible();
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Incorrect synthetic password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -1386,7 +1389,8 @@ test("mobile registration, generic failure, private account, logout, and anonymo
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   await expect(page.getByText("Email unverified · Phone unverified", { exact: true })).toBeVisible();
   const cookie = (await context.cookies()).find((item) => item.name === "dwellground_session");
-  expect(Boolean(cookie?.httpOnly && cookie.sameSite === "Lax" && cookie.expires === -1)).toBe(true);
+  // SRS-A-006: signing in with the box left ticked keeps the person signed in for 30 days.
+  expect(Boolean(cookie?.httpOnly && cookie.sameSite === "Lax" && cookie.expires > Date.now() / 1000 + 29 * 86400)).toBe(true);
   expect(await page.evaluate(() => document.cookie.includes("dwellground_session"))).toBe(false);
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -2142,11 +2146,33 @@ test("a renter without a confirmed phone can ask a question; the number and view
   await page.goto(`/listings/${id}`);
   const contact = page.getByRole("region", { name: "Contact the owner or arrange a viewing" });
   await expect(contact.getByLabel("Ask a question")).toBeVisible();
+  // Decision 242: one tap adds a common question.
+  await contact.getByRole("button", { name: "Is it still available?" }).click();
+  await contact.getByRole("button", { name: "Can I see it this week?" }).click();
+  await expect(contact.getByLabel("Ask a question")).toHaveValue("Is it still available? Can I see it this week?");
   // Decision 239: plain words for what the house does not have.
   await expect(page.getByRole("region", { name: "What the house has" })).toContainText("Not fenced");
   await expect(contact.getByRole("button", { name: "Show phone number", exact: true })).toHaveCount(0);
   await expect(contact.getByRole("button", { name: "Request viewing", exact: true })).toHaveCount(0);
   await expect(contact.getByRole("link", { name: "Confirm my phone", exact: true })).toHaveAttribute("href", `/verify-phone?next=${encodeURIComponent(`/listings/${id}#contact`)}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("rent and bedroom buttons narrow the rentals in one tap, with a shareable address (decision 242)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: no open areas and an empty result.
+  await page.route("**/api/v1/areas", (route) => route.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/listings?**", (route) => route.fulfill({ json: { items: [], page: 1, has_more: false, complete: true, area_supported: true } }));
+  await page.goto("/listings");
+  const rent = page.getByRole("navigation", { name: "Yearly rent" });
+  await expect(rent.getByRole("link", { name: "Any price" })).toHaveAttribute("aria-current", "page");
+  await rent.getByRole("link", { name: "Up to ₦1m" }).click();
+  await expect(page).toHaveURL(/max_annual_rent=1000000/);
+  await expect(rent.getByRole("link", { name: "Up to ₦1m" })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("navigation", { name: "Bedrooms" }).getByRole("link", { name: "2+ bed" }).click();
+  await expect(page).toHaveURL(/max_annual_rent=1000000/);
+  await expect(page).toHaveURL(/min_bedrooms=2/);
+  await expect(page.locator("details")).not.toHaveAttribute("open", "");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

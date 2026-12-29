@@ -9,6 +9,9 @@ import { ViewingRequest } from "./viewings";
 type Channel = "phone" | "whatsapp";
 type Reader = "loading" | "guest" | "hidden" | "unconfirmed" | "ready";
 
+// Decision 242: one tap adds a common question; the renter can still edit or add to it.
+const QUICK = ["Is it still available?", "Can I see it this week?", "Is the water supply steady?", "Is the rent negotiable?"];
+
 const labels: Record<Channel, string> = { phone: "Show phone number", whatsapp: "Show WhatsApp number" };
 const action = "inline-flex items-center rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white hover:bg-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-2";
 
@@ -106,6 +109,7 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
       {reader === "ready" && <>
         <form onSubmit={ask} className="mt-3 space-y-2">
           <label htmlFor="enquiry-question" className="block font-medium">Ask a question</label>
+          <div role="group" aria-label="Quick questions" className="flex flex-wrap gap-2">{QUICK.map(text => <button key={text} type="button" onClick={() => { setQuestion(current => current.includes(text) ? current : (current.trim() ? `${current.trim()} ${text}` : text)); reference.current = ""; }} className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium hover:bg-stone-50">{text}</button>)}</div>
           <textarea id="enquiry-question" value={question} onChange={event => { setQuestion(event.target.value); reference.current = ""; }} maxLength={1000} rows={3} required className="block w-full rounded-lg border border-stone-300 px-3 py-2" />
           <p className="text-stone-600">Do not include phone numbers, emails or links. The owner sees only your first name.</p>
           <button type="submit" disabled={busy || question.trim().length < 2} className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-60">Send question</button>

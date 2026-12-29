@@ -128,7 +128,7 @@ export function AuthForm({ mode, landlord = false, staff = false }: { mode: "reg
       </p>}
       {!staff && <GoogleOutcome />}
       {!staff && <GoogleSignIn landlord={listing} />}
-      <form onSubmit={submit} className="mt-4 space-y-3" aria-busy={busy}>
+      <form onSubmit={submit} className="mt-4 space-y-2.5" aria-busy={busy}>
         {registering && (
           <label className="block text-sm font-medium">
             Full name
@@ -153,10 +153,14 @@ export function AuthForm({ mode, landlord = false, staff = false }: { mode: "reg
           </label>
         )}
         {!registering && !staff && (
-          <label className="flex items-center gap-3 text-sm">
-            <input name="remember_me" type="checkbox" disabled={busy} className="size-4 accent-emerald-900" />
-            Remember me for up to 30 days
-          </label>
+          <div>
+            <label className="flex items-center gap-3 text-sm">
+              {/* SRS-A-006: ticked by default; untick on a shared phone or computer. */}
+              <input name="remember_me" type="checkbox" defaultChecked disabled={busy} aria-describedby="remember-help" className="size-4 accent-emerald-900" />
+              Remember me for up to 30 days
+            </label>
+            <p id="remember-help" className="ml-7 text-xs text-stone-600">Untick on a shared phone or computer.</p>
+          </div>
         )}
         {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
         <button type="submit" disabled={busy} className="w-full rounded-lg bg-emerald-900 px-5 py-3 font-medium text-white hover:bg-emerald-950 focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-wait disabled:opacity-60">
