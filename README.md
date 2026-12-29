@@ -1,5 +1,9 @@
 # DWELLGROUND
 
+**Live site:** [www.dwellground.com](https://www.dwellground.com) | **Author:** [Nguakaaga Mvendaga](https://github.com/fidelisnguakaaga20)
+
+**Overview:** Rent direct in Abuja with no agency fees. Renters browse rentals and explore neighborhoods; owners list a home and are contacted directly. Installable web app (PWA). Stack: Next.js (TypeScript) front end, Python / FastAPI back end, PostgreSQL.
+
 Independent property and neighborhood-information project for Abuja/FCT.
 
 **Current local status:** F01–F20 local software is verified within the documented synthetic-testing boundaries. The [first F21 visit-consent delivery](docs/F21_VISIT_CONSENT.md) is locally verified; The [second F21 preliminary-findings delivery](docs/F21_VERIFIER_FINDINGS.md) is also locally verified. The [third F21 visit-photo permission/quarantine delivery](docs/F21_VISIT_PHOTO_QUARANTINE.md) is also locally verified. The [fourth F21 retained visit-photo scanning delivery](docs/F21_VISIT_PHOTO_SCANNING.md) is locally verified. The [fifth F21 private visit-photo derivative delivery](docs/F21_VISIT_PHOTO_DERIVATIVES.md) is locally verified. F21 remains in progress pending dedicated authorized visit-evidence viewing and positive visit findings, independent administrator review/corrections/approved outcomes and compensation metadata. F21–F32 remain twelve unfinished batches, with the F32 pilot endpoint unchanged. Accounts, private rental drafts/costs/availability, preliminary review/assignments/rejection, provisional geography, private evidence preparation/access tests, recovery and network-only PWA support retain their documented limits. Normal scheduling/intake/readers and real scanner/email/SMS remain disabled; actual operating/privacy approvals are unresolved. Use synthetic details only. Physical-phone installation still needs a reachable secure origin; nothing has been deployed. See the [progress tracker](docs/progress_tracker.md) for actual checks.
