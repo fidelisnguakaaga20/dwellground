@@ -19,6 +19,8 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
@@ -36,6 +38,10 @@ PUBLIC = KEYS / "backup.pub"
 PASSPHRASE = KEYS / "passphrase.txt"
 KEEP_DAYS = 35
 TASK = "DWELLGROUND backup download"
+# 29 December 2026: the run at wake-up found no internet yet and gave up; wait and retry.
+TRIES = 5
+RETRY_WAIT_SECONDS = 120
+SSH_CONNECTION_FAILED = 255
 
 
 def ssh_program():
@@ -46,14 +52,26 @@ def ssh_program():
 
 
 def remote(command, *, stdin=None):
-    """Run one fixed command on the server; output is returned as bytes."""
-    result = subprocess.run(
-        [ssh_program(), "-i", str(SSH_KEY), "-o", "BatchMode=yes", SERVER, command],
-        input=stdin,
-        capture_output=True,
-        check=False,
-        timeout=30 * 60,
-    )
+    """Run one fixed command on the server; output is returned as bytes.
+
+    A failed connection (no internet yet after waking, a server restart) is retried a few
+    times; a refused step is not.
+    """
+    for attempt in range(1, TRIES + 1):
+        result = subprocess.run(
+            [ssh_program(), "-i", str(SSH_KEY), "-o", "BatchMode=yes",
+             "-o", "ConnectTimeout=20", SERVER, command],
+            input=stdin,
+            capture_output=True,
+            check=False,
+            timeout=30 * 60,
+        )
+        if result.returncode != SSH_CONNECTION_FAILED or attempt == TRIES:
+            break
+        minutes = RETRY_WAIT_SECONDS // 60
+        print(f"The server could not be reached; trying again in {minutes} minutes.")
+        sys.stdout.flush()
+        time.sleep(RETRY_WAIT_SECONDS)
     if result.returncode != 0:
         raise offsite_backup.Refused("The server could not be reached or refused the step.")
     return result.stdout
@@ -150,6 +168,8 @@ def main(argv=None):
     )
     parser.add_argument("command", choices=("setup", "pull", "schedule"))
     arguments = parser.parse_args(argv)
+    if arguments.command == "pull":
+        print(f"--- {datetime.now():%d %B %Y %H:%M}")
     try:
         return {"setup": setup, "pull": pull, "schedule": schedule}[arguments.command]()
     except (offsite_backup.Refused, OSError, subprocess.TimeoutExpired) as error:

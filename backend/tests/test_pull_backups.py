@@ -117,3 +117,31 @@ def test_nightly_backup_seals_a_copy_only_when_the_key_is_present(tmp_path, monk
     with pytest.raises(RuntimeError, match="failed at seal"):
         monkeypatch.setattr(tool.subprocess, "run", failed)
         tool.seal_offsite("20261108T000000Z-abcdef12")
+
+
+def test_remote_retries_a_failed_connection_but_not_a_refused_step(monkeypatch, capsys):
+    calls = []
+    codes = iter([255, 255, 0])
+
+    def run(arguments, **options):
+        calls.append(arguments)
+        return SimpleNamespace(returncode=next(codes), stdout=b"ok")
+
+    monkeypatch.setattr(pull_tool.subprocess, "run", run)
+    monkeypatch.setattr(pull_tool, "ssh_program", lambda: "ssh")
+    monkeypatch.setattr(pull_tool.time, "sleep", lambda seconds: None)
+    assert pull_tool.remote("true") == b"ok"
+    assert len(calls) == 3
+    assert "trying again" in capsys.readouterr().out
+
+    calls.clear()
+    codes = iter([1])
+    with pytest.raises(pull_tool.offsite_backup.Refused):
+        pull_tool.remote("false")
+    assert len(calls) == 1
+
+    calls.clear()
+    codes = iter([255] * pull_tool.TRIES)
+    with pytest.raises(pull_tool.offsite_backup.Refused):
+        pull_tool.remote("true")
+    assert len(calls) == pull_tool.TRIES
