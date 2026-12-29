@@ -6,6 +6,8 @@ notices stay local-only until the founder decides to pay for them. Failures are 
 without Termii's reply, which can quote the number or the key.
 """
 
+from urllib.parse import urlsplit
+
 import httpx
 
 from app.core.config import Settings
@@ -20,8 +22,18 @@ class SmsUnavailable(OSError):
     """Termii could not take the message; carries no provider text."""
 
 
-def code_text(code: str) -> str:
-    return f"Your DWELLGROUND code is {code}. It expires in 5 minutes. Do not share it."
+def code_text(code: str, origin: str = "") -> str:
+    """The code text; on a secure site it ends with the line phones use to fill it in.
+
+    Decision 238: Android Chrome (WebOTP) offers to fill the code with one tap and iPhone
+    suggests it above the keyboard, but only on the site named here, so a copycat site
+    cannot get the code filled in.
+    """
+    text = f"Your DWELLGROUND code is {code}. It expires in 5 minutes. Do not share it."
+    site = urlsplit(origin)
+    if site.scheme == "https" and site.hostname:
+        text += f"\n\n@{site.netloc} #{code}"
+    return text
 
 
 class TermiiSms:
@@ -38,7 +50,7 @@ class TermiiSms:
             "api_key": self.settings.termii_api_key.get_secret_value(),
             "to": phone.removeprefix("+"),
             "from": self.settings.termii_sender,
-            "sms": code_text(code),
+            "sms": code_text(code, self.settings.auth_link_origin),
             "type": "plain",
             # The transactional route reaches numbers that block promotional texts (DND).
             "channel": "dnd",

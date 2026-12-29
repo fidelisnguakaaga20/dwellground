@@ -1554,7 +1554,10 @@ test("phone verification needs only the number and the texted code, persists fai
   await page.getByLabel("Phone number", { exact: true }).fill(phone);
   await page.getByRole("button", { name: "Request code", exact: true }).click();
   await expect(page.getByLabel("Verification code")).toBeVisible();
+  // Decision 238: a countdown instead of an error when asking again too soon.
+  await expect(page.getByRole("button", { name: /^Request another code in 0:[0-5][0-9]$|^Request another code in 1:00$/ })).toBeDisabled();
   const code = await localPhoneCode(phone);
+  expect(code).toMatch(/^[0-9]{6}$/);
   const wrong = code.slice(0, -1) + String((Number(code.slice(-1)) + 1) % 10);
   await page.getByLabel("Verification code").fill(wrong);
   await page.getByRole("button", { name: "Confirm phone", exact: true }).click();
@@ -1565,14 +1568,17 @@ test("phone verification needs only the number and the texted code, persists fai
   const shell = await context.request.get("/verify-phone");
   expect(shell.headers()["cache-control"]).toContain("no-store");
   expect((await shell.text()).includes(phone)).toBe(false);
+  // Decision 238: after confirming, the page goes back where the person came from.
+  await page.goto(`/verify-phone?next=${encodeURIComponent("/account")}`);
   await page.getByLabel("Verification code").fill(code);
   await page.getByRole("button", { name: "Confirm phone", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByText("Email verified · Phone verified", { exact: true })).toBeVisible();
+  await page.goto("/verify-phone");
   await expect(page.getByText(`Phone verified: ${phone}`, { exact: true })).toBeVisible();
   await expect(page.getByLabel("Verification code")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole("link", { name: "Back to account" }).click();
-  await expect(page.getByText("Email verified · Phone verified", { exact: true })).toBeVisible();
 });
 
 test("phone page redirects guests and guides accounts with unverified email", async ({ page, context }) => {
@@ -2089,17 +2095,21 @@ test("the house page shows photos, a plain cost breakdown, facts, the owner's wo
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("a shown owner number opens a call or WhatsApp in one tap (decision 226)", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 667 });
-  // Stood in for: a published house sharing both numbers and a signed-in renter.
-  const id = "dddddddd-4444-4555-8666-777777777777";
-  const listing = {
+function contactListing(id: string) {
+  return {
     id, neighbourhood: "Dawaki", property_type: "house", bedrooms: 3, bathrooms: 2, furnishing: "unfurnished",
     water_supply: "present", electricity_connection: "present", parking: "present", fenced_compound: "present", security_presence: "present", internet_connection: "absent",
     rent_amount_kobo: 400_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-01-01", charges: [],
     costs: { annual_equivalent_rent_kobo: 400_000_000, required_upfront_rent_kobo: 400_000_000, mandatory_non_rent_upfront_kobo: 0, required_refundable_deposits_kobo: 0, optional_upfront_kobo: 0, total_mandatory_move_in_kobo: 400_000_000, complete: true },
     photo_ids: [], checks: [], availability_confirmed_on: "2026-12-01", contact_options: ["phone", "whatsapp"], viewing_address_shared: false,
   };
+}
+
+test("a shown owner number opens a call or WhatsApp in one tap (decision 226)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: a published house sharing both numbers and a signed-in renter.
+  const id = "dddddddd-4444-4555-8666-777777777777";
+  const listing = contactListing(id);
   await page.route(`**/api/v1/listings/${id}`, (route) => route.fulfill({ json: listing }));
   await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: { id: "aaaaaaaa-4444-4555-8666-777777777777", full_name: "Synthetic Renter", email: "renter@example.com", roles: ["tenant"], email_verified: true, phone_verified: true } }));
   await page.route("**/api/v1/auth/csrf", (route) => route.fulfill({ json: { csrf_token: "synthetic-token" } }));
@@ -2113,6 +2123,22 @@ test("a shown owner number opens a call or WhatsApp in one tap (decision 226)", 
   const opened = new URL((await chat.getAttribute("href"))!);
   expect(opened.origin + opened.pathname).toBe("https://wa.me/2348031234567");
   expect(opened.searchParams.get("text")).toBe(`Hello, I saw your house on DWELLGROUND and I am interested: ${page.url()}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("a renter without a confirmed phone can ask a question; the number and viewings wait for the phone (SRS-A-005)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Stood in for: a published house sharing both numbers and a renter with only a confirmed email.
+  const id = "dddddddd-5555-4666-8777-888888888888";
+  await page.route(`**/api/v1/listings/${id}`, (route) => route.fulfill({ json: contactListing(id) }));
+  await page.route("**/api/v1/auth/me", (route) => route.fulfill({ json: { id: "aaaaaaaa-7777-4888-8999-aaaaaaaaaaaa", full_name: "Synthetic Renter", email: "renter@example.com", roles: ["tenant"], email_verified: true, phone_verified: false } }));
+  await page.route("**/api/v1/auth/phone-verification", (route) => route.fulfill({ json: { verified_phone: null, pending_phone: null, expires_at: null, attempts_remaining: 0, sms_available: true, resend_in_seconds: 0 } }));
+  await page.goto(`/listings/${id}`);
+  const contact = page.getByRole("region", { name: "Contact the owner or arrange a viewing" });
+  await expect(contact.getByLabel("Ask a question")).toBeVisible();
+  await expect(contact.getByRole("button", { name: "Show phone number", exact: true })).toHaveCount(0);
+  await expect(contact.getByRole("button", { name: "Request viewing", exact: true })).toHaveCount(0);
+  await expect(contact.getByRole("link", { name: "Confirm my phone", exact: true })).toHaveAttribute("href", `/verify-phone?next=${encodeURIComponent(`/listings/${id}#contact`)}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

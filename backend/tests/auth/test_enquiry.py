@@ -143,9 +143,10 @@ async def test_enquiry_thread_keeps_contacts_private_and_closes(auth_env, monkey
             assert "no-store" in (await renter.get(ROOT)).headers["cache-control"]
 
 
-async def test_enquiries_need_a_confirmed_phone_and_a_published_listing(auth_env, monkeypatch):
+async def test_questions_need_email_but_numbers_and_viewings_need_a_phone(auth_env, monkeypatch):
     # Decision 214: the phone rule applies while real texts can be sent; keep it on here.
     from app.services import phone_rule
+    from tests.auth.test_viewing import request as request_viewing
 
     monkeypatch.setattr(phone_rule, "configure", lambda settings: None)
     monkeypatch.setattr(phone_rule, "_required", True)
@@ -159,8 +160,12 @@ async def test_enquiries_need_a_confirmed_phone_and_a_published_listing(auth_env
         ):
             parent = await published(auth_env, owner, admin, verifier, monkeypatch)
             await tenant(auth_env, unconfirmed, "plain@example.com", phone=None)
-            assert (await ask(unconfirmed, parent)).status_code == 403
-            assert (await reveal(unconfirmed, parent)).status_code == 403
+            # SRS-A-005: a confirmed email is enough to ask a question; the owner's number
+            # and a viewing still need a confirmed phone.
+            assert (await ask(unconfirmed, parent)).status_code == 200
+            refused = await reveal(unconfirmed, parent)
+            assert refused.status_code == 403 and "phone" in refused.json()["detail"]
+            assert (await request_viewing(unconfirmed, parent)).status_code == 403
             await tenant(auth_env, renter)
             # The owner cannot enquire about their own listing.
             async with auth_env.engine.begin() as db:

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { accountMutation, currentAccount } from "@/lib/auth-api";
 import { ViewingRequest } from "./viewings";
@@ -34,7 +34,10 @@ async function revealContact(listingId: string, channel: Channel) {
 
 export function ContactPanel({ listingId, options, addressShared, price }: { listingId: string; options: Channel[]; addressShared: boolean; price?: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [reader, setReader] = useState<Reader>("loading");
+  // SRS-A-005: questions need only a confirmed email; the number and viewings need a phone.
+  const [phoneNeeded, setPhoneNeeded] = useState(false);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -49,7 +52,9 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
       if (account.phone_verified) { setReader("ready"); return; }
       // Decision 214: a phone is needed only once real texts can be sent.
       const phone = await fetch("/api/v1/auth/phone-verification", { cache: "no-store", credentials: "same-origin", signal: controller.signal }).then(response => response.ok ? response.json() as Promise<{ sms_available?: boolean }> : { sms_available: true });
-      if (!controller.signal.aborted) setReader(phone.sms_available ? "unconfirmed" : "ready");
+      if (controller.signal.aborted) return;
+      setPhoneNeeded(Boolean(phone.sms_available));
+      setReader("ready");
     }).catch(() => { if (!controller.signal.aborted) setReader("guest"); });
     return () => controller.abort();
   }, []);
@@ -87,7 +92,7 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
     <section id="contact" aria-labelledby="contact-heading" className="scroll-mt-4 rounded-2xl border border-stone-200 p-5 text-sm">
       <h2 id="contact-heading" className="text-lg font-semibold">Contact the owner or arrange a viewing</h2>
       {reader === "guest" && <p className="mt-3"><Link href="/login" className="text-emerald-900 underline underline-offset-4">Sign in</Link> as a tenant to ask a question or request a viewing. Both are free.</p>}
-      {reader === "unconfirmed" && <p className="mt-3">Confirm your email address and <Link href="/verify-phone" className="text-emerald-900 underline underline-offset-4">phone number</Link> to ask questions, see contact details or request a viewing.</p>}
+      {reader === "unconfirmed" && <p className="mt-3"><Link href="/verify-email" className="text-emerald-900 underline underline-offset-4">Confirm your email address</Link> to ask the owner a question. It is free.</p>}
       {reader === "ready" && <>
         <form onSubmit={ask} className="mt-3 space-y-2">
           <label htmlFor="enquiry-question" className="block font-medium">Ask a question</label>
@@ -95,7 +100,11 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
           <p className="text-stone-600">Do not include phone numbers, emails or links. The owner sees only your first name.</p>
           <button type="submit" disabled={busy || question.trim().length < 2} className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-60">Send question</button>
         </form>
-        {options.length > 0 && <div className="mt-5 space-y-2">
+        {phoneNeeded && <div className="mt-5 space-y-2 rounded-lg bg-stone-50 p-3">
+          <p>To see the owner&apos;s phone number or book a viewing, confirm your phone number first. It takes a minute, and we bring you back here.</p>
+          <Link href={`/verify-phone?next=${encodeURIComponent(`${pathname}#contact`)}`} className={action}>Confirm my phone</Link>
+        </div>}
+        {!phoneNeeded && options.length > 0 && <div className="mt-5 space-y-2">
           <p>The owner has chosen to share a phone number. Each time you view it, the owner can see your first name and when.</p>
           <div className="flex flex-wrap gap-3">{options.map(channel => <button key={channel} type="button" onClick={() => reveal(channel)} disabled={busy} className="rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">{labels[channel]}</button>)}</div>
           {shown && <div role="status" className="space-y-3 rounded-lg bg-emerald-50 p-3">
@@ -105,7 +114,7 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
               : <a href={whatsappChat(shown.phone, window.location.href)} target="_blank" rel="noopener noreferrer" className={action}>Open in WhatsApp</a>}
           </div>}
         </div>}
-        <ViewingRequest listingId={listingId} addressShared={addressShared} />
+        {!phoneNeeded && <ViewingRequest listingId={listingId} addressShared={addressShared} />}
       </>}
       {problem && <p role="alert" className="mt-3 text-red-900">{problem}</p>}
     </section>

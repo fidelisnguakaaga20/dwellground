@@ -1,6 +1,7 @@
 """Authenticated initial phone verification, without live SMS or reassignment."""
 
 import hmac
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -26,6 +27,7 @@ INVALID_CODE = "This code is invalid or unavailable. Request a new code if neede
 # Same words whether or not a code went out, so the page never reveals who owns a number.
 REQUEST_MESSAGE = "If eligible, a code has been placed in the local SMS test mailbox."
 SENT_MESSAGE = "If this number can be used, we have texted it a code. It can take a minute."
+RESEND_WAIT = timedelta(seconds=60)
 
 
 def require_account(context):
@@ -64,12 +66,17 @@ async def status(request: Request) -> PhoneStatus:
             select(PhoneChallenge).where(PhoneChallenge.user_id == user.id)
         )
         pending = user.verified_phone is None and live_challenge(challenge, context)
+        wait = 0
+        if challenge is not None and user.verified_phone is None:
+            left = challenge.created_at + RESEND_WAIT - datetime.now(UTC)
+            wait = max(0, math.ceil(left.total_seconds()))
         return PhoneStatus(
             verified_phone=user.verified_phone,
             pending_phone=challenge.phone if pending else None,
             expires_at=challenge.expires_at if pending else None,
             attempts_remaining=5 - challenge.attempts if pending else 0,
             sms_available=request.app.state.settings.sms_enabled,
+            resend_in_seconds=wait,
         )
 
 
@@ -119,10 +126,8 @@ async def request_code(payload: PhoneRequestInput, request: Request) -> MessageR
             select(PhoneChallenge).where(PhoneChallenge.user_id == user.id).with_for_update()
         )
         now = datetime.now(UTC)
-        if challenge is not None and challenge.created_at + timedelta(seconds=60) > now:
-            remaining = (
-                int((challenge.created_at + timedelta(seconds=60) - now).total_seconds()) + 1
-            )
+        if challenge is not None and challenge.created_at + RESEND_WAIT > now:
+            remaining = int((challenge.created_at + RESEND_WAIT - now).total_seconds()) + 1
             raise HTTPException(
                 429, "Wait before requesting another code.", headers={"Retry-After": str(remaining)}
             )

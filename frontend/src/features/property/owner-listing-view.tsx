@@ -17,7 +17,8 @@ const SECTION_OF: Record<string, string> = { property_details: "house", area: "a
 function fixLink(key: string, propertyId: string) {
   const id = encodeURIComponent(propertyId);
   if (SECTION_OF[key]) return `/landlord/properties/${id}/list#${SECTION_OF[key]}`;
-  const links: Record<string, string> = { account: "/account", phone: "/verify-phone", availability: `/landlord/properties/${id}/list` };
+  // Decision 238: after confirming the phone, come straight back here.
+  const links: Record<string, string> = { account: "/account", phone: `/verify-phone?next=${encodeURIComponent(`/landlord/properties/${id}/publish`)}`, availability: `/landlord/properties/${id}/list` };
   return links[key];
 }
 

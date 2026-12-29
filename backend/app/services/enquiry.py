@@ -65,13 +65,20 @@ def clean(value: str) -> str:
     return text
 
 
+def require_messaging(user: User) -> None:
+    """SRS-A-005: a confirmed email is enough to ask an owner questions in DWELLGROUND."""
+    if user.email_verified_at is None:
+        raise HTTPException(403, "Confirm your email address first.")
+
+
 def require_contactable(user: User) -> None:
-    """SRS 19: only phone-verified tenants may enquire or see contact details."""
+    """SRS-A-005: seeing an owner's number or arranging a viewing also needs a phone."""
     from app.services import phone_rule
 
+    require_messaging(user)
     # Decision 214: the phone part applies only once real texts can be sent.
-    if user.email_verified_at is None or not phone_rule.confirmed(user):
-        raise HTTPException(403, "Confirm your email address and phone number first.")
+    if not phone_rule.confirmed(user):
+        raise HTTPException(403, "Confirm your phone number first. It takes a minute.")
 
 
 def participant(context) -> User:
@@ -175,7 +182,7 @@ def add_message(database, row: ListingEnquiry, author: str, request_id, body, mo
 
 
 async def start(database, user: User, payload) -> EnquiryDetail:
-    require_contactable(user)
+    require_messaging(user)
     # Locking the tenant row serializes concurrent starts against the daily cap.
     await database.get(User, user.id, with_for_update=True)
     retry = await database.scalar(
@@ -264,7 +271,7 @@ async def reply(database, user: User, enquiry_id, payload) -> EnquiryDetail:
             409, f"An enquiry holds up to {MAX_MESSAGES} messages. Start a new one."
         )
     if author == "tenant":
-        require_contactable(user)
+        require_messaging(user)
     add_message(database, row, author, payload.request_id, body, utc_now())
     row.version += 1
     await database.flush()

@@ -80,14 +80,14 @@ async def test_real_numbers_go_to_termii_on_the_transactional_route(tmp_path):
         return httpx.Response(200, json={"message": "Successfully Sent"})
 
     sender = TermiiSms(settings(tmp_path), transport=httpx.MockTransport(handler))
-    await sender.deliver_code("+2348031234567", "12345678", "challenge")
+    await sender.deliver_code("+2348031234567", "123456", "challenge")
     [(url, body)] = seen
     assert url == "https://v3.api.termii.com/api/sms/send"
     assert body == {
         "api_key": KEY,
         "to": "2348031234567",
         "from": "DWELLGRND",
-        "sms": code_text("12345678"),
+        "sms": code_text("123456"),
         "type": "plain",
         "channel": "dnd",
     }
@@ -99,7 +99,7 @@ async def test_test_numbers_stay_local_and_never_reach_termii(tmp_path):
         raise AssertionError("Termii must not be called for test numbers")
 
     sender = TermiiSms(settings(tmp_path), transport=httpx.MockTransport(handler))
-    await sender.deliver_code("+447700900123", "12345678", "challenge")
+    await sender.deliver_code("+447700900123", "123456", "challenge")
     written = list((tmp_path / "sms").glob("*.json"))
     assert len(written) == 1
 
@@ -114,7 +114,7 @@ async def test_failures_raise_without_termii_text(tmp_path):
     for handler in (refused, broken):
         sender = TermiiSms(settings(tmp_path), transport=httpx.MockTransport(handler))
         with pytest.raises(SmsUnavailable) as caught:
-            await sender.deliver_code("+2348031234567", "12345678", "challenge")
+            await sender.deliver_code("+2348031234567", "123456", "challenge")
         assert KEY not in str(caught.value) and "2348031234567" not in str(caught.value)
         assert caught.value.__cause__ is None
 
@@ -123,3 +123,13 @@ async def test_phone_notices_to_real_numbers_stay_unsent(tmp_path):
     sender = TermiiSms(settings(tmp_path))
     with pytest.raises(ValueError):
         await sender.deliver_notice("+2348031234567", "Notice", "/account")
+
+
+def test_code_text_names_the_site_only_on_a_secure_origin():
+    # Decision 238: the last line lets phones fill the code in on this site only.
+    live = code_text("123456", "https://dwellground.com")
+    assert live.endswith("\n\n@dwellground.com #123456")
+    assert live.startswith("Your DWELLGROUND code is 123456.")
+    assert len(live) <= 160
+    assert "@" not in code_text("123456", "http://127.0.0.1:3000")
+    assert "@" not in code_text("123456")

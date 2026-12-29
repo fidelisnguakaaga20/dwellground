@@ -65,7 +65,7 @@ async def test_initial_verification_normalizes_phone_stores_keyed_code_and_expos
         assert response.status_code == 202
         message = sms(auth_env)[-1]
         code = message["code"]
-        assert len(code) == 8 and code.isascii() and code.isdigit()
+        assert len(code) == 6 and code.isascii() and code.isdigit()
         assert code not in response.text
         pending = (await status(client)).json()
         assert pending["pending_phone"] == PHONE and pending["verified_phone"] is None
@@ -93,6 +93,7 @@ async def test_initial_verification_normalizes_phone_stores_keyed_code_and_expos
             "expires_at": None,
             "attempts_remaining": 0,
             "sms_available": False,
+            "resend_in_seconds": 0,
         }
         assert "no-store" in own.headers["cache-control"] and code not in own.text
         assert (await confirm(client, code)).status_code == 400
@@ -130,12 +131,14 @@ async def test_wrong_attempts_commit_across_app_restarts_and_lock_after_five(aut
 
 
 async def test_resend_cooldown_and_replacement_invalidate_previous_code(auth_env, monkeypatch):
-    codes = iter(["01234567", "87654321"])
+    codes = iter(["012345", "876543"])
     monkeypatch.setattr("app.api.phone.new_phone_code", lambda: next(codes))
     async with auth_env.client() as client:
         await account(client, auth_env)
         assert (await request_code(client)).status_code == 202
         first = sms(auth_env)[-1]
+        # Decision 238: the page counts down to the next allowed request.
+        assert 1 <= (await status(client)).json()["resend_in_seconds"] <= 60
         limited = await request_code(client)
         assert limited.status_code == 429 and 1 <= int(limited.headers["retry-after"]) <= 60
         assert len(sms(auth_env)) == 1
@@ -240,7 +243,7 @@ async def test_concurrent_number_claims_cannot_transfer_or_duplicate_ownership(a
 
 @pytest.mark.parametrize("path", ["request", "confirm"])
 async def test_anonymous_requests_and_unverified_email_are_denied(auth_env, path):
-    payload = {"phone": PHONE, "password": PASSWORD} if path == "request" else {"code": "01234567"}
+    payload = {"phone": PHONE, "password": PASSWORD} if path == "request" else {"code": "012345"}
     async with auth_env.client() as client:
         assert (await post(client, f"phone-verification/{path}", payload)).status_code == 401
         assert (await status(client)).status_code == 401
@@ -344,7 +347,7 @@ async def test_number_and_ip_request_limits_cover_different_accounts(auth_env):
 
 @pytest.mark.parametrize(
     "path,payload",
-    [("request", {"phone": PHONE, "password": PASSWORD}), ("confirm", {"code": "01234567"})],
+    [("request", {"phone": PHONE, "password": PASSWORD}), ("confirm", {"code": "012345"})],
 )
 async def test_phone_mutations_require_csrf_origin_and_strict_inputs(auth_env, path, payload):
     async with auth_env.client() as client:

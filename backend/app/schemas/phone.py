@@ -30,9 +30,9 @@ class PhoneConfirmInput(EmptyInput):
 
     @field_validator("code")
     @classmethod
-    def eight_digits(cls, value: SecretStr) -> SecretStr:
-        if not re.fullmatch(r"[0-9]{8}", value.get_secret_value()):
-            raise ValueError("Enter the eight-digit code from the text message.")
+    def six_digits(cls, value: SecretStr) -> SecretStr:
+        if not re.fullmatch(r"[0-9]{6}", value.get_secret_value()):
+            raise ValueError("Enter the 6-digit code from the text message.")
         return value
 
 
@@ -43,3 +43,5 @@ class PhoneStatus(BaseModel):
     attempts_remaining: int
     # Decision 213: whether real Nigerian numbers can get a text now.
     sms_available: bool = False
+    # Decision 238: seconds until another code may be requested, for the page's countdown.
+    resend_in_seconds: int = 0

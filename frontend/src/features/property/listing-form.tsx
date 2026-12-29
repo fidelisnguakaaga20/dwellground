@@ -29,6 +29,8 @@ const TYPES = [["self_contained", "Self-contained"], ["flat", "Flat"], ["house",
 const FURNISHING = [["unfurnished", "Unfurnished"], ["semi_furnished", "Semi-furnished"], ["furnished", "Furnished"]] as const;
 const SECTION_OF: Record<string, string> = { property_details: "house", area: "area", coverage: "area", costs: "rent", photos: "photos", amenities: "amenities" };
 const ELSEWHERE: Record<string, string> = { account: "/account", phone: "/verify-phone" };
+// Decision 238: after confirming the phone, come straight back to this form.
+const elsewhere = (key: string, propertyId: string) => key === "phone" ? `/verify-phone?next=${encodeURIComponent(`/landlord/properties/${encodeURIComponent(propertyId)}/list`)}` : ELSEWHERE[key];
 
 const HOUSE_FIELDS = ["property_type", "furnishing", "bedrooms", "bathrooms", "area_description", "description", "private_address"] as const;
 type HouseValues = Record<(typeof HOUSE_FIELDS)[number], string>;
@@ -447,7 +449,7 @@ export function ListingForm({ propertyId }: { propertyId: string }) {
       {stillMissing.length > 0 && <section role="alert" aria-label="Still to do" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
         <p className="font-semibold">Almost there. Please finish:</p>
         <ul className="mt-1 space-y-1">{stillMissing.map((item) => <li key={item.key}>
-          {SECTION_OF[item.key] ? <a href={`#${SECTION_OF[item.key]}`} className="underline">{item.label}</a> : ELSEWHERE[item.key] ? <Link href={ELSEWHERE[item.key]} className="underline">{item.label}</Link> : item.label}
+          {SECTION_OF[item.key] ? <a href={`#${SECTION_OF[item.key]}`} className="underline">{item.label}</a> : ELSEWHERE[item.key] ? <Link href={elsewhere(item.key, propertyId)} className="underline">{item.label}</Link> : item.label}
           {item.issues[0] && <span className="block text-xs">{item.issues[0]}</span>}
         </li>)}</ul>
       </section>}

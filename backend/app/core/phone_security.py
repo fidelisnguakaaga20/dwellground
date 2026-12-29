@@ -46,8 +46,13 @@ def normalize_phone(value: str) -> str:
     raise ValueError(INVALID)
 
 
+CODE_DIGITS = 6
+
+
 def new_phone_code() -> str:
-    return f"{secrets.randbelow(100_000_000):08d}"
+    # 6 digits like banks and Google (decision 238): with 5 tries per code and the hourly
+    # request limits, a guess succeeds about once in 200,000 codes.
+    return f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}d}"
 
 
 def phone_code_digest(
