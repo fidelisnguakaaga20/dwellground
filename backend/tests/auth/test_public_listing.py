@@ -48,6 +48,7 @@ PUBLIC_FIELDS = {
     "fenced_compound",
     "security_presence",
     "internet_connection",
+    "owner_replies_quickly",
     "rent_amount_kobo",
     "rent_period",
     "upfront_periods",

@@ -14,6 +14,7 @@ const KINDS: Record<string, string> = {
   enquiry_message: "New message", viewing_requested: "Viewing request", viewing_updated: "Viewing update",
   viewing_reminder: "Viewing reminder", report_closed: "Report update", listing_suspended: "Listing paused",
   house_alert: "New house for your alert", enquiry_waiting: "A renter is waiting",
+  saved_gone: "Saved house gone", saved_new_rent: "Saved house rent changed",
 };
 const ERRORS: Record<string, string> = {
   account_inactive: "The account is no longer active", channel_disabled: "The person switched this channel off",

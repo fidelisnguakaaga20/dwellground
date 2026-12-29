@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.models.availability import RentalAvailability
 from app.schemas.availability import AvailabilityDetail, AvailabilitySave
-from app.services import availability
+from app.services import availability, saved_updates
 from app.services.auth import lookup_session, require_csrf, session_factory
 from app.services.mfa import require_permission
 from app.services.property import owned, write_limits
@@ -69,4 +69,11 @@ async def save_availability(property_id: uuid.UUID, payload: AvailabilitySave, r
         await database.flush()
         availability.record_event(database, declaration, context.user, "declared")
         await database.flush()
+        # Decision 243: renters who saved a live house hear that it is no longer free.
+        if payload.state in ("rented", "withdrawn") and await saved_updates.is_listed(
+            database, property_id
+        ):
+            await saved_updates.tell_savers(
+                database, property_id, property_record.owner_id, "saved_gone"
+            )
         return availability.detail(property_record, offer, declaration, now)

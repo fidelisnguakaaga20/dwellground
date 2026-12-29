@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 
 from app.core.permissions import permissions_for
 from app.models.auth import User
-from app.models.enquiry import ContactReveal, EnquiryMessage
+from app.models.enquiry import ContactReveal, EnquiryMessage, ListingEnquiry
 from app.services import enquiry as enquiry_service
 from app.services import publication as publication_service
 from tests.auth import test_publication
@@ -181,6 +181,52 @@ async def test_questions_need_email_but_numbers_and_viewings_need_a_phone(auth_e
             assert response.status_code == 404
             assert response.json() == {"detail": "Listing not found."}
             assert (await reveal(renter, parent)).status_code == 404
+
+
+async def test_usually_replies_within_a_day_shows_only_when_earned(auth_env, monkeypatch):
+    # Decision 243: at least 3 questions in 90 days and at least 80% answered within a day.
+    with synthetic_scanner() as (port, _):
+        async with (
+            auth_env.client(**options(port)) as owner,
+            auth_env.client(**options(port)) as admin,
+            auth_env.client(**options(port)) as verifier,
+            auth_env.client(**options(port)) as guest,
+        ):
+            parent = await published(auth_env, owner, admin, verifier, monkeypatch)
+
+            async def label():
+                listing = await guest.get(f"/api/v1/listings/{parent}")
+                assert listing.status_code == 200
+                return listing.json()["owner_replies_quickly"]
+
+            assert await label() is False
+            items = []
+            for number in range(4):
+                async with auth_env.client(**options(port)) as renter:
+                    await tenant(auth_env, renter, f"quick-{number}@example.com", phone=None)
+                    asked = await ask(renter, parent)
+                    assert asked.status_code == 200
+                    items.append(asked.json()["id"])
+            for item in items[:3]:
+                assert (await reply(owner, item, "Yes, it is still free.", 1)).status_code == 200
+            # 3 of 3 counted questions answered; the fourth is under a day old, so not counted.
+            assert await label() is True
+            async with auth_env.engine.begin() as db:
+                await db.execute(
+                    update(ListingEnquiry)
+                    .where(ListingEnquiry.id == uuid.UUID(items[3]))
+                    .values(created_at=datetime.now(UTC) - timedelta(days=2))
+                )
+            # Now 3 of 4 (75%) were answered within a day: the label goes away.
+            assert await label() is False
+            async with auth_env.engine.begin() as db:
+                await db.execute(
+                    update(ListingEnquiry)
+                    .where(ListingEnquiry.id == uuid.UUID(items[3]))
+                    .values(created_at=datetime.now(UTC) - timedelta(days=91))
+                )
+            # Questions older than 90 days no longer count.
+            assert await label() is True
 
 
 async def test_contact_reveal_needs_opt_in_is_logged_and_capped(auth_env, monkeypatch):

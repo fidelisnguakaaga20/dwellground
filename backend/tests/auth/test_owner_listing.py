@@ -271,4 +271,59 @@ async def test_without_texts_a_phone_is_not_needed_and_returns_when_texts_start(
             texts_on(monkeypatch)
             after = await status(owner, parent)
             assert after["published"] is False and "phone" in after["reasons"]
-            assert (await ask(renter, parent)).status_code == 403
+            # SRS-A-005: asking needs no phone, so the hidden house is simply not found.
+            assert (await ask(renter, parent)).status_code == 404
+
+
+async def test_renters_who_saved_a_house_hear_when_it_goes_or_its_rent_changes(auth_env):
+    # Decision 243: only savers are told; repeats wait behind an unread notice.
+    from tests.auth.support import csrf, post
+    from tests.auth.test_rental import save as save_offer
+
+    async def notices(client, kind):
+        items = (await client.get("/api/v1/auth/notices")).json()["items"]
+        return [item for item in items if item["kind"] == kind]
+
+    with synthetic_scanner() as (port, _):
+        async with (
+            auth_env.client(**options(port)) as owner,
+            auth_env.client(**options(port)) as saver,
+            auth_env.client(**options(port)) as other,
+        ):
+            parent = await ready(auth_env, owner)
+            assert (await publish(owner, parent)).status_code == 200
+            await tenant(auth_env, saver, "saver@example.com", phone=None)
+            await tenant(auth_env, other, "other@example.com", phone=None)
+            token = await csrf(saver)
+            saved = await saver.request(
+                "PUT", f"{LISTINGS}/{parent}/saved", headers={"X-CSRF-Token": token}
+            )
+            assert saved.status_code in (200, 204), saved.status_code
+
+            # The rent changes: the saver hears once, with a link to the house.
+            offer = (await owner.get(f"{PROPERTIES}/{parent}/rental-offer")).json()["offer"]
+            changed = await save_offer(
+                owner, parent, offer["version"], rent_amount_kobo=offer["rent_amount_kobo"] + 100
+            )
+            assert changed.status_code == 200, changed.json()
+            [rent] = await notices(saver, "saved_new_rent")
+            assert rent["link"] == f"/listings/{parent}" and "rent" in rent["text"]
+            again = await save_offer(
+                owner, parent, offer["version"] + 1, rent_amount_kobo=offer["rent_amount_kobo"]
+            )
+            assert again.status_code == 200
+            assert len(await notices(saver, "saved_new_rent")) == 1  # waits while unread
+            assert not await notices(other, "saved_new_rent")
+            assert not await notices(owner, "saved_new_rent")
+
+            # Marked rented: the saver hears, with a link to their saved houses.
+            assert (await availability(owner, parent, "rented")).status_code == 200
+            [gone] = await notices(saver, "saved_gone")
+            assert gone["link"] == "/account/saved-listings" and "rented" in gone["text"]
+            assert not await notices(other, "saved_gone")
+            # After reading it, taking the house off DWELLGROUND tells them again.
+            assert (await availability(owner, parent)).status_code == 200
+            read = await post(saver, "notices/read", {"up_to": gone["id"]})
+            assert read.status_code == 200, read.json()
+            assert (await unpublish(owner, parent)).status_code == 200
+            assert len(await notices(saver, "saved_gone")) == 2

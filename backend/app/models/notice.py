@@ -27,6 +27,8 @@ KINDS = (
     "listing_suspended",
     "house_alert",
     "enquiry_waiting",
+    "saved_gone",
+    "saved_new_rent",
 )
 DELIVERY_STATES = ("pending", "sending", "sent", "failed", "cancelled")
 ERRORS = (

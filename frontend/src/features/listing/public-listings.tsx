@@ -17,7 +17,7 @@ type Costs = { annual_equivalent_rent_kobo: number | null; required_upfront_rent
 export type Listing = { id: string; neighbourhood: string; property_type: PropertyType; bedrooms: number | null; bathrooms: number | null; furnishing: Furnishing | null;
   water_supply: Amenity; electricity_connection: Amenity; parking: Amenity; fenced_compound: Amenity; security_presence: Amenity; internet_connection: Amenity;
   rent_amount_kobo: number | null; rent_period: "month" | "year" | null; upfront_periods: number | null; available_from: string | null;
-  charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string; contact_options: ("phone" | "whatsapp")[]; viewing_address_shared: boolean; description?: string | null; area_description?: string | null; street?: Partial<Record<Fact, string>>; street_agreed?: Partial<Record<Fact, number>> };
+  charges: Charge[]; costs: Costs; photo_ids: string[]; checks: Check[]; availability_confirmed_on: string; contact_options: ("phone" | "whatsapp")[]; viewing_address_shared: boolean; description?: string | null; area_description?: string | null; street?: Partial<Record<Fact, string>>; street_agreed?: Partial<Record<Fact, number>>; owner_replies_quickly?: boolean };
 export type Summary = Pick<Listing, "id" | "neighbourhood" | "property_type" | "bedrooms" | "bathrooms" | "furnishing" | "rent_amount_kobo" | "rent_period" | "available_from" | "checks" | "availability_confirmed_on" | "water_supply" | "electricity_connection"> & {
   annual_equivalent_rent_kobo: number | null; total_mandatory_move_in_kobo: number | null; photo_id: string | null; photo_count: number };
 type Page = { items: Summary[]; page: number; has_more: boolean; complete: boolean; area_supported: boolean };

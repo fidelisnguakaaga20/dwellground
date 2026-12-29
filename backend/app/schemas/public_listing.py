@@ -62,6 +62,8 @@ class PublicListing(EmptyInput):
     # who viewed agreed with each. Defaults keep index rows written before it readable.
     street: dict[Fact, str] = {}
     street_agreed: dict[Fact, int] = {}
+    # Decision 243: worked out on each house-page read, never stored in the public index.
+    owner_replies_quickly: bool = False
 
 
 class PublicListingSummary(EmptyInput):

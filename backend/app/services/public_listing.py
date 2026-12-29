@@ -250,7 +250,14 @@ async def shown(database, property_id):
 
 
 async def detail(database, property_id):
-    return await shown(database, property_id)
+    from app.services.enquiry import replies_quickly
+
+    listing = await shown(database, property_id)
+    parent = await database.get(Property, property_id)
+    listing.owner_replies_quickly = parent is not None and await replies_quickly(
+        database, parent.owner_id
+    )
+    return listing
 
 
 def summary(listing, saved_at=None):

@@ -2298,10 +2298,12 @@ test("the house page shows the owner's street answers, and a renter who viewed c
     rent_amount_kobo: 200_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-01-01", charges: [],
     costs: { annual_equivalent_rent_kobo: 200_000_000, required_upfront_rent_kobo: 200_000_000, mandatory_non_rent_upfront_kobo: 0, required_refundable_deposits_kobo: 0, optional_upfront_kobo: 0, total_mandatory_move_in_kobo: 200_000_000, complete: true },
     photo_ids: [], checks: [], availability_confirmed_on: "2026-12-01", contact_options: [], viewing_address_shared: false,
-    street: { road: "tarred_bad", water_source: "borehole", street_flooding: "sometimes" }, street_agreed: { road: 2 },
+    street: { road: "tarred_bad", water_source: "borehole", street_flooding: "sometimes" }, street_agreed: { road: 2 }, owner_replies_quickly: true,
   };
   await page.route(`**/api/v1/listings/${id}`, (route) => route.fulfill({ json: listing }));
   await page.goto(`/listings/${id}`);
+  // Decision 243: an owner who usually answers within a day is labelled so.
+  await expect(page.getByText("Usually replies within a day")).toBeVisible();
   const says = page.getByRole("region", { name: "The owner says" });
   await expect(says).toContainText("DWELLGROUND has not checked these.");
   await expect(says).toContainText("Road: Tarred but in bad shape");

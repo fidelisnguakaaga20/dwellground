@@ -33,6 +33,8 @@ TEXT = {
     "listing_suspended": "One of your listings has been paused while we review it.",
     "house_alert": "A new house that matches your alert is listed on DWELLGROUND.",
     "enquiry_waiting": "A renter is still waiting for your reply about your house.",
+    "saved_gone": "A house you saved has been rented or taken off DWELLGROUND.",
+    "saved_new_rent": "The rent of a house you saved has changed.",
 }
 # Account-safety notices go by email even when the person switched email notices off.
 REQUIRED = {"listing_suspended"}

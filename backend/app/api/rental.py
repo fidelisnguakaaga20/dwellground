@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 
 from app.models.rental import RentalCharge, RentalOffer
 from app.schemas.rental import RentalResult, RentalSave
+from app.services import saved_updates
 from app.services.auth import lookup_session, require_csrf, session_factory
 from app.services.mfa import require_permission
 from app.services.property import owned, write_limits
@@ -59,6 +60,7 @@ async def save_offer(property_id: uuid.UUID, payload: RentalSave, request: Reque
         else:
             if payload.expected_version != offer.version:
                 raise HTTPException(409, "Rental offer changed. Reload before saving.")
+            old_rent = (offer.rent_amount_kobo, offer.rent_period)
             for name, value in values.items():
                 setattr(offer, name, value)
             offer.version += 1
@@ -69,4 +71,13 @@ async def save_offer(property_id: uuid.UUID, payload: RentalSave, request: Reque
             database.add(RentalCharge(offer_id=offer.id, position=position, **charge.model_dump()))
         record_event(database, offer, context.user, action)
         await database.flush()
+        # Decision 243: renters who saved a live house hear that its rent changed.
+        if (
+            action == "updated"
+            and old_rent != (offer.rent_amount_kobo, offer.rent_period)
+            and await saved_updates.is_listed(database, property_id)
+        ):
+            await saved_updates.tell_savers(
+                database, property_id, property_record.owner_id, "saved_new_rent"
+            )
         return RentalResult(offer=await detail(database, offer))

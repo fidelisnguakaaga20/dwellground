@@ -65,6 +65,43 @@ def clean(value: str) -> str:
     return text
 
 
+# Decision 243: "Usually replies within a day" on the house page. Worked out on every read
+# from the owner's own questions of the last 90 days, shown only when good, never anything
+# negative: at least 3 questions and at least 80% answered within a day. A question under a
+# day old that is still waiting does not count against the owner.
+REPLY_WINDOW = timedelta(days=1)
+REPLY_LOOKBACK = timedelta(days=90)
+REPLY_MINIMUM = 3
+REPLY_SHARE = 0.8
+
+
+async def replies_quickly(database, owner_id) -> bool:
+    moment = utc_now()
+    first_reply = (
+        select(func.min(EnquiryMessage.created_at))
+        .where(EnquiryMessage.enquiry_id == ListingEnquiry.id, EnquiryMessage.author == "owner")
+        .correlate(ListingEnquiry)
+        .scalar_subquery()
+    )
+    rows = (
+        await database.execute(
+            select(ListingEnquiry.created_at, first_reply).where(
+                ListingEnquiry.owner_id == owner_id,
+                ListingEnquiry.created_at >= moment - REPLY_LOOKBACK,
+            )
+        )
+    ).all()
+    counted = [
+        (asked, replied)
+        for asked, replied in rows
+        if replied is not None or asked <= moment - REPLY_WINDOW
+    ]
+    quick = sum(
+        1 for asked, replied in counted if replied is not None and replied - asked <= REPLY_WINDOW
+    )
+    return len(counted) >= REPLY_MINIMUM and quick >= REPLY_SHARE * len(counted)
+
+
 def require_messaging(user: User) -> None:
     """SRS-A-005: a confirmed email is enough to ask an owner questions in DWELLGROUND."""
     if user.email_verified_at is None:

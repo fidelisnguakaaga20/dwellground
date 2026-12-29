@@ -22,7 +22,7 @@ from app.models.photo import PropertyPhoto
 from app.models.rental import RentalOffer
 from app.models.report import UserReport
 from app.schemas.owner_listing import OwnerListingStatus
-from app.services import phone_rule, pilot
+from app.services import phone_rule, pilot, saved_updates
 from app.services.availability import detail as availability_detail
 from app.services.listing_details import issues as details_issues
 from app.services.rental import detail as rental_detail
@@ -262,6 +262,7 @@ async def unpublish(database, user, parent, expected_version):
     await database.flush()
     record(database, head, "unlisted", user.id, moment)
     await database.flush()
+    await saved_updates.tell_savers(database, parent.id, parent.owner_id, "saved_gone")
     return await status(database, parent, head, moment)
 
 

@@ -196,6 +196,7 @@ export function ListingDetail({ listingId, initial = null }: { listingId: string
           <p className="mt-2 flex flex-wrap gap-2 text-xs font-medium">
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-900">{now ? "Available now" : `From ${shortDay(listing.available_from!)}`}</span>
             <span className={`rounded-full px-2.5 py-1 ${listing.checks.length === 0 ? "bg-amber-50 text-amber-950" : "bg-emerald-50 text-emerald-900"}`}>{listing.checks.length === 0 ? "Not checked yet" : `${listing.checks.length} of 4 checks`}</span>
+            {listing.owner_replies_quickly && <span className="rounded-full bg-sky-50 px-2.5 py-1 text-sky-900">Usually replies within a day</span>}
           </p>
           <ShareOnWhatsApp listing={listing} />
         </header>
