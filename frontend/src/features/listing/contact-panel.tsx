@@ -42,6 +42,9 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [shown, setShown] = useState<{ channel: Channel; phone: string } | null>(null);
+  // Decision 239: the price bar steps aside while the contact box is on screen, so it never
+  // covers the viewing button.
+  const [contactInView, setContactInView] = useState(false);
   // One id per question, so a retried send after a lost response never creates a duplicate.
   const reference = useRef<string>("");
   useEffect(() => {
@@ -58,6 +61,13 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
     }).catch(() => { if (!controller.signal.aborted) setReader("guest"); });
     return () => controller.abort();
   }, []);
+  useEffect(() => {
+    const section = document.getElementById("contact");
+    if (!section || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setContactInView(entry.isIntersecting), { threshold: 0.05 });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [reader]);
   async function ask(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setProblem("");
@@ -83,7 +93,7 @@ export function ContactPanel({ listingId, options, addressShared, price }: { lis
   }
   if (reader === "loading" || reader === "hidden") return null;
   return (<>
-    {price && <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-stone-200 bg-white px-4 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] print:hidden">
+    {price && !contactInView && <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-stone-200 bg-white px-4 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)] print:hidden">
       <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
         <p className="min-w-0 truncate text-base font-bold">{price}</p>
         <button type="button" onClick={jump} className="shrink-0 rounded-xl bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-800 focus-visible:outline-2 focus-visible:outline-offset-2">Contact owner</button>

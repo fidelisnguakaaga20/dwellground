@@ -19,6 +19,10 @@ import {
 const SHORT: Record<keyof typeof amenities, string> = {
   water_supply: "Water", electricity_connection: "Electricity", parking: "Parking", fenced_compound: "Fenced", security_presence: "Security guard", internet_connection: "Internet",
 };
+// Decision 239: plain words for what a house does not have ("Not fenced", never "No fenced").
+const ABSENT: Record<keyof typeof amenities, string> = {
+  water_supply: "No water", electricity_connection: "No electricity", parking: "No parking", fenced_compound: "Not fenced", security_presence: "No security guard", internet_connection: "No internet",
+};
 const ICONS: Record<keyof typeof amenities, string> = {
   water_supply: "💧", electricity_connection: "⚡", parking: "🚗", fenced_compound: "🧱", security_presence: "💂", internet_connection: "📶",
 };
@@ -113,7 +117,7 @@ function Facts({ listing }: { listing: Listing }) {
   for (const name of Object.keys(amenities) as (keyof typeof amenities)[]) {
     const value = listing[name];
     facts.push(value === "present" ? { icon: ICONS[name], text: SHORT[name] }
-      : { icon: ICONS[name], text: value === "absent" ? `No ${SHORT[name].toLowerCase()}` : `${SHORT[name]}: not stated`, muted: true });
+      : { icon: ICONS[name], text: value === "absent" ? ABSENT[name] : `${SHORT[name]}: not stated`, muted: true });
   }
   return (
     <section aria-labelledby="facts-heading">

@@ -86,7 +86,7 @@ export function ViewingRequest({ listingId, addressShared }: { listingId: string
   return (
     <form onSubmit={submit} className="mt-6 space-y-3 border-t border-stone-200 pt-5">
       <h3 className="font-semibold">Request a viewing</h3>
-      <p className="text-stone-600">Free. Choose a daylight time at least a day ahead; the owner can confirm or suggest another time. {addressShared ? "The owner shares the exact address once the viewing is confirmed." : "The owner has not chosen to share the exact address; agree a meeting point in an enquiry."}</p>
+      <p className="text-stone-600">Free. Choose a daylight time at least a day ahead; the owner can confirm or suggest another time. {addressShared ? "The owner shares the exact address once the viewing is confirmed." : "The owner keeps the exact address private, so agree where to meet in a message."}</p>
       <SlotPicker prefix="viewing" slot={slot} onChange={next => { setSlot(next); reference.current = ""; }} />
       <button type="submit" disabled={busy || !slot.day} className="rounded-lg bg-emerald-900 px-4 py-2 font-semibold text-white disabled:opacity-60">Request viewing</button>
       {problem && <p role="alert" className="text-red-900">{problem}</p>}
@@ -189,14 +189,14 @@ export function ViewingPage({ viewingId }: { viewingId: string }) {
         </form>}
         {item.role === "tenant" && <section aria-labelledby="address-heading" className="mt-6 rounded-xl border border-stone-200 p-4 text-sm">
           <h2 id="address-heading" className="font-semibold">Address</h2>
-          {!item.address_shared && <p className="mt-2">The owner has not chosen to share the exact address. Agree a safe meeting point in an enquiry.</p>}
+          {!item.address_shared && <p className="mt-2">The owner keeps the exact address private. Agree a safe place to meet in a message.</p>}
           {item.address_shared && !item.address_available && <p className="mt-2">The exact address is shared once the viewing is confirmed.</p>}
           {item.address_available && !address && <button type="button" onClick={showAddress} disabled={busy} className="mt-2 rounded-lg border border-emerald-900 px-3 py-1.5 font-semibold text-emerald-900 disabled:opacity-60">Show exact address</button>}
           {address && <p role="status" className="mt-2 rounded-lg bg-emerald-50 p-3"><span className="font-semibold">{address}</span>. The owner can see when you viewed it. Once seen, it cannot be taken back.</p>}
         </section>}
         {item.role === "owner" && <section aria-labelledby="address-heading" className="mt-6 rounded-xl border border-stone-200 p-4 text-sm">
           <h2 id="address-heading" className="font-semibold">Address</h2>
-          <p className="mt-2">{item.address_shared ? "You share the exact address with tenants once a viewing is confirmed." : "You have not chosen to share the exact address. You can change this in your listing details, or agree a meeting point in an enquiry."}</p>
+          <p className="mt-2">{item.address_shared ? "You share the exact address with tenants once a viewing is confirmed." : "You keep the exact address private. You can change this in your listing, or agree where to meet in a message."}</p>
           {item.address_views.length > 0 && <p className="mt-2">{item.counterpart} viewed the address: {item.address_views.map(slotLabel).join(", ")}.</p>}
         </section>}
         <Safety />

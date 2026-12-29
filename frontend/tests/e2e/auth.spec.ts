@@ -1916,7 +1916,7 @@ test("one-page listing form: tap an open area, fill rent and amenities, then see
   for (const name of ["Water supply", "Electricity connection", "Parking space", "Fenced compound", "Security guard", "Internet connection"]) {
     await page.getByRole("group", { name, exact: true }).getByText("Yes", { exact: true }).click();
   }
-  for (const name of ["Renters who enquire may see my phone number", "Renters who enquire may reach me on WhatsApp", "Share the exact address once a viewing is agreed"]) {
+  for (const name of ["Renters may see my phone number", "Renters may reach me on WhatsApp", "Share the exact address once a viewing is agreed"]) {
     await page.getByRole("group", { name, exact: true }).getByText("No", { exact: true }).click();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -2092,13 +2092,15 @@ test("the house page shows photos, a plain cost breakdown, facts, the owner's wo
   await expect(bar).toBeInViewport();
   await bar.click();
   await expect(page.getByRole("heading", { name: "Contact the owner or arrange a viewing" })).toBeInViewport();
+  // Decision 239: the bar steps aside so it never covers the contact box.
+  await expect(bar).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 function contactListing(id: string) {
   return {
     id, neighbourhood: "Dawaki", property_type: "house", bedrooms: 3, bathrooms: 2, furnishing: "unfurnished",
-    water_supply: "present", electricity_connection: "present", parking: "present", fenced_compound: "present", security_presence: "present", internet_connection: "absent",
+    water_supply: "present", electricity_connection: "present", parking: "present", fenced_compound: "absent", security_presence: "present", internet_connection: "absent",
     rent_amount_kobo: 400_000_000, rent_period: "year", upfront_periods: 1, available_from: "2026-01-01", charges: [],
     costs: { annual_equivalent_rent_kobo: 400_000_000, required_upfront_rent_kobo: 400_000_000, mandatory_non_rent_upfront_kobo: 0, required_refundable_deposits_kobo: 0, optional_upfront_kobo: 0, total_mandatory_move_in_kobo: 400_000_000, complete: true },
     photo_ids: [], checks: [], availability_confirmed_on: "2026-12-01", contact_options: ["phone", "whatsapp"], viewing_address_shared: false,
@@ -2136,6 +2138,8 @@ test("a renter without a confirmed phone can ask a question; the number and view
   await page.goto(`/listings/${id}`);
   const contact = page.getByRole("region", { name: "Contact the owner or arrange a viewing" });
   await expect(contact.getByLabel("Ask a question")).toBeVisible();
+  // Decision 239: plain words for what the house does not have.
+  await expect(page.getByRole("region", { name: "What the house has" })).toContainText("Not fenced");
   await expect(contact.getByRole("button", { name: "Show phone number", exact: true })).toHaveCount(0);
   await expect(contact.getByRole("button", { name: "Request viewing", exact: true })).toHaveCount(0);
   await expect(contact.getByRole("link", { name: "Confirm my phone", exact: true })).toHaveAttribute("href", `/verify-phone?next=${encodeURIComponent(`/listings/${id}#contact`)}`);

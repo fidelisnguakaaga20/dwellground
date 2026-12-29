@@ -24,7 +24,7 @@ type Status = { version: number; state: "not_listed" | "listed" | "unlisted" | "
 type Availability = { version: number; property_version: number; offer_version: number | null; fresh: boolean; effective_state: string; can_update: boolean };
 
 const AMENITIES = [["water_supply", "Water supply"], ["electricity_connection", "Electricity connection"], ["parking", "Parking space"], ["fenced_compound", "Fenced compound"], ["security_presence", "Security guard"], ["internet_connection", "Internet connection"]] as const;
-const SHARING = [["share_phone", "Renters who enquire may see my phone number"], ["share_whatsapp", "Renters who enquire may reach me on WhatsApp"], ["share_viewing_address", "Share the exact address once a viewing is agreed"]] as const;
+const SHARING = [["share_phone", "Renters may see my phone number"], ["share_whatsapp", "Renters may reach me on WhatsApp"], ["share_viewing_address", "Share the exact address once a viewing is agreed"]] as const;
 const TYPES = [["self_contained", "Self-contained"], ["flat", "Flat"], ["house", "House"]] as const;
 const FURNISHING = [["unfurnished", "Unfurnished"], ["semi_furnished", "Semi-furnished"], ["furnished", "Furnished"]] as const;
 const SECTION_OF: Record<string, string> = { property_details: "house", area: "area", coverage: "area", costs: "rent", photos: "photos", amenities: "amenities" };
